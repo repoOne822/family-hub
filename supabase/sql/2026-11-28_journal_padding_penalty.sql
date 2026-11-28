@@ -1,0 +1,3 @@
+-- Applied 2026-11-28 as migration journal_padding_penalty.
+-- Quality mode: padded entry (journal.traits.padded from the device's thinking & filler check) earns 15% of the writing score minus 5 (min 0)
+-- instead of 5 + 15%. Ledger label shows writing score, thinking x/5 and "filling words".

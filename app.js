@@ -399,7 +399,7 @@ async function jScores(k) {
     if (wN < 60) { out.push({ date: e.date, id: e.id, score: Math.round(20 * wN / 60), short: true, t: {}, words: wN, mistakes: e.mistakes, proc: e.process || null }); continue; } // 📉 under 60 words: max 20/100
     if (!v) { const r = await J.check(e.body), c = J.coach(e.body, r.issues || [], +k.age || 10); v = { score: Math.round(100 * c.total / c.max), t: Object.fromEntries(c.traits.map(x => [x.key, x.stars])), words: e.words ?? r.words, mistakes: e.mistakes ?? r.mistakes, sty: jStyle(e.body) }; try { localStorage.setItem(key, JSON.stringify(v)); } catch (x) {} }
     if (!v.sty) v.sty = jStyle(e.body);
-    out.push({ date: e.date, id: e.id, ...v, proc: e.process || null });
+    out.push({ date: e.date, id: e.id, ...v, proc: e.process || null, padded: !!(e.traits && e.traits.padded), pad: (e.traits && e.traits.pad) || null, think: e.traits ? e.traits.think : null });
   }
   // backfill Buddy's AI opinion for recent entries he already answered (parents only; his note is not changed)
   if (!isKid()) { const need = out.slice(-10).filter(x => !x.short && (S.jreplies || []).some(r => r.journal_id === x.id && r.ai_score == null)).slice(0, 5);
@@ -513,6 +513,9 @@ async function scoresRender() {
       <div style="display:flex;gap:10px;flex-wrap:wrap">${big(L("Journal score (last 3)", "日记分数（最近 3 篇）"), sNow, dl(sNow, sPrev))}${big(L("Avg words (last 7)", "平均字数（最近 7 篇）"), wAvg)}${big(L("Mistakes per 100 words", "每 100 字错误"), mPer)}${req ? big(L("Days written (14)", "写日记天数（14 天）"), `${wrote}/14`) : ""}</div>
       <table style="width:100%;border-collapse:collapse;font-size:15px;margin-top:10px"><tr class="meta" style="text-align:left"><th style="padding:6px 4px">${L("Writing trait", "写作能力")}</th><th>${L("Last 5 entries", "最近 5 篇")}</th><th>${L("5 before that", "再之前 5 篇")}</th></tr>
       ${trows.map(t => `<tr style="border-top:1px solid #0000000d"><td style="padding:7px 4px">${JTRAIT[t.key][zh ? 1 : 0]}</td><td>${stars(t.a)}</td><td>${t.b == null ? `<span class="meta">–</span>` : stars(t.b) + (t.a != null && Math.abs(t.a - t.b) >= .3 ? ` <span style="color:${t.a > t.b ? "#16a34a" : "#dc2626"};font-weight:700">${t.a > t.b ? "▲" : "▼"}</span>` : "")}</td></tr>`).join("")}</table>
+      ${(() => { const r7 = JD.slice(-7), th = r7.map(j => j.think).filter(x => x != null), pd = r7.filter(j => j.padded); if (!th.length && !pd.length) return "";
+        const reasons = {}; pd.forEach(j => (j.pad || []).forEach(x => { reasons[x] = (reasons[x] || 0) + 1; }));
+        return `<p style="font-size:15px;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:${pd.length ? "#fff7ed" : "#f0fdf4"}">🧠 ${L("Thinking (avg of last 7)", "思考（最近 7 篇平均）")}: <b>${th.length ? (th.reduce((a, b) => a + b, 0) / th.length).toFixed(1) : "–"}/5</b>${pd.length ? ` · ⚠️ ${L(`${pd.length} of ${r7.length} looked like filling words`, `${r7.length} 篇里有 ${pd.length} 篇像凑字数`)} <span class="meta">(${esc(Object.entries(reasons).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([x, n]) => `${x} ×${n}`).join("; "))})</span>` : ` · ✅ ${L("no filling-words pattern", "没有凑字数的模式")}`}</p>`; })()}
       ${(() => { const sh = JD.filter(j => j.short && j.date > daysAgo(30)).length; return sh ? `<p style="font-size:15px;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fef2f2">📉 ${L(`${sh} entr${sh > 1 ? "ies" : "y"} under 60 words in the last 30 days (scored 20 or less).`, `最近 30 天有 ${sh} 篇少于 60 词（最多 20 分）。`)}</p>` : ""; })()}
       ${(() => { const rec = JD.slice(-10), hi = rec.filter(j => j.ai?.level === "high"), ck = rec.filter(j => j.ai?.level === "check"), noProc = rec.filter(j => !j.proc).length;
         const lv = hi.length ? ["#fde2e1", "#b42318", L("Please check", "请核实")] : ck.length ? ["#fef3c7", "#92400e", L("A few to look at", "有几篇要看看")] : ["#dcfce7", "#166534", L("Looks like his own writing", "看起来是他自己写的")];
@@ -2748,6 +2751,34 @@ const jOpen = { fix: false, coach: true };
 /* 🪞 "My writing" (Bobby 2026-11-28: the goal is for him to be self-aware about writing as a habit and to improve its quality).
    His own last scores, his strongest and weakest trait, today's one thing, and his writing streak. Only his own past. */
 const JT_NAME = { ideas: ["💡 Ideas & details", "💡 内容和细节"], org: ["🧱 Organization", "🧱 结构"], words: ["🔤 Word choice", "🔤 用词"], flow: ["🌊 Sentence flow", "🌊 句子流畅"], conv: ["✅ Spelling & grammar", "✅ 拼写和语法"] };
+/* 🧠 Thinking & filler check (Bobby 2026-11-28: "penalize the journal behavior as he only writes to complete the task … is he
+   really thinking or just writing run-on sentences to fill the words"). Counts thinking moves, not words:
+   reasons (because / so that), lessons (learned, realized, next time), questions/wondering, feelings with a cause, and real
+   specifics (numbers, names). Filler signs: the same opening as recent days, step-by-step routine narration, run-ons,
+   stopping right at the minimum with a sign-off, and one-line generic reflection answers. 2+ filler signs = "padded". */
+const JP_WORDS = s => (String(s).match(/[A-Za-z']+/g) || []).map(w => w.toLowerCase());
+function jPad(text, k, minW) {
+  const parts = jSplit(text), main = parts.main, ans = parts.ans || [], w = JP_WORDS(main), n = w.length || 1;
+  const sents = main.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(x => /[A-Za-z]/.test(x)), L = sents.map(x => JP_WORDS(x).length);
+  const cnt = re => (main.match(re) || []).length;
+  const think = { why: Math.min(2, cnt(/\b(because|so that|that's why|the reason)\b/gi)), lesson: Math.min(2, cnt(/\b(i learned|i learnt|i realized|i realised|i figured out|next time|i will try|lesson)\b/gi)),
+    wonder: Math.min(1, cnt(/\?|\b(i wonder|what if|i'm not sure|i think that|i believe)\b/gi)), feel: Math.min(1, cnt(/\b(i felt|i feel|made me feel)\b[^.!?]{0,60}\b(because|when|after)\b/gi)),
+    specific: Math.min(1, cnt(/\b\d+\b/g) >= 2 || cnt(/\b[A-Z][a-z]{2,}\b/g) >= 6 ? 1 : 0) };
+  const tScore = Math.min(5, Object.values(think).reduce((a, b) => a + b, 0)); // 0–5
+  const sig = [], sig_zh = [];
+  // same opening as the last 5 entries (first 12 words overlap)
+  const open = new Set(w.slice(0, 12)), prev = (S.journal || []).filter(j => j.kid === k.id && j.date < today()).slice(-5).map(j => new Set(JP_WORDS(jSplit(j.body).main).slice(0, 12)));
+  const sim = prev.map(p => { const i = [...open].filter(x => p.has(x)).length; return i / Math.max(1, new Set([...open, ...p]).size); });
+  if (sim.filter(x => x >= 0.35).length >= 2) { sig.push("starts the same way as other days"); sig_zh.push("开头和前几天一样"); }
+  const routine = cnt(/\b(woke|wake|waking|got up|stairs|got dressed|put (my|on)|brushed|breakfast|ate|cold breeze|shiver)\b/gi);
+  if (routine >= 6 && think.lesson + think.why <= 1) { sig.push("mostly a step-by-step routine (woke up, stairs, breakfast) with little thinking"); sig_zh.push("大多是流水账（起床、下楼、吃早饭），思考很少"); }
+  if (L.filter(x => x > 30).length >= 2) { sig.push(`${L.filter(x => x > 30).length} run-on sentences (30+ words)`); sig_zh.push(`${L.filter(x => x > 30).length} 个超长句（30 词以上）`); }
+  const total = JP_WORDS(text).length, last = (sents[sents.length - 1] || "").toLowerCase();
+  if (minW && total >= minW && total <= minW + 15 && /(that is it|that's it|for today|journal is done|the end|so that is|what a .* day)/.test(last)) { sig.push("stops right at the minimum with a sign-off"); sig_zh.push("刚到最少字数就收尾"); }
+  if (ans.length && ans.filter(a => JP_WORDS(a).length < 14 || /\b(many|a lot of|stuff|things)\b/i.test(a) && !/\b(because|so that)\b/i.test(a)).length >= 2) { sig.push("reflection answers are short or general (no how or why)"); sig_zh.push("反思回答太短或太笼统（没有怎么做、为什么）"); }
+  if (tScore <= 1) { sig.push("almost no thinking moves (why, what I learned, what I'd change)"); sig_zh.push("几乎没有思考（为什么、学到什么、要怎么改）"); }
+  return { think: tScore, parts: think, signs: sig, signs_zh: sig_zh, padded: sig.length >= 2 };
+}
 function jMyWritingHtml(k) {
   const zh = lang === "zh", es = (S.journal || []).filter(j => j.kid === k.id && j.quality != null).sort((a, b) => a.date.localeCompare(b.date)), last = es.slice(-10);
   const dates = new Set((S.journal || []).filter(j => j.kid === k.id).map(j => j.date)); let streak = 0, d = dates.has(today()) ? today() : addDays(today(), -1); while (dates.has(d)) { streak++; d = addDays(d, -1); }
@@ -2760,6 +2791,7 @@ function jMyWritingHtml(k) {
   return `<div class="jbq" style="background:#f5f3ff;display:grid;gap:6px"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center"><b>🪞 ${zh ? "我的写作" : "My writing"}</b><span>🔥 ${streak} ${zh ? "天连续" : "day streak"}</span></div>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div><div style="font-size:12px;opacity:.7">${zh ? "最近 3 篇写作分" : "Writing score (last 3)"}</div><div style="font-size:26px;font-weight:800">${now}${before != null ? ` <span style="font-size:15px;color:${now >= before ? "#16a34a" : "#dc2626"}">${now >= before ? "▲" : "▼"}${Math.abs(now - before)}</span>` : ""}</div></div>${spark}</div>
     ${best ? `<div style="font-size:14px">💪 ${zh ? "最强" : "Strongest"}: <b>${JT_NAME[best][zh ? 1 : 0]}</b> · 🎯 ${zh ? "要练" : "Work on"}: <b>${JT_NAME[weak][zh ? 1 : 0]}</b></div>` : ""}
+    ${(() => { const t = last.slice(-5).map(j => j.traits && j.traits.think).filter(x => x != null), pd = last.slice(-7).filter(j => j.traits && j.traits.padded).length; return t.length ? `<div style="font-size:14px">🧠 ${zh ? "思考（最近 5 篇平均）" : "Thinking (avg, last 5)"}: <b>${(t.reduce((a, b) => a + b, 0) / t.length).toFixed(1)}/5</b>${pd ? ` · ⚠️ ${zh ? `最近 7 篇有 ${pd} 篇像凑字数` : `${pd} of last 7 looked like filling words`}` : ""}</div>` : ""; })()}
     ${focus ? `<div style="font-size:14px">📝 ${zh ? "上次教练建议" : "Last time the coach said"}: ${esc(focus)}</div>` : ""}
     <div style="font-size:12px;opacity:.7">${zh ? "分数看的是写得好不好（内容、结构、用词、句子、拼写），不是写了多少字。" : "The score is about how well you write (ideas, organization, word choice, sentence flow, spelling), not how many words."}</div></div>`;
 }
@@ -3183,7 +3215,9 @@ function kidRender() {
   const jShow = (n, r) => { const min = (jr ? jr.min : jMin()) || 1, ok = n >= min;
     if (k.journal_quality_points) { // ✍️ quality mode (Bobby 2026-11-28): no exact word count; length is just a bar, the score is about writing
       const J = window.JCHECK, c = r && J && J.coach && n >= 60 ? J.coach(jFull(k.id), r.issues || [], +k.age || 10) : null, q = c ? Math.round(100 * c.total / c.max) : null;
-      $("#jWc").innerHTML = `${ok ? (zhJ ? "📏 长度够了 ✓" : "📏 Length ✓") : (zhJ ? "📏 继续写…" : "📏 Keep writing…")}${q != null ? ` · ✍️ <b>${zhJ ? "写作分" : "Writing score"} ${q}</b>${c.focus ? ` · ${zhJ ? "提高分数：看下面的写作教练" : "to raise it: see the writing coach below"}` : ""}` : ""}`;
+      const P = n >= 60 ? jPad(jFull(k.id), k, min) : null;
+      $("#jWc").innerHTML = `${ok ? (zhJ ? "📏 长度够了 ✓" : "📏 Length ✓") : (zhJ ? "📏 继续写…" : "📏 Keep writing…")}${q != null ? ` · ✍️ <b>${zhJ ? "写作分" : "Writing score"} ${q}</b>` : ""}${P ? ` · 🧠 <b>${zhJ ? "思考" : "Thinking"} ${P.think}/5</b>` : ""}`
+        + (P && P.signs.length ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:${P.padded ? "#fef2f2" : "#fff7ed"};color:${P.padded ? "#b91c1c" : "#9a3412"};font-weight:600;font-size:14px">${P.padded ? (zhJ ? "⚠️ 看起来像在凑字数（会少拿分）：" : "⚠️ This looks like filling words (fewer points):") : (zhJ ? "💡 注意：" : "💡 Watch out:")} ${(zhJ ? P.signs_zh.join("；") : P.signs.join("; "))}<div style="font-weight:500;margin-top:3px">${zhJ ? "加一句“为什么”、一件你学到的事、或明天要怎么做。" : "Add a WHY, one thing you learned, or what you'll do differently tomorrow."}</div></div>` : "");
       $("#jWc").classList.toggle("ok", ok); $("#jWcBar").style.width = Math.min(100, Math.round(100 * n / min)) + "%";
       if (jr && r && $("#jChk")) { $("#jChk").innerHTML = jChkHtml(r, J.verdict(r, jr.min, jr.per), zhJ, jFull(k.id), +k.age || 10); $("#jChk").querySelectorAll("details[data-jopen]").forEach(d => d.addEventListener("toggle", () => { jOpen[d.dataset.jopen] = d.open; })); }
       return; }
@@ -3224,7 +3258,8 @@ function kidRender() {
     let r; try { const J = await jLoad(); r = await J.check(v); } catch (err) { r = { words: wordCount(v), mistakes: null, issues: [] }; }
     if (r.words < jr.min || wordCount(v) < jr.min) return setStatus(zhJ ? `还差 ${jr.min - Math.min(r.words, wordCount(v))} 字才能保存（至少 ${jr.min} 字）。` : `${jr.min - Math.min(r.words, wordCount(v))} more words before you can save (at least ${jr.min}).`, true);
     const ex = jEditing(k), row = { body: v, words: r.words, mistakes: r.mistakes, process: jProcSummary(k.id, v) };
-    try { const J = window.JCHECK; if (J && J.coach && r.mistakes != null) { const c = J.coach(v, r.issues || [], +k.age || 10); row.quality = Math.round(100 * c.total / c.max); row.traits = Object.fromEntries(c.traits.map(x => [x.key, x.stars])); row.traits.focus = c.focus ? String(c.focus).slice(0, 300) : null; } } catch (e) {}
+    try { const J = window.JCHECK; if (J && J.coach && r.mistakes != null) { const c = J.coach(v, r.issues || [], +k.age || 10); row.quality = Math.round(100 * c.total / c.max); row.traits = Object.fromEntries(c.traits.map(x => [x.key, x.stars])); row.traits.focus = c.focus ? String(c.focus).slice(0, 300) : null;
+      const P = jPad(v, k, jr.min); row.traits.think = P.think; row.traits.padded = P.padded; row.traits.pad = P.signs; } } catch (e) {}
     let savedId = ex ? ex.id : null;
     await R(async () => { if (ex) { const { error } = await sb.from("journal").update(row).eq("id", ex.id); if (error) throw error; }
       else { const { data, error } = await sb.from("journal").insert({ kid: k.id, date: today(), ...row }).select("id").single(); if (error) throw error; savedId = data && data.id; } });
@@ -3232,7 +3267,8 @@ function kidRender() {
     if (preview || r.mistakes == null) return;
     const vd = window.JCHECK.verdict(r, jr.min, jr.per);
     if (vd.pass && k.journal_quality_points && row.quality != null) { const prevQ = (S.journal || []).filter(j => j.kid === k.id && j.quality != null && j.id !== savedId).slice(-7).map(j => j.quality), avg = prevQ.length ? Math.round(prevQ.reduce((a, b) => a + b, 0) / prevQ.length) : null;
-      setStatus(zhJ ? `✅ 日记完成！今天写作分 ${row.quality}${avg != null ? `（你的平均 ${avg}）` : ""}，+${5 + Math.round(row.quality * 0.15)} 分。` : `✅ Journal done! Writing score ${row.quality}${avg != null ? ` (your average: ${avg})` : ""} · +${5 + Math.round(row.quality * 0.15)} points.`); try { confetti(); } catch (e2) {} }
+      const pd = row.traits && row.traits.padded, ptsJ = pd ? Math.max(0, Math.round(row.quality * 0.15) - 5) : 5 + Math.round(row.quality * 0.15);
+      setStatus(zhJ ? `${pd ? "⚠️ 日记保存了，但看起来像凑字数" : "✅ 日记完成！"}写作分 ${row.quality}${avg != null ? `（你的平均 ${avg}）` : ""} · 思考 ${row.traits.think}/5 · +${ptsJ} 分。` : `${pd ? "⚠️ Saved, but it looks like filling words. " : "✅ Journal done! "}Writing score ${row.quality}${avg != null ? ` (your average: ${avg})` : ""} · Thinking ${row.traits.think}/5 · +${ptsJ} points.`, !!pd); if (!pd) try { confetti(); } catch (e2) {} }
     else if (vd.pass) { setStatus(zhJ ? "✅ 日记完成！所有功能都打开了，积分照常。" : "✅ Journal done! Everything is open and points are on."); try { confetti(); } catch (e2) {} }
     else setStatus(zhJ ? `已保存，但有 ${r.mistakes} 个错误（最多 ${vd.allowed} 个）。改好之前，所有积分都暂停。` : `Saved, but it has ${r.mistakes} mistakes (${vd.allowed} allowed). All your points are paused until you fix them.`, true);
   };
