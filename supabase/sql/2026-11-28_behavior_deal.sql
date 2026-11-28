@@ -1,0 +1,4 @@
+-- Applied 2026-11-28 as migration behavior_deal (additive). Ellis switched to quality-based journal points (kids.journal_quality_points = true).
+-- public.behavior_rules (per-kid rewards/penalties; seeded for Eric), RPCs parent_behavior(kid, code, note) and parent_behavior_repair(ref),
+-- private.behavior_auto(date) + cron 'behavior-auto-nightly' (07:40 UTC ≈ 11:40 pm PT): +20 when the daily AMC goal is met.
+-- Ledger source 'behavior'; refs beh:<code>:<uuid>, beh:focus:<date>, repair:<ref>. Penalties capped at 40/day and never below a 0 balance.

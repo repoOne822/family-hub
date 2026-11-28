@@ -84,6 +84,7 @@ async function loadAll() {
     try { const jr = await sb.from("my_journal_replies").select("*"); S.jreplies = jr.data || []; } catch (e) { S.jreplies = []; }
     try { const r = await sb.from("brain_checks").select("*").order("taken_at"); S.brain_checks = r.data || []; } catch (e) { S.brain_checks = []; } // 🧠 his own checks
     try { const r = await sb.from("kid_warnings").select("*").eq("active", true).order("created_at", { ascending: false }); S.kid_warnings = r.data || []; } catch (e) { S.kid_warnings = []; } // ⚠️ from Mom & Dad
+    try { const r = await sb.from("behavior_rules").select("*").eq("active", true).order("sort"); S.behavior_rules = r.data || []; } catch (e) { S.behavior_rules = []; } // 🤝 my deal
     S.metrics.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); S.subjects.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); return;
   }
   const tables = ["kids", "entries", "goals", "metrics", "checkins", "readings", "docs", "journal", "subjects", "feedback", "insights", "assessments", "app_saves", "roadmap_items", "parent_checks", "fencing_lessons", "askfred_sync", "fencing_results", "calendar_events", "point_ledger", "rewards", "redemptions", "weekly_exams", "allowance_payouts"];
@@ -96,6 +97,7 @@ async function loadAll() {
   try { await lnLoad(); } catch (e) { S.skill_state = S.skill_state || []; S.learn_days = S.learn_days || []; } // 📚 nightly learning model
   try { const r = await sb.from("app_time").select("*").gte("date", daysAgo(60)); S.app_time = r.data || []; } catch (e) { S.app_time = []; } // ⏱️ time per app per day
   try { const r = await sb.from("kid_warnings").select("*").gte("created_at", daysAgo(30)).order("created_at", { ascending: false }); S.kid_warnings = r.data || []; } catch (e) { S.kid_warnings = []; } // ⚠️ warnings on their screens
+  try { const r = await sb.from("behavior_rules").select("*").order("sort"); S.behavior_rules = r.data || []; } catch (e) { S.behavior_rules = []; } // 🤝 behavior deal
   try { const r = await sb.from("integrity_flags").select("*").gte("date", daysAgo(21)).order("date", { ascending: false }); S.integrity_flags = r.data || []; } catch (e) { S.integrity_flags = []; } // 🛡️ fair play
   try { const r = await sb.from("integrity_settings").select("*"); S.integrity_settings = r.data || []; } catch (e) { S.integrity_settings = []; }
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "donewell"); S.donewell = r.data || []; } catch (e) { S.donewell = []; } // 🎯 done-well self-checks
@@ -321,6 +323,7 @@ function glanceKid(k) {
     ${row(sLine + (top.length ? `<div style="font-size:14px;color:#666">${top.map(([a, v]) => `${esc(appSubjName(k.id, a))} ${hm(v)}`).join(" · ")}</div>` : ""), bar(sBar, studyOk ? "#22c55e" : "#facc15"))}
     ${row(L(`⭐ This week: ${stars} of ${wkGoal} stars${stars >= wkGoal ? " — goal reached! 🎉" : ` · +${tdPts} today`}`, `⭐ 本周星星 ${stars} / ${wkGoal}${stars >= wkGoal ? "，目标达成！🎉" : ` · 今天 +${tdPts}`}`) + `<div style="font-size:14px;color:#666">${L(stars >= wkGoal ? "He can take the weekly exam for his $20." : `Reach ${wkGoal} to unlock the weekly exam ($20).`, stars >= wkGoal ? "他可以参加每周考试赢 $20 零花钱。" : `到 ${wkGoal} 颗星就能考试赢 $20 零花钱。`)}</div>`, bar(pct, "#6d4aff"))}
     ${kwParentHtml(k)}
+    ${dealParentHtml(k)}
     ${flags.length ? row(L(`🛡️ ${flags.length} point item${flags.length > 1 ? "s" : ""} on hold for review`, `🛡️ 有 ${flags.length} 项积分在核查`) + ` <a href="#dashboard" style="font-size:15px">${L("see why →", "看原因 →")}</a>`) : ""}
     ${row(`<div style="font-size:15px;color:#666;margin-bottom:6px">${goal ? L(`Last 7 days · AMC minutes (green = goal met)`, `最近 7 天 · AMC 分钟（绿色 = 达标）`) : L(`Last 7 days · learning minutes (green = ${GL_MIN_JONAH}+)`, `最近 7 天 · 学习分钟（绿色 = ${GL_MIN_JONAH} 分钟以上）`)}</div><div style="display:flex;gap:6px">${dots}</div>`)}
     <div style="margin-top:6px;padding:12px 14px;border-radius:14px;background:#f5f3ff;font-size:17px;line-height:1.45">💬 <b>${L("Tonight", "今晚")}:</b> ${tip}</div>
@@ -345,6 +348,12 @@ function viewGlance() {
   $("#glLang").onclick = () => { const b = document.getElementById("langBtn"); if (b) b.click(); };
   document.querySelectorAll("[data-kwpre]").forEach(sl => sl.onchange = () => { const p = KW_PRE[+sl.value], kid = sl.dataset.kwpre; if (!p) return; const zh = lang === "zh";
     document.querySelector(`[data-kwt="${kid}"]`).value = p.t; document.querySelector(`[data-kwb="${kid}"]`).value = p.b; });
+  document.querySelectorAll("[data-beh]").forEach(b => b.onclick = async () => { const r = (S.behavior_rules || []).find(x => x.kid === b.dataset.bk && x.code === b.dataset.beh); if (!r) return;
+    if (r.kind === "penalty" && !b.dataset.armed) { b.dataset.armed = 1; b.style.outline = "3px solid #dc2626"; b.title = lang === "zh" ? "再点一次确认" : "Tap again to confirm"; setStatus(lang === "zh" ? "再点一次确认扣分。" : "Tap again to confirm the penalty."); return; }
+    const note = r.kind === "penalty" ? (document.querySelector(`[data-behnote="${b.dataset.bk}"]`) || {}).value || null : null;
+    const { data, error } = await sb.rpc("parent_behavior", { p_kid: b.dataset.bk, p_code: r.code, p_note: note }); if (error) return setStatus(error.message, true);
+    setStatus(r.kind === "reward" ? `✅ +${data}` : data === 0 ? (lang === "zh" ? "今天的扣分已到上限（40）。" : "Today's penalty limit (40) is reached.") : `⚠️ ${data}`); refresh(); });
+  document.querySelectorAll("[data-behfix]").forEach(b => b.onclick = async () => { const { data, error } = await sb.rpc("parent_behavior_repair", { p_ref: b.dataset.behfix }); if (error) return setStatus(error.message, true); setStatus(`🔧 +${data}`); refresh(); });
   document.querySelectorAll("[data-kwsend]").forEach(b => b.onclick = () => kwSend(b.dataset.kwsend).catch(e => setStatus(e.message, true)));
   document.querySelectorAll("[data-kwclear]").forEach(b => b.onclick = async () => { const { error } = await sb.from("kid_warnings").update({ active: false }).eq("id", b.dataset.kwclear); if (error) return setStatus(error.message, true); refresh(); });
 }
@@ -2934,6 +2943,47 @@ function kidJumpBar() {
   const items = [["ks-home", "hand", zh ? "首页" : "Home"], ["ks-worlds", "globe", zh ? "世界" : "Worlds"], ["ks-shop", "coin", zh ? "商店" : "Shop"], ["ks-cal", "calendar", zh ? "日历" : "Calendar"], ["ks-stick", "medal", zh ? "贴纸" : "Stickers"]];
   return `<nav class="kw-jump" aria-label="${zh ? "跳转" : "Jump to"}">${items.map(([id, ic, l]) => `<a href="#${id}" data-jump="${id}">${KI(ic, 22)}<span>${l}</span></a>`).join("")}</nav>`;
 }
+/* ---- 🤝 Behavior deal (Bobby 2026-11-28: "find a reward system and penalty system for Eric's behavior").
+   A token economy with a clear, written deal he can see: specific behaviors earn points (mostly positive, about 4 ways to earn
+   for every 1 to lose), a few small, predictable penalties (response cost) announced in advance, each with a repair path that wins
+   half back, a 40-point daily cap on penalties, and a weekly level that unlocks a weekend privilege. Logged by a parent in one tap
+   (At a glance → his card) or automatically (daily AMC goal). Rules live in behavior_rules, so they can be tuned per boy. ---- */
+const DEAL_LV = [["gold", "🥇", "Gold", "金牌", "+30 min weekend game time and you pick Saturday's activity", "周末多 30 分钟游戏时间，并由你选周六的活动"], ["silver", "🥈", "Silver", "银牌", "+15 min weekend game time", "周末多 15 分钟游戏时间"], ["bronze", "🥉", "Bronze", "铜牌", "Regular weekend time. Next week is a fresh start!", "周末正常时间。下周重新开始！"]];
+function dealWeek(kid) {
+  const wk = mondayOf(today()), rows = (S.point_ledger || []).filter(r => r.kid === kid && r.source === "behavior" && r.date >= wk);
+  const focus = rows.filter(r => /^beh:focus:/.test(r.ref)).length, gamed = rows.some(r => /^beh:gaming:/.test(r.ref)), net = rows.reduce((a, r) => a + r.points, 0);
+  const lv = focus >= 5 && !gamed && net >= 60 ? 0 : focus >= 3 && net >= 20 ? 1 : 2;
+  return { wk, rows, focus, gamed, net, lv, plus: rows.filter(r => r.points > 0).reduce((a, r) => a + r.points, 0), minus: rows.filter(r => r.points < 0).reduce((a, r) => a + r.points, 0) };
+}
+function dealKidHtml(k) {
+  const rules = (S.behavior_rules || []).filter(r => r.kid === k.id && r.active); if (!rules.length) return "";
+  const zh = lang === "zh", tx = (r, f) => zh && r[f + "_zh"] ? r[f + "_zh"] : r[f] || "", W = dealWeek(k.id), L = DEAL_LV[W.lv];
+  const ear = rules.filter(r => r.kind === "reward"), pen = rules.filter(r => r.kind === "penalty");
+  const recent = W.rows.slice().sort((a, b) => String(b.created_at || b.date).localeCompare(String(a.created_at || a.date))).slice(0, 6);
+  return `<section class="kw-sec"><details class="jbox" ${W.rows.length ? "open" : ""} style="background:#fff;border-radius:18px;padding:14px 16px;color:#1f2937"><summary style="cursor:pointer;font-weight:800;font-size:19px">🤝 ${zh ? "我的约定" : "My deal"} · ${L[1]} ${zh ? L[3] : L[2]} · ${zh ? "本周" : "this week"} ${W.net >= 0 ? "+" : ""}${W.net}</summary>
+    <div style="font-size:14px;margin:6px 0 10px;opacity:.8">${zh ? "这些行为能得分，少数行为会扣分，但每次扣分都有补救的办法。" : "These are the behaviors that earn points. A few cost points, and every one of those has a way to fix it."}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+      <div><b style="color:#16a34a">⭐ ${zh ? "得分" : "Earn"}</b>${ear.map(r => `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed #0001;font-size:15px"><span>${esc(tx(r, "label"))}</span><b style="color:#16a34a">+${r.points}</b></div>`).join("")}</div>
+      <div><b style="color:#c2410c">⚠️ ${zh ? "扣分（可以补救）" : "Costs (you can fix it)"}</b>${pen.map(r => `<div style="padding:5px 0;border-bottom:1px dashed #0001;font-size:15px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(tx(r, "label"))}</span><b style="color:#c2410c">−${r.points}</b></div>${tx(r, "how") ? `<div style="font-size:13px;opacity:.7">🔧 ${esc(tx(r, "how"))}</div>` : ""}</div>`).join("")}<div style="font-size:12px;opacity:.65;margin-top:4px">${zh ? "每天最多扣 40 分。" : "Never more than 40 a day."}</div></div></div>
+    <div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#f5f3ff"><b>${zh ? "本周等级" : "This week's level"}: ${L[1]} ${zh ? L[3] : L[2]}</b> · ${zh ? L[5] : L[4]}
+      <div style="font-size:13px;margin-top:4px;opacity:.8">${zh ? `🥇 金牌：5 天完成 AMC 目标，没有钻空子，本周 +60 以上（现在 ${W.focus} 天，${W.net >= 0 ? "+" : ""}${W.net}）· 🥈 银牌：3 天 + 本周 +20 以上` : `🥇 Gold: AMC goal on 5 days, no gaming, +60 this week (now ${W.focus} days, ${W.net >= 0 ? "+" : ""}${W.net}) · 🥈 Silver: 3 days and +20`}</div></div>
+    ${recent.length ? `<div style="margin-top:10px;font-size:14px">${recent.map(r => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><span>${esc(zh && r.label_zh ? r.label_zh : r.label)}</span><b style="color:${r.points > 0 ? "#16a34a" : "#c2410c"}">${r.points > 0 ? "+" : ""}${r.points}</b></div>`).join("")}</div>` : ""}</details></section>`;
+}
+function dealParentHtml(k) {
+  const rules = (S.behavior_rules || []).filter(r => r.kid === k.id && r.active); if (!rules.length) return "";
+  const zh = lang === "zh", L = (en, z) => zh ? z : en, tx = (r, f) => zh && r[f + "_zh"] ? r[f + "_zh"] : r[f] || "", W = dealWeek(k.id), lv = DEAL_LV[W.lv];
+  const man = rules.filter(r => !r.auto), d = today();
+  const todayRows = (S.point_ledger || []).filter(r => r.kid === k.id && r.source === "behavior" && r.date >= addDays(d, -6)).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || ""))).slice(0, 8);
+  const repaired = new Set((S.point_ledger || []).filter(r => /^repair:/.test(r.ref)).map(r => r.ref.slice(7)));
+  const btn = r => `<button class="btn sm" data-beh="${r.code}" data-bk="${k.id}" style="border-color:${r.kind === "reward" ? "#16a34a" : "#ea580c"};color:${r.kind === "reward" ? "#166534" : "#9a3412"};background:${r.kind === "reward" ? "#f0fdf4" : "#fff7ed"};text-align:left">${esc(tx(r, "label"))} <b>${r.kind === "reward" ? "+" : "−"}${r.points}</b></button>`;
+  return `<div style="padding:12px 0;border-top:1px solid #0000000d;font-size:16px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>🤝 ${L("His deal", "他的约定")} · ${lv[1]} ${zh ? lv[3] : lv[2]}</b><span class="meta" style="font-size:14px">${L("This week", "本周")} <b style="color:#16a34a">+${W.plus}</b> / <b style="color:#c2410c">${W.minus}</b> · ${L("AMC goal days", "AMC 达标天数")} ${W.focus}/5</span></div>
+    <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;color:#6d4aff">+ ${L("Log a behavior (one tap)", "记录一个行为（点一下）")}</summary>
+      <div style="display:grid;gap:6px;margin-top:8px">${man.filter(r => r.kind === "reward").map(btn).join("")}</div>
+      <div style="display:grid;gap:6px;margin-top:10px">${man.filter(r => r.kind === "penalty").map(btn).join("")}<input data-behnote="${k.id}" placeholder="${L("What happened? (optional, he sees it)", "发生了什么？（可选，他能看到）")}" maxlength="100"></div>
+      <div class="meta" style="font-size:13px;margin-top:6px">${L("Penalties need a second tap. Say it calmly, name the behavior, and tell him how to fix it. Aim for about 4 rewards for every penalty.", "扣分需要点两次确认。平静地说出具体行为，并告诉他怎么补救。尽量每扣一次分，就有 4 次奖励。")}</div></details>
+    ${todayRows.length ? `<div style="margin-top:6px">${todayRows.map(r => `<div style="display:flex;gap:8px;align-items:center;font-size:14px;padding:3px 0"><span style="flex:1">${esc(zh && r.label_zh ? r.label_zh : r.label)} <span class="meta">${r.date.slice(5)}</span></span><b style="color:${r.points > 0 ? "#16a34a" : "#c2410c"}">${r.points > 0 ? "+" : ""}${r.points}</b>${r.points < 0 && !repaired.has(r.ref) ? `<button class="btn sm" data-behfix="${esc(r.ref)}">🔧 ${L("Fixed it (+half)", "补救了（+一半）")}</button>` : r.points < 0 ? `<span class="meta">🔧✓</span>` : ""}</div>`).join("")}</div>` : ""}
+    <div class="meta" style="font-size:13px;margin-top:4px">${lv[1]} ${zh ? lv[5] : lv[4]}</div></div>`;
+}
 /* ---- ⚠️ Warnings on the boys' screens (Bobby 2026-11-28: "set up a warning for both kids on their screens").
    A parent writes it (At a glance → his card). On his page: a full-screen card the first time, which he must tap
    "I understand" to close (parents see when), then a banner at the top until it expires or a parent clears it. ---- */
@@ -3021,7 +3071,7 @@ function kidRender() {
         <div class="kw-streak ${g.streak ? "" : "rest"}"><span class="fire">${KI("fire", 44)}</span><div>${g.streak ? t.streak(g.streak) : t.streakRest}<div class="kw-sub" style="opacity:.7">${g.best ? KI("trophy", 16) + " " + g.best : ""}</div></div></div>
       </div>
       <div class="kw-layout"><div class="kw-main"><section id="ks-home" class="kw-sec">
-      ${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
+      ${little ? "" : dealKidHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
       <section id="ks-money" class="kw-sec">${kidChallengeHtml(k)}</section>
       ${morningKidHtml(k) ? `<section id="ks-ml" class="kw-sec">${morningKidHtml(k)}</section>` : ""}
       ${DW_KIDS.includes(k.id) ? `<section id="ks-dw" class="kw-sec">${doneWellKidHtml(k)}</section>` : ""}
