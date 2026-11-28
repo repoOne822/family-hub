@@ -1,0 +1,4 @@
+-- Applied 2026-11-28 as migration behavior_screen_time_soften (additive), after Bobby asked "Is it too harsh?" → "Adjust accordingly".
+-- Cap 30 min off any one day (was 60). 'gaming' rule deactivated (fair-play point holds already cover it; no double penalty).
+-- Practice days: kids.deal_practice_until (Eric = 2026-11-30): penalties are logged with practice=true and nothing comes off.
+-- Bonus: nightly, AMC goal met + no real deductions that day → +10 screen minutes for the next day (screen_deductions.bonus = true).
