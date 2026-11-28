@@ -2736,6 +2736,24 @@ function jApplyLock(st) {
   bar.querySelector("#jLockGo").onclick = jGoWrite;
 }
 const jOpen = { fix: false, coach: true };
+/* 🪞 "My writing" (Bobby 2026-11-28: the goal is for him to be self-aware about writing as a habit and to improve its quality).
+   His own last scores, his strongest and weakest trait, today's one thing, and his writing streak. Only his own past. */
+const JT_NAME = { ideas: ["💡 Ideas & details", "💡 内容和细节"], org: ["🧱 Organization", "🧱 结构"], words: ["🔤 Word choice", "🔤 用词"], flow: ["🌊 Sentence flow", "🌊 句子流畅"], conv: ["✅ Spelling & grammar", "✅ 拼写和语法"] };
+function jMyWritingHtml(k) {
+  const zh = lang === "zh", es = (S.journal || []).filter(j => j.kid === k.id && j.quality != null).sort((a, b) => a.date.localeCompare(b.date)), last = es.slice(-10);
+  const dates = new Set((S.journal || []).filter(j => j.kid === k.id).map(j => j.date)); let streak = 0, d = dates.has(today()) ? today() : addDays(today(), -1); while (dates.has(d)) { streak++; d = addDays(d, -1); }
+  if (!last.length) return `<div class="jbq" style="background:#f5f3ff">🪞 <b>${zh ? "我的写作" : "My writing"}</b> · ${zh ? "从今天开始，日记按写得好不好打分，不按写了多少字。保存后看看你的写作分！" : "From today your journal is scored on how well you write, not how many words. Save one and see your writing score!"} · 🔥 ${streak} ${zh ? "天连续" : "day streak"}</div>`;
+  const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null, now = avg(last.slice(-3).map(j => j.quality)), before = avg(last.slice(-6, -3).map(j => j.quality));
+  const tAvg = {}; Object.keys(JT_NAME).forEach(key => { const v = last.slice(-5).map(j => j.traits && j.traits[key]).filter(x => x != null); if (v.length) tAvg[key] = v.reduce((a, b) => a + b, 0) / v.length; });
+  const ks = Object.keys(tAvg).sort((a, b) => tAvg[b] - tAvg[a]), best = ks[0], weak = ks[ks.length - 1], focus = last[last.length - 1].traits && last[last.length - 1].traits.focus;
+  const W = 220, H = 44, xs = i => 6 + i * (W - 12) / Math.max(1, last.length - 1), ys = v => H - 6 - (v / 100) * (H - 12);
+  const spark = `<svg viewBox="0 0 ${W} ${H}" style="width:220px;height:44px"><polyline fill="none" stroke="#6d4aff" stroke-width="2.5" points="${last.map((j, i) => `${xs(i)},${ys(j.quality)}`).join(" ")}"/>${last.map((j, i) => `<circle cx="${xs(i)}" cy="${ys(j.quality)}" r="3" fill="#6d4aff"><title>${j.date}: ${j.quality}</title></circle>`).join("")}</svg>`;
+  return `<div class="jbq" style="background:#f5f3ff;display:grid;gap:6px"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center"><b>🪞 ${zh ? "我的写作" : "My writing"}</b><span>🔥 ${streak} ${zh ? "天连续" : "day streak"}</span></div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div><div style="font-size:12px;opacity:.7">${zh ? "最近 3 篇写作分" : "Writing score (last 3)"}</div><div style="font-size:26px;font-weight:800">${now}${before != null ? ` <span style="font-size:15px;color:${now >= before ? "#16a34a" : "#dc2626"}">${now >= before ? "▲" : "▼"}${Math.abs(now - before)}</span>` : ""}</div></div>${spark}</div>
+    ${best ? `<div style="font-size:14px">💪 ${zh ? "最强" : "Strongest"}: <b>${JT_NAME[best][zh ? 1 : 0]}</b> · 🎯 ${zh ? "要练" : "Work on"}: <b>${JT_NAME[weak][zh ? 1 : 0]}</b></div>` : ""}
+    ${focus ? `<div style="font-size:14px">📝 ${zh ? "上次教练建议" : "Last time the coach said"}: ${esc(focus)}</div>` : ""}
+    <div style="font-size:12px;opacity:.7">${zh ? "分数看的是写得好不好（内容、结构、用词、句子、拼写），不是写了多少字。" : "The score is about how well you write (ideas, organization, word choice, sentence flow, spelling), not how many words."}</div></div>`;
+}
 function jExtraHtml(r, zh, text, age) {
   const J = window.JCHECK; if (!J || !J.coach || !text || r.words < 60) return "";
   const segs = J.corrected(text, r.issues), c = J.coach(text, r.issues, age);
@@ -3032,14 +3050,15 @@ function kidRender() {
       ${little ? "" : `${kwH("book", "note", t.secretNotebook, `<span class="tagc">${KI("lock", 14)}</span>`)}
       <div class="kw-notebook"><div style="font:600 12px var(--kfont);color:#888;line-height:20px">${t.journalPrivate}</div>
         ${buddyLastQ(k.id) ? `<div class="jbq">💭 ${lang === "zh" ? "Buddy 问你" : "Buddy asked you"}: ${esc(buddyLastQ(k.id))} <span style="font-weight:500;opacity:.7">${lang === "zh" ? "（可以在今天的日记里回答）" : "(you can answer it in today's entry)"}</span></div>` : ""}
+        ${k.journal_quality_points ? jMyWritingHtml(k) : ""}
         <form id="jForm"><textarea id="jIn" maxlength="30000" placeholder="${t.journalPh}" required>${jRule(k) && jEditing(k) ? esc(jSplit(jEditing(k).body).main) : ""}</textarea>
           ${jRule(k) && JREFLECT[k.id] ? `<div class="jrefl" style="margin-top:10px"><div style="font-weight:700;margin-bottom:4px">🪞 ${lang === "zh" ? `回答 3 个问题（每个至少 ${JREFLECT_MIN} 个词，算在总字数里）` : `Answer 3 questions (at least ${JREFLECT_MIN} words each; they count toward your total)`}</div>${JREFLECT[k.id].map((q, i) => `<label style="display:block;margin:6px 0"><span style="font-size:14px">${i + 1}. ${esc(lang === "zh" ? q[1] : q[0])}</span><textarea id="jR${i}" rows="2" maxlength="2000" style="width:100%;margin-top:3px">${jEditing(k) ? esc(jSplit(jEditing(k).body).ans[i] || "") : ""}</textarea></label>`).join("")}</div>` : ""}
-          <div class="kw-wc" id="jWc">${jMin() ? (lang === "zh" ? `0 / ${jMin()} 字 · 写满 ${jMin()} 字才能得 +12 分` : `0 / ${jMin()} words · write ${jMin()} to earn +12 points`) : (lang === "zh" ? "写完保存就能得 +12 分" : "Save an entry to earn +12 points")}</div><div class="kw-wcbar"><i id="jWcBar"></i></div>
+          <div class="kw-wc" id="jWc">${k.journal_quality_points ? (lang === "zh" ? "✍️ 写作分会在你写的时候出现" : "✍️ Your writing score appears as you write") : jMin() ? (lang === "zh" ? `0 / ${jMin()} 字 · 写满 ${jMin()} 字才能得 +12 分` : `0 / ${jMin()} words · write ${jMin()} to earn +12 points`) : (lang === "zh" ? "写完保存就能得 +12 分" : "Save an entry to earn +12 points")}</div><div class="kw-wcbar"><i id="jWcBar"></i></div>
           ${jRule(k) ? `<div id="jChk" class="jchk"></div>` : ""}
           ${jRule(k) && jBad(k) && jBad(k).date !== today() ? `<div class="kw-sub" style="opacity:1;font-weight:700">${lang === "zh" ? `正在改 ${fmtDate(jBad(k).date)} 的日记。改好后再写今天的。` : `You're fixing your journal from ${fmtDate(jBad(k).date)}. After that, write today's.`}</div>` : ""}
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm primary">${jRule(k) && jEditing(k) ? (lang === "zh" ? "更新这篇日记" : "Update this entry") : t.saveEntry}</button><button type="button" class="btn sm" id="jHear">${lang === "zh" ? "▶ 读给我听" : "▶ Hear it"}</button></div></form>
         <div id="jRead" class="jread" hidden></div><div id="jBuddyNew"></div>
-        ${journal.map(j => `<div class="entry"><small>${fmtDate(j.date)} · ${wordCount(j.body)} ${lang === "zh" ? "字" : "words"}${journalCounts(j) ? " ⭐+12" : ""} <button class="x" style="opacity:.5;color:#888" data-delj="${j.id}">✕</button></small>${esc(j.body)}<div class="jhear-row"><button type="button" class="btn sm" data-hear="${j.id}">${lang === "zh" ? "▶ 读给我听" : "▶ Hear it"}</button></div><div class="jread" data-readfor="${j.id}" hidden></div>${buddyNote(j)}</div>`).join("")}</div>`}
+        ${journal.map(j => `<div class="entry"><small>${fmtDate(j.date)}${k.journal_quality_points && j.quality != null ? ` · ✍️ ${lang === "zh" ? "写作分" : "writing score"} ${j.quality}` : ` · ${wordCount(j.body)} ${lang === "zh" ? "字" : "words"}${journalCounts(j) ? " ⭐+12" : ""}`} <button class="x" style="opacity:.5;color:#888" data-delj="${j.id}">✕</button></small>${esc(j.body)}<div class="jhear-row"><button type="button" class="btn sm" data-hear="${j.id}">${lang === "zh" ? "▶ 读给我听" : "▶ Hear it"}</button></div><div class="jread" data-readfor="${j.id}" hidden></div>${buddyNote(j)}</div>`).join("")}</div>`}
       </section></div><aside class="kw-side">
       <section id="ks-cal" class="kw-sec">
       ${kidCalendarHtml(k.id)}
@@ -3112,6 +3131,12 @@ function kidRender() {
   const jr = jRule(k), zhJ = lang === "zh";
   let jLast = null, jTimer = null;
   const jShow = (n, r) => { const min = (jr ? jr.min : jMin()) || 1, ok = n >= min;
+    if (k.journal_quality_points) { // ✍️ quality mode (Bobby 2026-11-28): no exact word count; length is just a bar, the score is about writing
+      const J = window.JCHECK, c = r && J && J.coach && n >= 60 ? J.coach(jFull(k.id), r.issues || [], +k.age || 10) : null, q = c ? Math.round(100 * c.total / c.max) : null;
+      $("#jWc").innerHTML = `${ok ? (zhJ ? "📏 长度够了 ✓" : "📏 Length ✓") : (zhJ ? "📏 继续写…" : "📏 Keep writing…")}${q != null ? ` · ✍️ <b>${zhJ ? "写作分" : "Writing score"} ${q}</b>${c.focus ? ` · ${zhJ ? "提高分数：看下面的写作教练" : "to raise it: see the writing coach below"}` : ""}` : ""}`;
+      $("#jWc").classList.toggle("ok", ok); $("#jWcBar").style.width = Math.min(100, Math.round(100 * n / min)) + "%";
+      if (jr && r && $("#jChk")) { $("#jChk").innerHTML = jChkHtml(r, J.verdict(r, jr.min, jr.per), zhJ, jFull(k.id), +k.age || 10); $("#jChk").querySelectorAll("details[data-jopen]").forEach(d => d.addEventListener("toggle", () => { jOpen[d.dataset.jopen] = d.open; })); }
+      return; }
     $("#jWc").textContent = jr ? (ok ? (zhJ ? `${n} 字 · 字数够了 ✓` : `${n} words · long enough ✓`) : (zhJ ? `${n} / ${min} 字 · 还差 ${min - n} 字` : `${n} / ${min} words · ${min - n} more to go`))
       : (ok ? (zhJ ? `${n} 字 · 太棒了！保存就能得 +12 分 ⭐` : `${n} words · awesome! Save it to earn +12 points ⭐`) : (zhJ ? `${n} / ${min} 字 · 再写 ${min - n} 字就能得 +12 分` : `${n} / ${min} words · ${min - n} more to earn +12 points`));
     $("#jWc").classList.toggle("ok", ok); $("#jWcBar").style.width = Math.min(100, Math.round(100 * n / min)) + "%";
@@ -3149,13 +3174,16 @@ function kidRender() {
     let r; try { const J = await jLoad(); r = await J.check(v); } catch (err) { r = { words: wordCount(v), mistakes: null, issues: [] }; }
     if (r.words < jr.min || wordCount(v) < jr.min) return setStatus(zhJ ? `还差 ${jr.min - Math.min(r.words, wordCount(v))} 字才能保存（至少 ${jr.min} 字）。` : `${jr.min - Math.min(r.words, wordCount(v))} more words before you can save (at least ${jr.min}).`, true);
     const ex = jEditing(k), row = { body: v, words: r.words, mistakes: r.mistakes, process: jProcSummary(k.id, v) };
+    try { const J = window.JCHECK; if (J && J.coach && r.mistakes != null) { const c = J.coach(v, r.issues || [], +k.age || 10); row.quality = Math.round(100 * c.total / c.max); row.traits = Object.fromEntries(c.traits.map(x => [x.key, x.stars])); row.traits.focus = c.focus ? String(c.focus).slice(0, 300) : null; } } catch (e) {}
     let savedId = ex ? ex.id : null;
     await R(async () => { if (ex) { const { error } = await sb.from("journal").update(row).eq("id", ex.id); if (error) throw error; }
       else { const { data, error } = await sb.from("journal").insert({ kid: k.id, date: today(), ...row }).select("id").single(); if (error) throw error; savedId = data && data.id; } });
     if (!preview) jBuddyAfterSave(savedId);
     if (preview || r.mistakes == null) return;
     const vd = window.JCHECK.verdict(r, jr.min, jr.per);
-    if (vd.pass) { setStatus(zhJ ? "✅ 日记完成！所有功能都打开了，积分照常。" : "✅ Journal done! Everything is open and points are on."); try { confetti(); } catch (e2) {} }
+    if (vd.pass && k.journal_quality_points && row.quality != null) { const prevQ = (S.journal || []).filter(j => j.kid === k.id && j.quality != null && j.id !== savedId).slice(-7).map(j => j.quality), avg = prevQ.length ? Math.round(prevQ.reduce((a, b) => a + b, 0) / prevQ.length) : null;
+      setStatus(zhJ ? `✅ 日记完成！今天写作分 ${row.quality}${avg != null ? `（你的平均 ${avg}）` : ""}，+${5 + Math.round(row.quality * 0.15)} 分。` : `✅ Journal done! Writing score ${row.quality}${avg != null ? ` (your average: ${avg})` : ""} · +${5 + Math.round(row.quality * 0.15)} points.`); try { confetti(); } catch (e2) {} }
+    else if (vd.pass) { setStatus(zhJ ? "✅ 日记完成！所有功能都打开了，积分照常。" : "✅ Journal done! Everything is open and points are on."); try { confetti(); } catch (e2) {} }
     else setStatus(zhJ ? `已保存，但有 ${r.mistakes} 个错误（最多 ${vd.allowed} 个）。改好之前，所有积分都暂停。` : `Saved, but it has ${r.mistakes} mistakes (${vd.allowed} allowed). All your points are paused until you fix them.`, true);
   };
   $("#root").onclick = e => {

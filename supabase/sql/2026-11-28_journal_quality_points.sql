@@ -1,0 +1,4 @@
+-- Applied 2026-11-28 as migration journal_quality_points (additive).
+-- journal.quality (0–100, writing coach score on the device) + journal.traits (stars per trait, coach focus)
+-- kids.journal_quality_points (per-kid switch; on for Eric). Eric's journal_min_words back to 250.
+-- private.pts_journal: in quality mode, points = 5 (met the bar) + round(quality × 0.15) → max 20; no extra for length.
