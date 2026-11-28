@@ -3929,6 +3929,11 @@ function shParentHtml(k) {
   const list = (items, f, n = 8) => items.length <= n ? items.map(f).join("") : items.slice(0, n).map(f).join("") + `<details><summary style="cursor:pointer;color:#6d4aff;font-size:14px">${L(`Show all ${items.length}`, `显示全部 ${items.length} 条`)}</summary>${items.slice(n).map(f).join("")}</details>`;
   const line = (left, right = "") => `<div style="display:flex;gap:8px;font-size:14px;padding:3px 0;border-bottom:1px dashed #0000000f"><span class="meta" style="min-width:58px">${right}</span><span style="flex:1;word-break:break-word">${left}</span></div>`;
   const sites = Object.entries(T.dom).sort((a, b) => b[1] - a[1]);
+  const hubDaySecs = (S.app_time || []).filter(x => x.kid === k.id && x.date === day).reduce((a, x) => a + (x.secs || 0), 0);
+  // the whole-device picture for the chosen day: hub + browser are measured here; native apps (game apps, Discord) are not
+  const picture = `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#f8fafc;font-size:14px;line-height:1.5"><b>📊 ${L("This day on his laptop", "这一天他的电脑")}</b><br>
+    📚 ${L("In the hub", "在 Family Hub")} <b>${hm(hubDaySecs) || "0m"}</b> · 🌐 ${L("In the browser", "在浏览器")} <b>${hm(T.secs) || "0m"}</b> ${T.secs ? L("(videos, searches and sites below)", "（视频、搜索和网站见下方）") : ""}
+    <div style="margin-top:4px;color:#64748b">🎮 ${L("Game apps and chat apps (Minecraft app, Roblox app, Discord) aren't browser, so they don't show here. For those, check Screen Time on your iPhone (Family Sharing) or Windows Family Safety — it lists time per app.", "游戏 App 和聊天 App（Minecraft、Roblox、Discord 客户端）不是浏览器，所以这里看不到。那些请在你 iPhone 的“屏幕使用时间”（家人共享）或 Windows Family Safety 里看——会按 App 列出时间。")}</div></div>`;
   return `<div style="padding:12px 0;border-top:1px solid #0000000d;font-size:16px"><details ${open.length || gap ? "open" : ""}><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>🛡️ ${L("Screen history", "屏幕记录")}</b>
       <span class="meta" style="font-size:14px">${devs.length ? `${L("Last 7 days", "最近 7 天")} <b>${hm(W.secs) || "0m"}</b> · 📚 ${pct("learning", W)}% · 🎮 ${pct("gaming", W)}%${P.secs ? ` · ${L("week before", "前一周")} ${hm(P.secs)}` : ""}` : L("Not connected yet", "还没连接")}</span></summary>
     ${open.length ? `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#fef2f2;color:#991b1b"><b>🚩 ${L(`${open.length} thing${open.length > 1 ? "s" : ""} to talk about`, `${open.length} 件事需要聊一聊`)}</b>
@@ -3936,7 +3941,8 @@ function shParentHtml(k) {
       <div style="font-size:13px;margin-top:4px;color:#7f1d1d">${L("Ask first, calmly: \"I saw this. Tell me about it.\" Curiosity gets the real story; anger teaches hiding. If you decide it breaks the deal, log it under His deal.", "先平静地问：“我看到了这个，跟我说说？” 好奇能听到真话，发火只会教他藏起来。如果你认为违反了约定，在“他的约定”里记录。")}</div></div>` : ""}
     ${gap ? `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#fff7ed;color:#9a3412;font-size:14px">⚠️ ${gap}</div>` : ""}
     ${devs.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px">${[6, 5, 4, 3, 2, 1, 0].map(i => chip(addDays(d, -i))).join("")}</div>
-      ${T.rows.length ? `<div style="font-size:15px;margin-top:6px">${L("Active time", "使用时间")} <b>${hm(T.secs) || "0m"}</b></div>${bar}
+      ${picture}
+      ${T.rows.length ? `<div style="font-size:15px;margin-top:6px">${L("Browser active time", "浏览器使用时间")} <b>${hm(T.secs) || "0m"}</b></div>${bar}
       ${T.videos.length ? `<div style="margin-top:10px"><b>▶️ ${L(`YouTube videos (${T.videos.length})`, `YouTube 视频（${T.videos.length}）`)}</b>${list(T.videos, x => line(`${tag(x.category)} ${esc(x.title || L("(no title)", "（没有标题）"))}`, shTime(x.ts)))}</div>` : ""}
       ${T.searches.length ? `<div style="margin-top:10px"><b>🔍 ${L(`Searches (${T.searches.length})`, `搜索（${T.searches.length}）`)}</b>${list(T.searches, x => line(`<span class="meta">${esc(x.title || "")}</span> “${esc(x.query)}”`, shTime(x.ts)))}</div>` : ""}
       ${sites.length ? `<div style="margin-top:10px"><b>🌐 ${L("Sites by time", "按时间排列的网站")}</b>${list(sites, ([dm, s]) => line(`${tag((T.rows.find(x => x.domain === dm && x.kind === "time") || {}).category)} ${esc(dm)}`, hm(s)), 6)}</div>` : ""}
