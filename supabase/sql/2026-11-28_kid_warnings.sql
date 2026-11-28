@@ -1,0 +1,4 @@
+-- Applied 2026-11-28 as migration kid_warnings (additive only).
+-- Parent warnings shown on a boy's screen; he taps "I understand" (ack_warning RPC), parents see when.
+-- table public.kid_warnings(id, kid, level info|warn|stop, title, body, title_zh, body_zh, created_by, created_at, expires_on, active, ack_at)
+-- RLS: family manages all; a kid can only read his own rows. public.ack_warning(uuid) sets ack_at for his own row.

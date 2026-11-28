@@ -83,6 +83,7 @@ async function loadAll() {
     const m = await sb.rpc("kid_moods", { p_days: 400 }); S.moods = m.data || []; S.checkins = [];
     try { const jr = await sb.from("my_journal_replies").select("*"); S.jreplies = jr.data || []; } catch (e) { S.jreplies = []; }
     try { const r = await sb.from("brain_checks").select("*").order("taken_at"); S.brain_checks = r.data || []; } catch (e) { S.brain_checks = []; } // 🧠 his own checks
+    try { const r = await sb.from("kid_warnings").select("*").eq("active", true).order("created_at", { ascending: false }); S.kid_warnings = r.data || []; } catch (e) { S.kid_warnings = []; } // ⚠️ from Mom & Dad
     S.metrics.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); S.subjects.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); return;
   }
   const tables = ["kids", "entries", "goals", "metrics", "checkins", "readings", "docs", "journal", "subjects", "feedback", "insights", "assessments", "app_saves", "roadmap_items", "parent_checks", "fencing_lessons", "askfred_sync", "fencing_results", "calendar_events", "point_ledger", "rewards", "redemptions", "weekly_exams", "allowance_payouts"];
@@ -94,6 +95,7 @@ async function loadAll() {
   if (!coachKid || !S.kids.some(k => k.id === coachKid)) coachKid = S.kids[0]?.id || null;
   try { await lnLoad(); } catch (e) { S.skill_state = S.skill_state || []; S.learn_days = S.learn_days || []; } // 📚 nightly learning model
   try { const r = await sb.from("app_time").select("*").gte("date", daysAgo(60)); S.app_time = r.data || []; } catch (e) { S.app_time = []; } // ⏱️ time per app per day
+  try { const r = await sb.from("kid_warnings").select("*").gte("created_at", daysAgo(30)).order("created_at", { ascending: false }); S.kid_warnings = r.data || []; } catch (e) { S.kid_warnings = []; } // ⚠️ warnings on their screens
   try { const r = await sb.from("integrity_flags").select("*").gte("date", daysAgo(21)).order("date", { ascending: false }); S.integrity_flags = r.data || []; } catch (e) { S.integrity_flags = []; } // 🛡️ fair play
   try { const r = await sb.from("integrity_settings").select("*"); S.integrity_settings = r.data || []; } catch (e) { S.integrity_settings = []; }
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "donewell"); S.donewell = r.data || []; } catch (e) { S.donewell = []; } // 🎯 done-well self-checks
@@ -318,6 +320,7 @@ function glanceKid(k) {
     ${jLine ? row(jLine) : ""}
     ${row(sLine + (top.length ? `<div style="font-size:14px;color:#666">${top.map(([a, v]) => `${esc(appSubjName(k.id, a))} ${hm(v)}`).join(" · ")}</div>` : ""), bar(sBar, studyOk ? "#22c55e" : "#facc15"))}
     ${row(L(`⭐ This week: ${stars} of ${wkGoal} stars${stars >= wkGoal ? " — goal reached! 🎉" : ` · +${tdPts} today`}`, `⭐ 本周星星 ${stars} / ${wkGoal}${stars >= wkGoal ? "，目标达成！🎉" : ` · 今天 +${tdPts}`}`) + `<div style="font-size:14px;color:#666">${L(stars >= wkGoal ? "He can take the weekly exam for his $20." : `Reach ${wkGoal} to unlock the weekly exam ($20).`, stars >= wkGoal ? "他可以参加每周考试赢 $20 零花钱。" : `到 ${wkGoal} 颗星就能考试赢 $20 零花钱。`)}</div>`, bar(pct, "#6d4aff"))}
+    ${kwParentHtml(k)}
     ${flags.length ? row(L(`🛡️ ${flags.length} point item${flags.length > 1 ? "s" : ""} on hold for review`, `🛡️ 有 ${flags.length} 项积分在核查`) + ` <a href="#dashboard" style="font-size:15px">${L("see why →", "看原因 →")}</a>`) : ""}
     ${row(`<div style="font-size:15px;color:#666;margin-bottom:6px">${goal ? L(`Last 7 days · AMC minutes (green = goal met)`, `最近 7 天 · AMC 分钟（绿色 = 达标）`) : L(`Last 7 days · learning minutes (green = ${GL_MIN_JONAH}+)`, `最近 7 天 · 学习分钟（绿色 = ${GL_MIN_JONAH} 分钟以上）`)}</div><div style="display:flex;gap:6px">${dots}</div>`)}
     <div style="margin-top:6px;padding:12px 14px;border-radius:14px;background:#f5f3ff;font-size:17px;line-height:1.45">💬 <b>${L("Tonight", "今晚")}:</b> ${tip}</div>
@@ -340,6 +343,10 @@ function viewGlance() {
   scoresRender();
   $("#glHome").onclick = () => { try { if (localStorage.getItem("fh_parent_home") === "glance") localStorage.removeItem("fh_parent_home"); else localStorage.setItem("fh_parent_home", "glance"); } catch (e) {} viewGlance(); };
   $("#glLang").onclick = () => { const b = document.getElementById("langBtn"); if (b) b.click(); };
+  document.querySelectorAll("[data-kwpre]").forEach(sl => sl.onchange = () => { const p = KW_PRE[+sl.value], kid = sl.dataset.kwpre; if (!p) return; const zh = lang === "zh";
+    document.querySelector(`[data-kwt="${kid}"]`).value = p.t; document.querySelector(`[data-kwb="${kid}"]`).value = p.b; });
+  document.querySelectorAll("[data-kwsend]").forEach(b => b.onclick = () => kwSend(b.dataset.kwsend).catch(e => setStatus(e.message, true)));
+  document.querySelectorAll("[data-kwclear]").forEach(b => b.onclick = async () => { const { error } = await sb.from("kid_warnings").update({ active: false }).eq("id", b.dataset.kwclear); if (error) return setStatus(error.message, true); refresh(); });
 }
 
 /* ---------------- 📈 SUBJECT SCORES + BRAIN TREND (Bobby 2026-11-26) ----------------
@@ -2909,6 +2916,52 @@ function kidJumpBar() {
   const items = [["ks-home", "hand", zh ? "首页" : "Home"], ["ks-worlds", "globe", zh ? "世界" : "Worlds"], ["ks-shop", "coin", zh ? "商店" : "Shop"], ["ks-cal", "calendar", zh ? "日历" : "Calendar"], ["ks-stick", "medal", zh ? "贴纸" : "Stickers"]];
   return `<nav class="kw-jump" aria-label="${zh ? "跳转" : "Jump to"}">${items.map(([id, ic, l]) => `<a href="#${id}" data-jump="${id}">${KI(ic, 22)}<span>${l}</span></a>`).join("")}</nav>`;
 }
+/* ---- ⚠️ Warnings on the boys' screens (Bobby 2026-11-28: "set up a warning for both kids on their screens").
+   A parent writes it (At a glance → his card). On his page: a full-screen card the first time, which he must tap
+   "I understand" to close (parents see when), then a banner at the top until it expires or a parent clears it. ---- */
+const KW_STY = { info: ["#eff6ff", "#1d4ed8", "💬"], warn: ["#fff7ed", "#c2410c", "⚠️"], stop: ["#fef2f2", "#b91c1c", "🛑"] };
+const kwActive = kid => (S.kid_warnings || []).filter(w => w.kid === kid && w.active && (!w.expires_on || w.expires_on >= today()));
+const kwTx = (w, f) => lang === "zh" && w[f + "_zh"] ? w[f + "_zh"] : w[f] || "";
+function kwBannerHtml(k) { const ws = kwActive(k.id); if (!ws.length) return "";
+  return ws.map(w => { const st = KW_STY[w.level] || KW_STY.warn; return `<div style="display:flex;gap:12px;align-items:flex-start;margin:10px 0;padding:14px 16px;border-radius:16px;background:${st[0]};border:2px solid ${st[1]};color:#1f2937">
+    <span style="font-size:30px;line-height:1">${st[2]}</span><div style="flex:1"><b style="font-size:19px;color:${st[1]}">${esc(kwTx(w, "title"))}</b>${kwTx(w, "body") ? `<div style="font-size:16px;margin-top:4px;line-height:1.45">${esc(kwTx(w, "body")).replace(/\n/g, "<br>")}</div>` : ""}
+    <div style="font-size:13px;color:#6b7280;margin-top:6px">${lang === "zh" ? "来自爸爸妈妈" : "From Mom & Dad"} · ${fmtDate(String(w.created_at).slice(0, 10))}</div></div></div>`; }).join(""); }
+function kwPopup(k) {
+  const w = kwActive(k.id).find(x => !x.ack_at); if (!w || document.getElementById("kwPop")) return;
+  const st = KW_STY[w.level] || KW_STY.warn, zh = lang === "zh";
+  const el = document.createElement("div"); el.id = "kwPop";
+  el.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);display:grid;place-items:center;padding:18px";
+  el.innerHTML = `<div style="max-width:460px;width:100%;background:#fff;color:#1f2937;border-radius:22px;padding:24px;border-top:8px solid ${st[1]};box-shadow:0 20px 60px #0005;text-align:center">
+    <div style="font-size:56px">${st[2]}</div><h2 style="margin:6px 0 8px;color:${st[1]}">${esc(kwTx(w, "title"))}</h2>
+    ${kwTx(w, "body") ? `<p style="font-size:17px;line-height:1.5;text-align:left">${esc(kwTx(w, "body")).replace(/\n/g, "<br>")}</p>` : ""}
+    <p style="font-size:14px;color:#6b7280">${zh ? "来自爸爸妈妈" : "From Mom & Dad"}</p>
+    <button class="btn primary" id="kwOk" style="width:100%;font-size:18px;padding:14px">✋ ${zh ? "我明白了" : "I understand"}</button></div>`;
+  document.body.appendChild(el);
+  el.querySelector("#kwOk").onclick = async () => { el.remove(); w.ack_at = new Date().toISOString(); try { if (!preview) await sb.rpc("ack_warning", { p_id: w.id }); } catch (e) {} kwPopup(k); };
+}
+function kwParentHtml(k) {
+  const zh = lang === "zh", L = (en, z) => zh ? z : en, ws = (S.kid_warnings || []).filter(w => w.kid === k.id && w.active && (!w.expires_on || w.expires_on >= today()));
+  const list = ws.map(w => `<div style="display:flex;gap:8px;align-items:center;font-size:15px;padding:6px 0"><span>${(KW_STY[w.level] || KW_STY.warn)[2]}</span><div style="flex:1"><b>${esc(w.title)}</b><div class="meta" style="font-size:13px">${L("Sent", "发送于")} ${new Date(w.created_at).toLocaleString(zh ? "zh-CN" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${w.ack_at ? `✅ ${L("seen", "已看到")} ${new Date(w.ack_at).toLocaleString(zh ? "zh-CN" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : `⏳ ${L("not seen yet", "还没看到")}`}${w.expires_on ? ` · ${L("until", "到")} ${w.expires_on.slice(5)}` : ""}</div></div><button class="btn sm" data-kwclear="${w.id}">${L("Clear", "撤下")}</button></div>`).join("");
+  return `<div style="padding:12px 0;border-top:1px solid #0000000d;font-size:16px"><b>⚠️ ${L("Warning on his screen", "他屏幕上的提醒")}</b>${list || `<div class="meta" style="font-size:14px">${L("None right now.", "目前没有。")}</div>`}
+    <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;color:#6d4aff">+ ${L("Send a warning", "发送提醒")}</summary>
+    <div style="display:grid;gap:6px;margin-top:8px"><select data-kwpre="${k.id}"><option value="">${L("Pick a ready-made message…", "选一条现成的提醒…")}</option>${KW_PRE.map((p, i) => `<option value="${i}">${esc(zh ? p.zt : p.t)}</option>`).join("")}</select>
+      <input data-kwt="${k.id}" placeholder="${L("Title (short)", "标题（简短）")}" maxlength="80"><textarea data-kwb="${k.id}" placeholder="${L("Message (what to do, by when)", "内容（要做什么、什么时候前）")}" maxlength="400" style="min-height:70px"></textarea>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><select data-kwl="${k.id}"><option value="warn">⚠️ ${L("Warning", "警告")}</option><option value="stop">🛑 ${L("Serious", "严重")}</option><option value="info">💬 ${L("Reminder", "提醒")}</option></select>
+      <select data-kwe="${k.id}"><option value="0">${L("Until end of today", "到今天结束")}</option><option value="1" selected>${L("Until tomorrow night", "到明天晚上")}</option><option value="3">${L("3 days", "3 天")}</option><option value="7">${L("1 week", "1 周")}</option><option value="">${L("Until I clear it", "直到我撤下")}</option></select>
+      <button class="btn primary" data-kwsend="${k.id}">${L("Show on his screen", "显示在他屏幕上")}</button></div></div></details></div>`;
+}
+const KW_PRE = [
+  { t: "Today's practice isn't done yet", zt: "今天的练习还没完成", b: "Your daily practice goal isn't done yet. Please finish it today before any games or free time. We'll check tonight.", zb: "你今天的练习目标还没完成。请在玩游戏或自由时间之前完成。我们今晚会检查。" },
+  { t: "You haven't practiced for a few days", zt: "你已经几天没有练习了", b: "No journal or practice for a few days. Today: write your journal first, then do your practice. We'll check tonight.", zb: "已经几天没写日记、没练习了。今天先写日记，再做练习。我们今晚会检查。" },
+  { t: "Write your journal first", zt: "先写日记", b: "Your journal comes before apps and games. Write it now, in your own words.", zb: "日记要先写，再用 App 和玩游戏。现在就用自己的话写。" },
+  { t: "Slow down and think", zt: "放慢速度，认真思考", b: "We noticed rushing and repeated answers. Points are for real learning: read each question carefully before you answer.", zb: "我们注意到你在赶时间、重复答案。积分是给真正学到东西的：每道题先认真读再回答。" },
+  { t: "Stay on the screen during checkpoints", zt: "检查点期间不要离开", b: "Leaving the screen during a checkpoint puts the points on hold. Finish checkpoints in one sitting.", zb: "检查点期间离开屏幕，积分会被暂停。检查点要一次完成。" }];
+async function kwSend(kid) {
+  const v = sel => (document.querySelector(`[${sel}="${kid}"]`) || {}).value || "", title = v("data-kwt").trim(); if (!title) return setStatus(lang === "zh" ? "请写一个标题。" : "Please add a title.", true);
+  const pre = KW_PRE.find(p => p.t === title), e = v("data-kwe");
+  const row = { kid, level: v("data-kwl") || "warn", title, body: v("data-kwb").trim() || null, title_zh: pre ? pre.zt : null, body_zh: pre && v("data-kwb").trim() === pre.b ? pre.zb : null, created_by: S.user?.email || null, expires_on: e === "" ? null : addDays(today(), +e) };
+  const { error } = await sb.from("kid_warnings").insert(row); if (error) throw error; setStatus(lang === "zh" ? "✅ 已显示在他的屏幕上。" : "✅ It's on his screen now."); return refresh();
+}
 function kidRender() {
   const t = T(), k = S.kids[0]; if (!k) return;
   document.body.classList.add("kidmode"); setKidTheme(k.theme || "pop");
@@ -2936,7 +2989,7 @@ function kidRender() {
   const pct = g.nextAt > g.curAt ? Math.round(100 * (g.xp - g.curAt) / (g.nextAt - g.curAt)) : 100;
   $("#root").innerHTML = `${previewBar()}<div class="topbar"><div class="in"><div class="brand"><span class="dotlogo">✦</span>${esc(kidName(k.id))}</div>
       <button class="lang" id="themeBtn" aria-expanded="false">${KI("palette", 18)} ${lang === "zh" ? "主题" : "Theme"}</button><button class="lang" id="langBtn">${lang === "en" ? "中文" : "English"}</button><button class="btn sm ghost" id="soBtn">${preview ? t.exitPreview : t.signOut}</button></div></div>
-    <div class="wrap"><div class="status" id="status"></div>
+    <div class="wrap"><div class="status" id="status"></div>${kwBannerHtml(k)}
       <div class="kw-themes" id="themePick" hidden><b>🎨 ${lang === "zh" ? "选一个你喜欢的样子" : "Pick your look"}</b><div class="kw-themerow">${KT_IDS.map(id => `<button class="kw-theme ${(k.theme || "pop") === id ? "on" : ""}" data-ktheme="${id}">${themeSwatch(id)}<span><b>${KTHEMES[id][lang] || KTHEMES[id].en}</b><small>${KTHEMES[id].d[lang] || KTHEMES[id].d.en}</small></span></button>`).join("")}</div></div>
       <div class="kw-hero" style="--kc:${kc}">${VOXEL_DECO}${PIXEL_DECO}
         <div class="kw-avatar" id="avBtn" title="${t.pickAvatar}">${avatarHtml(k.avatar || "🦊", 92)}</div>
@@ -3113,6 +3166,7 @@ function kidRender() {
     if (x.dataset.delj) { if (x.dataset.armed) R(() => del("journal", { id: x.dataset.delj })); else { x.dataset.armed = 1; x.textContent = T().confirm; } }
     if (x.dataset.kdoc) { e.preventDefault(); const dc = S.docs.find(y => y.slug === x.dataset.kdoc); const body = lang === "zh" && dc.body_md_zh ? dc.body_md_zh : dc.body_md; $("#kDocView").innerHTML = `<div class="md">${window.marked && window.DOMPurify ? DOMPurify.sanitize(marked.parse(body || "")) : esc(body)}</div>`; $("#kDocView").scrollIntoView({ behavior: "smooth" }); }
   };
+  kwPopup(k);
 }
 /* ---- ✅ Habit checks (Bobby 2026-11-25, after Ellis's first $20 week): habits the apps can see check themselves from app data,
    so they can't be tapped on trust. Self-report habits (reading) open after 5 PM, once the day's work is mostly done. ---- */
