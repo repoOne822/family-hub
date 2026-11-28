@@ -1,0 +1,5 @@
+-- Applied 2026-11-28 as migration behavior_screen_time (additive).
+-- Behavior penalties cost SCREEN TIME (minutes) instead of points: behavior_rules.minutes (gaming 20, argue 10, no_start 15, late_screen 15, missing_work 15),
+-- kids.screen_minutes (Eric 60 = his Realm of Forces daily limit), table public.screen_deductions (kid, date it comes off, minutes, repaired_at, back_minutes).
+-- parent_behavior(): penalty → deduction; before 6 pm PT off today, from 6 pm off tomorrow; max 60 min off one day. parent_screen_repair(id): half the minutes back once.
+-- The hub enforces it on Realm of Forces (daily limit − today's deductions; blocked at 0). Off-hub screens: parents use "Screen time today" on his page / At a glance.
