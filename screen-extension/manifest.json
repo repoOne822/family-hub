@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Family Hub Screen History",
+  "version": "1.0.0",
+  "description": "Shares this browser's history (videos watched, searches, sites and time) with your parents' Family Hub.",
+  "permissions": ["tabs", "history", "alarms", "idle", "storage"],
+  "host_permissions": ["https://iiplawparuxicjyflhzu.supabase.co/*"],
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "action": { "default_title": "Family Hub Screen History", "default_popup": "popup.html" },
+  "incognito": "spanning",
+  "icons": { "48": "icon48.png", "128": "icon128.png" },
+  "browser_specific_settings": { "gecko": { "id": "screen-history@family-hub", "strict_min_version": "121.0" } }
+}

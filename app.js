@@ -100,6 +100,8 @@ async function loadAll() {
   try { const r = await sb.from("kid_warnings").select("*").gte("created_at", daysAgo(30)).order("created_at", { ascending: false }); S.kid_warnings = r.data || []; } catch (e) { S.kid_warnings = []; } // ⚠️ warnings on their screens
   try { const r = await sb.from("behavior_rules").select("*").order("sort"); S.behavior_rules = r.data || []; } catch (e) { S.behavior_rules = []; } // 🤝 behavior deal
   try { const r = await sb.from("screen_deductions").select("*").gte("date", daysAgo(30)).order("created_at", { ascending: false }); S.screen_deductions = r.data || []; } catch (e) { S.screen_deductions = []; } // 📵 screen time taken off
+  try { const r = await sb.from("screen_activity").select("id,kid,ts,date,kind,title,query,domain,category,seconds,flag,reviewed_at,url").gte("date", daysAgo(13)).order("ts", { ascending: false }).limit(8000); S.screen_activity = r.data || []; } catch (e) { S.screen_activity = []; } // 🛡️ laptop screen history
+  try { const r = await sb.from("screen_devices").select("id,kid,label,browser,created_at,last_seen,revoked"); S.screen_devices = r.data || []; } catch (e) { S.screen_devices = []; }
   try { const r = await sb.from("integrity_flags").select("*").gte("date", daysAgo(21)).order("date", { ascending: false }); S.integrity_flags = r.data || []; } catch (e) { S.integrity_flags = []; } // 🛡️ fair play
   try { const r = await sb.from("integrity_settings").select("*"); S.integrity_settings = r.data || []; } catch (e) { S.integrity_settings = []; }
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "donewell"); S.donewell = r.data || []; } catch (e) { S.donewell = []; } // 🎯 done-well self-checks
@@ -326,6 +328,7 @@ function glanceKid(k) {
     ${row(L(`⭐ This week: ${stars} of ${wkGoal} stars${stars >= wkGoal ? " — goal reached! 🎉" : ` · +${tdPts} today`}`, `⭐ 本周星星 ${stars} / ${wkGoal}${stars >= wkGoal ? "，目标达成！🎉" : ` · 今天 +${tdPts}`}`) + `<div style="font-size:14px;color:#666">${L(stars >= wkGoal ? "He can take the weekly exam for his $20." : `Reach ${wkGoal} to unlock the weekly exam ($20).`, stars >= wkGoal ? "他可以参加每周考试赢 $20 零花钱。" : `到 ${wkGoal} 颗星就能考试赢 $20 零花钱。`)}</div>`, bar(pct, "#6d4aff"))}
     ${kwParentHtml(k)}
     ${dealParentHtml(k)}
+    ${shParentHtml(k)}
     ${flags.length ? row(L(`🛡️ ${flags.length} point item${flags.length > 1 ? "s" : ""} on hold for review`, `🛡️ 有 ${flags.length} 项积分在核查`) + ` <a href="#dashboard" style="font-size:15px">${L("see why →", "看原因 →")}</a>`) : ""}
     ${row(`<div style="font-size:15px;color:#666;margin-bottom:6px">${goal ? L(`Last 7 days · AMC minutes (green = goal met)`, `最近 7 天 · AMC 分钟（绿色 = 达标）`) : L(`Last 7 days · learning minutes (green = ${GL_MIN_JONAH}+)`, `最近 7 天 · 学习分钟（绿色 = ${GL_MIN_JONAH} 分钟以上）`)}</div><div style="display:flex;gap:6px">${dots}</div>`)}
     <div style="margin-top:6px;padding:12px 14px;border-radius:14px;background:#f5f3ff;font-size:17px;line-height:1.45">💬 <b>${L("Tonight", "今晚")}:</b> ${tip}</div>
@@ -357,6 +360,7 @@ function viewGlance() {
     setStatus(r.kind === "reward" ? `✅ +${data}` : data === 0 ? (lang === "zh" ? "这一天已经扣满 30 分钟。" : "That day already has 30 minutes taken off.") : scrPractice(b.dataset.bk) ? `🧪 ${lang === "zh" ? `练习期：本来会扣 ${-data} 分钟（这次不扣）` : `Practice: would have cost ${-data} min (not taken)`}` : `📵 ${data} ${lang === "zh" ? "分钟屏幕时间" : "min screen time"}`); refresh(); });
   document.querySelectorAll("[data-scrfix]").forEach(b => b.onclick = async () => { const { data, error } = await sb.rpc("parent_screen_repair", { p_id: b.dataset.scrfix }); if (error) return setStatus(error.message, true); setStatus(`🔧 +${data} ${lang === "zh" ? "分钟" : "min"}`); refresh(); });
   document.querySelectorAll("[data-behfix]").forEach(b => b.onclick = async () => { const { data, error } = await sb.rpc("parent_behavior_repair", { p_ref: b.dataset.behfix }); if (error) return setStatus(error.message, true); setStatus(`🔧 +${data}`); refresh(); });
+  shBind();
   document.querySelectorAll("[data-kwsend]").forEach(b => b.onclick = () => kwSend(b.dataset.kwsend).catch(e => setStatus(e.message, true)));
   document.querySelectorAll("[data-kwclear]").forEach(b => b.onclick = async () => { const { error } = await sb.from("kid_warnings").update({ active: false }).eq("id", b.dataset.kwclear); if (error) return setStatus(error.message, true); refresh(); });
 }
@@ -3161,7 +3165,7 @@ function kidRender() {
         <div class="kw-streak ${g.streak ? "" : "rest"}"><span class="fire">${KI("fire", 44)}</span><div>${g.streak ? t.streak(g.streak) : t.streakRest}<div class="kw-sub" style="opacity:.7">${g.best ? KI("trophy", 16) + " " + g.best : ""}</div></div></div>
       </div>
       <div class="kw-layout"><div class="kw-main"><section id="ks-home" class="kw-sec">
-      ${little ? "" : dealKidHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
+      ${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
       <section id="ks-money" class="kw-sec">${kidChallengeHtml(k)}</section>
       ${morningKidHtml(k) ? `<section id="ks-ml" class="kw-sec">${morningKidHtml(k)}</section>` : ""}
       ${DW_KIDS.includes(k.id) ? `<section id="ks-dw" class="kw-sec">${doneWellKidHtml(k)}</section>` : ""}
@@ -3891,3 +3895,81 @@ document.addEventListener("change", async e => {
   try { const patch = el.dataset.wgoal ? { weekly_goal: Math.max(50, Math.min(10000, +el.value || 500)) } : { allowance_cents: Math.round(Math.max(0, Math.min(1000, +el.value || 0)) * 100) };
     const { error } = await sb.from("kids").update(patch).eq("id", el.dataset.wgoal || el.dataset.wamt); if (error) throw error; setStatus("✓"); refresh(); } catch (err) { setStatus(err.message, true); }
 });
+
+/* ---- 🛡️ Screen history (Bobby 2026-11-28: "the history, such as are they on youtube, if so, what did they watch? or on google,
+   what did they search?" → "I want to track that as part of their behaviors in this hub"). The Family Hub browser extension
+   (screen-extension/, Chrome/Edge/Brave/Arc/Opera/Firefox) sends pages, YouTube titles, searches, active minutes per site,
+   history deletions and pauses to the screen-log edge function. Parents only; the boy sees that it is on (his page + the
+   extension), never the log. Flags are things to talk about, not automatic penalties: the deal stays parent-decided. ---- */
+const SH_CAT = { learning: ["📚", "Learning", "学习", "#16a34a"], entertainment: ["📺", "Videos & fun", "视频娱乐", "#f59e0b"], gaming: ["🎮", "Games", "游戏", "#ef4444"], social: ["💬", "Social", "社交", "#a855f7"], other: ["🌐", "Other sites", "其他网站", "#94a3b8"] };
+const shDay = {};
+const shAgo = (ts, zh) => { if (!ts) return zh ? "从未" : "never"; const m = Math.round((Date.now() - Date.parse(ts)) / 60e3); return m < 2 ? (zh ? "刚刚" : "just now") : m < 60 ? (zh ? `${m} 分钟前` : `${m} min ago`) : m < 1440 ? (zh ? `${Math.round(m / 60)} 小时前` : `${Math.round(m / 60)} h ago`) : (zh ? `${Math.round(m / 1440)} 天前` : `${Math.round(m / 1440)} days ago`); };
+const shTime = (ts) => new Date(ts).toLocaleTimeString(lang === "zh" ? "zh-CN" : "en-US", { hour: "numeric", minute: "2-digit" });
+function shStats(kid, from, to) {
+  const rows = (S.screen_activity || []).filter(x => x.kid === kid && x.date >= from && x.date <= to), cat = {}, dom = {};
+  let secs = 0;
+  for (const x of rows) if (x.kind === "time") { secs += x.seconds || 0; cat[x.category || "other"] = (cat[x.category || "other"] || 0) + (x.seconds || 0); dom[x.domain] = (dom[x.domain] || 0) + (x.seconds || 0); }
+  return { rows, secs, cat, dom, videos: rows.filter(x => x.kind === "video"), searches: rows.filter(x => x.kind === "search"), flags: rows.filter(x => x.flag) };
+}
+function shParentHtml(k) {
+  if (k.id === "jonah" && !(S.screen_devices || []).some(d => d.kid === k.id)) return "";
+  const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today(), day = shDay[k.id] || d;
+  const devs = (S.screen_devices || []).filter(x => x.kid === k.id && !x.revoked), live = devs.filter(x => x.last_seen);
+  const T = shStats(k.id, day, day), W = shStats(k.id, addDays(d, -6), d), P = shStats(k.id, addDays(d, -13), addDays(d, -7));
+  const open = (S.screen_activity || []).filter(x => x.kid === k.id && x.flag && !x.reviewed_at);
+  const pct = (c, s) => s.secs ? Math.round(100 * (s.cat[c] || 0) / s.secs) : 0;
+  // signs it may not be catching everything
+  const lastSeen = live.map(x => x.last_seen).sort().pop(), hubToday = (S.app_time || []).filter(x => x.kid === k.id && x.date === d).reduce((a, x) => a + (x.secs || 0), 0);
+  const gap = devs.length && (!lastSeen || Date.now() - Date.parse(lastSeen) > 24 * 3600e3) ? L(`No history has arrived for over a day (last: ${shAgo(lastSeen, zh)}). Is the laptop off, or is the extension turned off or a different browser in use?`, `超过一天没有收到记录（最后一次：${shAgo(lastSeen, zh)}）。电脑没开，还是扩展被关掉了，或者在用别的浏览器？`)
+    : devs.length && hubToday > 600 && !T.rows.length && day === d ? L("He used the hub today but no browsing was logged. Check which browser he's using.", "他今天用了 Family Hub，但没有记录到浏览。看看他在用哪个浏览器。") : "";
+  const chip = (dt) => { const s = shStats(k.id, dt, dt).secs, on = dt === day; return `<button class="btn sm" data-shday="${dt}" data-shk="${k.id}" style="padding:4px 8px;${on ? "background:#6d4aff;color:#fff;border-color:#6d4aff" : ""}">${dt === d ? L("Today", "今天") : new Date(dt + "T12:00").toLocaleDateString(zh ? "zh-CN" : "en-US", { weekday: "short" })}${s ? ` · ${hm(s)}` : ""}</button>`; };
+  const bar = T.secs ? `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0 4px">${Object.keys(SH_CAT).filter(c => T.cat[c]).map(c => `<span title="${SH_CAT[c][1]}" style="width:${100 * T.cat[c] / T.secs}%;background:${SH_CAT[c][3]}"></span>`).join("")}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px">${Object.keys(SH_CAT).filter(c => T.cat[c]).map(c => `<span>${SH_CAT[c][0]} ${zh ? SH_CAT[c][2] : SH_CAT[c][1]} <b>${hm(T.cat[c])}</b></span>`).join("")}</div>` : "";
+  const tag = c => `<span style="font-size:12px;padding:1px 6px;border-radius:6px;background:${(SH_CAT[c] || SH_CAT.other)[3]}22;color:${(SH_CAT[c] || SH_CAT.other)[3]}">${(SH_CAT[c] || SH_CAT.other)[0]}</span>`;
+  const list = (items, f, n = 8) => items.length <= n ? items.map(f).join("") : items.slice(0, n).map(f).join("") + `<details><summary style="cursor:pointer;color:#6d4aff;font-size:14px">${L(`Show all ${items.length}`, `显示全部 ${items.length} 条`)}</summary>${items.slice(n).map(f).join("")}</details>`;
+  const line = (left, right = "") => `<div style="display:flex;gap:8px;font-size:14px;padding:3px 0;border-bottom:1px dashed #0000000f"><span class="meta" style="min-width:58px">${right}</span><span style="flex:1;word-break:break-word">${left}</span></div>`;
+  const sites = Object.entries(T.dom).sort((a, b) => b[1] - a[1]);
+  return `<div style="padding:12px 0;border-top:1px solid #0000000d;font-size:16px"><details ${open.length || gap ? "open" : ""}><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>🛡️ ${L("Screen history", "屏幕记录")}</b>
+      <span class="meta" style="font-size:14px">${devs.length ? `${L("Last 7 days", "最近 7 天")} <b>${hm(W.secs) || "0m"}</b> · 📚 ${pct("learning", W)}% · 🎮 ${pct("gaming", W)}%${P.secs ? ` · ${L("week before", "前一周")} ${hm(P.secs)}` : ""}` : L("Not connected yet", "还没连接")}</span></summary>
+    ${open.length ? `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#fef2f2;color:#991b1b"><b>🚩 ${L(`${open.length} thing${open.length > 1 ? "s" : ""} to talk about`, `${open.length} 件事需要聊一聊`)}</b>
+      ${open.slice(0, 8).map(x => `<div style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;padding:4px 0"><span style="flex:1 1 180px"><b>${esc(x.flag)}</b> · ${esc(x.kind === "search" ? `"${x.query}"` : x.title || x.domain || "")} <span class="meta">${x.date.slice(5)} ${shTime(x.ts)}</span></span><button class="btn sm" data-shrev="${x.id}">✓ ${L("Talked about it", "已经聊过")}</button></div>`).join("")}
+      <div style="font-size:13px;margin-top:4px;color:#7f1d1d">${L("Ask first, calmly: \"I saw this. Tell me about it.\" Curiosity gets the real story; anger teaches hiding. If you decide it breaks the deal, log it under His deal.", "先平静地问：“我看到了这个，跟我说说？” 好奇能听到真话，发火只会教他藏起来。如果你认为违反了约定，在“他的约定”里记录。")}</div></div>` : ""}
+    ${gap ? `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#fff7ed;color:#9a3412;font-size:14px">⚠️ ${gap}</div>` : ""}
+    ${devs.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px">${[6, 5, 4, 3, 2, 1, 0].map(i => chip(addDays(d, -i))).join("")}</div>
+      ${T.rows.length ? `<div style="font-size:15px;margin-top:6px">${L("Active time", "使用时间")} <b>${hm(T.secs) || "0m"}</b></div>${bar}
+      ${T.videos.length ? `<div style="margin-top:10px"><b>▶️ ${L(`YouTube videos (${T.videos.length})`, `YouTube 视频（${T.videos.length}）`)}</b>${list(T.videos, x => line(`${tag(x.category)} ${esc(x.title || L("(no title)", "（没有标题）"))}`, shTime(x.ts)))}</div>` : ""}
+      ${T.searches.length ? `<div style="margin-top:10px"><b>🔍 ${L(`Searches (${T.searches.length})`, `搜索（${T.searches.length}）`)}</b>${list(T.searches, x => line(`<span class="meta">${esc(x.title || "")}</span> “${esc(x.query)}”`, shTime(x.ts)))}</div>` : ""}
+      ${sites.length ? `<div style="margin-top:10px"><b>🌐 ${L("Sites by time", "按时间排列的网站")}</b>${list(sites, ([dm, s]) => line(`${tag((T.rows.find(x => x.domain === dm && x.kind === "time") || {}).category)} ${esc(dm)}`, hm(s)), 6)}</div>` : ""}
+      ${T.rows.some(x => x.kind === "deleted") ? `<div style="margin-top:8px;font-size:14px;color:#9a3412">🧹 ${L("History was deleted on this day. What was deleted can't be seen, but anything opened after the extension was on was already sent.", "这一天有删除浏览记录。删掉的内容看不到，但扩展开着时打开过的页面已经发过来了。")}</div>` : ""}`
+      : `<div class="meta" style="font-size:14px;margin-top:6px">${L("Nothing logged on this day.", "这一天没有记录。")}</div>`}
+      <div class="meta" style="font-size:13px;margin-top:8px">${devs.map(x => `💻 ${esc(x.label || L("Laptop", "电脑"))}${x.browser ? ` (${esc(x.browser)})` : ""}: ${x.last_seen ? L(`last sent ${shAgo(x.last_seen, zh)}`, `最后发送 ${shAgo(x.last_seen, zh)}`) : L("waiting for first send", "等待第一次发送")}`).join(" · ")}</div>` : `<div style="font-size:14px;margin-top:6px">${L("See the YouTube videos he watches, what he searches and which sites he uses, on his laptop. It takes about 3 minutes per browser.", "可以看到他在电脑上看的 YouTube 视频、搜索的内容和用的网站。每个浏览器大约 3 分钟设置好。")}</div>`}
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:#6d4aff">+ ${L("Connect a laptop / browser", "连接一台电脑 / 浏览器")}</summary>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input data-shlabel="${k.id}" placeholder="${L("Name, e.g. MacBook Chrome", "名字，例如 MacBook Chrome")}" maxlength="40" style="flex:1 1 180px"><button class="btn sm primary" data-shcode="${k.id}">${L("Make a pairing code", "生成配对码")}</button></div>
+      <div id="shcode_${k.id}"></div>
+      <ol style="font-size:14px;margin:8px 0 0 18px;padding:0;line-height:1.5">
+        <li>${L(`On his laptop, download <a href="screen-extension.zip" download>screen-extension.zip</a> and unzip it.`, `在他的电脑上下载 <a href="screen-extension.zip" download>screen-extension.zip</a> 并解压。`)}</li>
+        <li>${L("Chrome / Edge / Brave / Arc: open chrome://extensions (edge://extensions in Edge), turn on Developer mode, click Load unpacked, pick the unzipped folder.", "Chrome / Edge / Brave / Arc：打开 chrome://extensions（Edge 用 edge://extensions），打开“开发者模式”，点“加载已解压的扩展程序”，选解压后的文件夹。")}</li>
+        <li>${L("Firefox: open about:debugging → This Firefox → Load Temporary Add-on → pick manifest.json. (Firefox removes it on restart until it's signed, so block Firefox instead if he doesn't need it.)", "Firefox：打开 about:debugging → 此 Firefox → 临时载入附加组件 → 选 manifest.json。（未签名前 Firefox 重启后会移除，如果他不需要 Firefox，最好直接屏蔽。）")}</li>
+        <li>${L("The settings page opens: type the code and click Save and test.", "设置页面会打开：输入配对码，点“保存并测试”。")}</li>
+        <li>${L("Close the gaps: block Safari and other browsers (Mac: Screen Time → Content & Privacy → Allowed apps / App Limits; Windows: Family Safety → Apps & games). On a Chromebook, Family Link can block incognito and removing the extension.", "堵住漏洞：屏蔽 Safari 和其他浏览器（Mac：屏幕使用时间 → 内容与隐私 / App 限额；Windows：Family Safety → 应用和游戏）。Chromebook 上可以用 Family Link 禁止无痕模式和删除扩展。")}</li>
+        <li>${L("Tell him it's on and why. It works best when it's out in the open: it's part of the deal, not a trap.", "告诉他已经打开了，以及为什么。公开透明效果最好：这是约定的一部分，不是陷阱。")}</li></ol></details>
+  </details></div>`;
+}
+function shBind() {
+  document.querySelectorAll("[data-shday]").forEach(b => b.onclick = (e) => { e.preventDefault(); shDay[b.dataset.shk] = b.dataset.shday; viewGlance(); });
+  document.querySelectorAll("[data-shrev]").forEach(b => b.onclick = async () => { const { error } = await sb.from("screen_activity").update({ reviewed_at: new Date().toISOString() }).eq("id", b.dataset.shrev); if (error) return setStatus(error.message, true); const x = (S.screen_activity || []).find(r => String(r.id) === b.dataset.shrev); if (x) x.reviewed_at = new Date().toISOString(); viewGlance(); });
+  document.querySelectorAll("[data-shcode]").forEach(b => b.onclick = async () => {
+    const kid = b.dataset.shcode, label = (document.querySelector(`[data-shlabel="${kid}"]`) || {}).value || null, zh = lang === "zh";
+    const { data, error } = await sb.rpc("make_screen_code", { p_kid: kid, p_label: label }); if (error) return setStatus(error.message, true);
+    await sb.from("kids").update({ screen_history: true }).eq("id", kid);
+    const box = document.getElementById(`shcode_${kid}`);
+    if (box) box.innerHTML = `<div style="margin-top:8px;padding:12px;border-radius:12px;background:#f5f3ff;text-align:center"><div style="font:800 26px ui-monospace,monospace;letter-spacing:2px">${esc(data)}</div><div class="meta" style="font-size:13px">${zh ? "只显示这一次。在他电脑的扩展设置里输入。每个浏览器用一个新码。" : "Shown only once. Type it into the extension on his laptop. Make a new code for each browser."}</div></div>`;
+    b.disabled = true;
+  });
+}
+// his page: a plain notice that screen history is on (transparency)
+function shKidNote(k) {
+  if (!k || !k.screen_history) return "";
+  const zh = lang === "zh";
+  return `<section class="kw-sec"><div style="background:#fff;border-radius:18px;padding:12px 16px;color:#1f2937;font-size:15px">🛡️ <b>${zh ? "屏幕记录已打开" : "Screen history is on"}</b> · ${zh ? "爸爸妈妈能看到你电脑浏览器里的视频、搜索和网站。这是我们约定的一部分。" : "Mom and Dad can see the videos, searches and sites in your laptop's browser. It's part of our deal."}</div></section>`;
+}
