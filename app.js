@@ -2751,6 +2751,46 @@ const jOpen = { fix: false, coach: true };
 /* 🪞 "My writing" (Bobby 2026-11-28: the goal is for him to be self-aware about writing as a habit and to improve its quality).
    His own last scores, his strongest and weakest trait, today's one thing, and his writing streak. Only his own past. */
 const JT_NAME = { ideas: ["💡 Ideas & details", "💡 内容和细节"], org: ["🧱 Organization", "🧱 结构"], words: ["🔤 Word choice", "🔤 用词"], flow: ["🌊 Sentence flow", "🌊 句子流畅"], conv: ["✅ Spelling & grammar", "✅ 拼写和语法"] };
+/* 🧭 Guided journal (Bobby 2026-11-28: "instead of asking him to write journal whereas he padded most of the time, we can do a guided
+   journal"; "let's see if this works"). He picks 1 of 3 prompts about things he does and thinks (not "my day"), makes a 1-minute
+   plan (what happened / why it matters / what's next), then writes it in his own words. The plan fades once his Thinking score
+   averages 3+/5 over 5 entries. Sundays: revise one entry, or review his own writing week and set a goal. Min 180 words. */
+const GJ_TOPICS = [
+  ["🛠️ Something you built, fixed or figured out. How did you do it, step by step, and what went wrong on the way?", "🛠️ 你做出、修好或想明白的一件事。你是怎么一步步做的？中间哪里出了问题？"],
+  ["🤔 A decision you made (or should have). What were your options, and why did you choose this one?", "🤔 你做的一个决定（或应该做的）。有哪些选择？你为什么选这个？"],
+  ["📣 An opinion you have (school, a game, a rule, the news). Argue for it with two reasons and one example.", "📣 你的一个观点（学校、游戏、规则、新闻）。用两个理由和一个例子来支持它。"],
+  ["🧑‍🏫 Teach one AMC or science idea you learned this week, as if Ellis has never heard of it.", "🧑‍🏫 把这周学到的一个 AMC 或科学知识讲给 Ellis 听，就像他从没听过一样。"],
+  ["🤖 A problem you'd solve with a robot or an app. What would it do, and how would it work?", "🤖 你想用机器人或 App 解决的一个问题。它会做什么？怎么运作？"],
+  ["🎮 A game you played. What strategy worked, what didn't, and why?", "🎮 你玩的一个游戏。什么策略有用，什么没用，为什么？"],
+  ["😤 A moment you felt strongly (proud, annoyed, nervous). What caused it, and what did you do?", "😤 你情绪很强烈的一刻（自豪、生气、紧张）。原因是什么？你怎么做的？"],
+  ["❌ A mistake you made this week. What happened, and what did it teach you?", "❌ 这周犯的一个错误。发生了什么？它让你学到了什么？"],
+  ["📜 One rule at home or school you'd change. Why, and what would happen if you did?", "📜 你想改变的一条家规或校规。为什么？改了会怎样？"],
+  ["🔍 Something you're curious about right now. What do you already know, and what do you want to find out?", "🔍 你现在好奇的一件事。你已经知道什么？还想知道什么？"],
+  ["🙏 Someone who helped you recently. What did they do, and why did it matter?", "🙏 最近帮助过你的人。他们做了什么？为什么很重要？"],
+  ["🎯 A goal you're working toward. What did you do today to get closer, and what's in the way?", "🎯 你正在努力的一个目标。今天你做了什么让自己更接近？有什么阻碍？"],
+  ["⚖️ Compare two things (two games, subjects, books or tools). How are they alike and different, and which is better for what?", "⚖️ 比较两样东西（游戏、科目、书或工具）。哪里相同、哪里不同？各自适合什么？"],
+  ["🗣️ A conversation or argument you had. What did you want, what did the other person want, and how did it end?", "🗣️ 你经历的一次对话或争论。你想要什么？对方想要什么？结果怎样？"],
+  ["🏗️ A project you'd love to start (Onshape, a build, a business). What's step one, and what could go wrong?", "🏗️ 你想开始的一个项目（Onshape、做东西、做生意）。第一步是什么？可能出什么问题？"],
+  ["📈 Something you got better at this month. What changed, and what helped you improve?", "📈 这个月你进步的一件事。哪里变了？是什么帮你进步的？"],
+  ["🌍 If you could fix one problem in the world, which one? Why that one, and what's your first idea?", "🌍 如果你能解决世界上的一个问题，选哪个？为什么？你的第一个想法是什么？"],
+  ["🧩 A hard problem (math, a puzzle, a bug). How did you attack it, and what would you try next time?", "🧩 一个难题（数学、谜题、程序错误）。你是怎么攻克的？下次会试什么？"]];
+const GJ_SUN = [["✏️ Revision day: pick one entry from this week. Copy one paragraph, then rewrite it better: add a WHY, a real detail, and cut the filler. Say what you changed.", "✏️ 修改日：从这周的日记里选一篇，抄一段，再改得更好：加一个“为什么”、一个真实的细节，删掉凑字数的话。说说你改了什么。"],
+  ["🪞 My writing week: look at your scores in “My writing”. Which entry was your best, and why? What will you work on next week, and how?", "🪞 我的写作周：看看“我的写作”里的分数。哪篇最好？为什么？下周你要练什么？怎么练？"]];
+const GJ_PLAN = [["What happened? (the facts)", "发生了什么？（事实）"], ["Why does it matter? (because…)", "为什么重要？（因为……）"], ["What's next? (what you'll do or try)", "接下来呢？（你要做什么、试什么）"]];
+function gjChoices(kid, d) { let h = 0; for (const c of kid + d) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const idx = []; while (idx.length < 3) { const i = h % GJ_TOPICS.length; if (!idx.includes(i)) idx.push(i); h = (h * 1103515245 + 12345) >>> 0; }
+  const opts = idx.map(i => GJ_TOPICS[i]); return new Date(d + "T12:00").getDay() === 0 ? [GJ_SUN[0], GJ_SUN[1], opts[0]] : opts; }
+const gjPick = kid => { try { return +(localStorage.getItem(`${kid}_gj_${today()}`) || 0); } catch (e) { return 0; } };
+function gjPlanOptional(k) { const t = (S.journal || []).filter(j => j.kid === k.id && j.traits && j.traits.think != null).slice(-5).map(j => j.traits.think); return t.length >= 5 && t.reduce((a, b) => a + b, 0) / t.length >= 3; }
+function gjHtml(k) {
+  const zh = lang === "zh", ch = gjChoices(k.id, today()), pick = Math.min(gjPick(k.id), ch.length - 1), ex = jEditing(k), g = ex && ex.traits && ex.traits.guided, opt = gjPlanOptional(k);
+  return `<div class="gj" style="margin-bottom:10px;color:#1f2937">
+    <div style="font-weight:800;margin-bottom:6px">🧭 ${zh ? "今天写哪个？选一个" : "Pick today's prompt"}</div>
+    <div style="display:grid;gap:6px">${ch.map((c, i) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:12px;border:2px solid ${i === pick ? "#6d4aff" : "#0001"};background:${i === pick ? "#f5f3ff" : "#fff"};cursor:pointer;font-size:15px;line-height:1.35"><input type="radio" name="gjp" value="${i}" ${i === pick ? "checked" : ""} style="margin-top:3px;width:auto;flex:none;accent-color:#6d4aff"><span style="flex:1;text-align:left;color:#1f2937">${esc(zh ? c[1] : c[0])}</span></label>`).join("")}</div>
+    <details ${opt ? "" : "open"} style="margin-top:10px"><summary style="cursor:pointer;font-weight:800">📝 ${zh ? "1 分钟计划" : "1-minute plan"}${opt ? (zh ? "（可选：你的思考分已经很好了）" : " (optional: your thinking score is strong)") : ""}</summary>
+      ${GJ_PLAN.map((q, i) => `<label style="display:block;margin:6px 0"><span style="font-size:14px">${i + 1}. ${esc(zh ? q[1] : q[0])}</span><input id="gjP${i}" maxlength="200" style="width:100%;margin-top:3px;background:#fff;color:#1f2937;border:1.5px solid #0002" value="${g && g.plan ? esc(g.plan[i] || "") : ""}" placeholder="${zh ? "几个词就够" : "a few words is enough"}"></label>`).join("")}
+      <div style="font-size:12px;opacity:.7">${zh ? "计划不算字数，它帮你想清楚再写。" : "The plan doesn't count as words. It helps you think before you write."}</div></details></div>`;
+}
 /* 🧠 Thinking & filler check (Bobby 2026-11-28: "penalize the journal behavior as he only writes to complete the task … is he
    really thinking or just writing run-on sentences to fill the words"). Counts thinking moves, not words:
    reasons (because / so that), lessons (learned, realized, next time), questions/wondering, feelings with a cause, and real
@@ -3133,14 +3173,14 @@ function kidRender() {
       <div class="kw-notebook"><div style="font:600 12px var(--kfont);color:#888;line-height:20px">${t.journalPrivate}</div>
         ${buddyLastQ(k.id) ? `<div class="jbq">💭 ${lang === "zh" ? "Buddy 问你" : "Buddy asked you"}: ${esc(buddyLastQ(k.id))} <span style="font-weight:500;opacity:.7">${lang === "zh" ? "（可以在今天的日记里回答）" : "(you can answer it in today's entry)"}</span></div>` : ""}
         ${k.journal_quality_points ? jMyWritingHtml(k) : ""}
-        <form id="jForm"><textarea id="jIn" maxlength="30000" placeholder="${t.journalPh}" required>${jRule(k) && jEditing(k) ? esc(jSplit(jEditing(k).body).main) : ""}</textarea>
-          ${jRule(k) && JREFLECT[k.id] ? `<div class="jrefl" style="margin-top:10px"><div style="font-weight:700;margin-bottom:4px">🪞 ${lang === "zh" ? `回答 3 个问题（每个至少 ${JREFLECT_MIN} 个词，算在总字数里）` : `Answer 3 questions (at least ${JREFLECT_MIN} words each; they count toward your total)`}</div>${JREFLECT[k.id].map((q, i) => `<label style="display:block;margin:6px 0"><span style="font-size:14px">${i + 1}. ${esc(lang === "zh" ? q[1] : q[0])}</span><textarea id="jR${i}" rows="2" maxlength="2000" style="width:100%;margin-top:3px">${jEditing(k) ? esc(jSplit(jEditing(k).body).ans[i] || "") : ""}</textarea></label>`).join("")}</div>` : ""}
+        <form id="jForm">${k.journal_guided && jRule(k) ? gjHtml(k) : ""}<textarea id="jIn" maxlength="30000" placeholder="${k.journal_guided && jRule(k) ? (lang === "zh" ? "现在用你自己的话写出来。从最有意思的那一刻开始，不用写早上起床。" : "Now write it in your own words. Start at the most interesting moment (skip the morning routine).") : t.journalPh}" required>${jRule(k) && jEditing(k) ? esc(jSplit(jEditing(k).body).main) : ""}</textarea>
+          ${jRule(k) && jRQ(k.id) ? `<div class="jrefl" style="margin-top:10px"><div style="font-weight:700;margin-bottom:4px">🪞 ${lang === "zh" ? `回答 3 个问题（每个至少 ${JREFLECT_MIN} 个词，算在总字数里）` : `Answer 3 questions (at least ${JREFLECT_MIN} words each; they count toward your total)`}</div>${JREFLECT[k.id].map((q, i) => `<label style="display:block;margin:6px 0"><span style="font-size:14px">${i + 1}. ${esc(lang === "zh" ? q[1] : q[0])}</span><textarea id="jR${i}" rows="2" maxlength="2000" style="width:100%;margin-top:3px">${jEditing(k) ? esc(jSplit(jEditing(k).body).ans[i] || "") : ""}</textarea></label>`).join("")}</div>` : ""}
           <div class="kw-wc" id="jWc">${k.journal_quality_points ? (lang === "zh" ? "✍️ 写作分会在你写的时候出现" : "✍️ Your writing score appears as you write") : jMin() ? (lang === "zh" ? `0 / ${jMin()} 字 · 写满 ${jMin()} 字才能得 +12 分` : `0 / ${jMin()} words · write ${jMin()} to earn +12 points`) : (lang === "zh" ? "写完保存就能得 +12 分" : "Save an entry to earn +12 points")}</div><div class="kw-wcbar"><i id="jWcBar"></i></div>
           ${jRule(k) ? `<div id="jChk" class="jchk"></div>` : ""}
           ${jRule(k) && jBad(k) && jBad(k).date !== today() ? `<div class="kw-sub" style="opacity:1;font-weight:700">${lang === "zh" ? `正在改 ${fmtDate(jBad(k).date)} 的日记。改好后再写今天的。` : `You're fixing your journal from ${fmtDate(jBad(k).date)}. After that, write today's.`}</div>` : ""}
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm primary">${jRule(k) && jEditing(k) ? (lang === "zh" ? "更新这篇日记" : "Update this entry") : t.saveEntry}</button><button type="button" class="btn sm" id="jHear">${lang === "zh" ? "▶ 读给我听" : "▶ Hear it"}</button></div></form>
         <div id="jRead" class="jread" hidden></div><div id="jBuddyNew"></div>
-        ${journal.map(j => `<div class="entry"><small>${fmtDate(j.date)}${k.journal_quality_points && j.quality != null ? ` · ✍️ ${lang === "zh" ? "写作分" : "writing score"} ${j.quality}` : ` · ${wordCount(j.body)} ${lang === "zh" ? "字" : "words"}${journalCounts(j) ? " ⭐+12" : ""}`} <button class="x" style="opacity:.5;color:#888" data-delj="${j.id}">✕</button></small>${esc(j.body)}<div class="jhear-row"><button type="button" class="btn sm" data-hear="${j.id}">${lang === "zh" ? "▶ 读给我听" : "▶ Hear it"}</button></div><div class="jread" data-readfor="${j.id}" hidden></div>${buddyNote(j)}</div>`).join("")}</div>`}
+        ${journal.map(j => `<div class="entry"><small>${fmtDate(j.date)}${k.journal_quality_points && j.quality != null ? ` · ✍️ ${lang === "zh" ? "写作分" : "writing score"} ${j.quality}` : ` · ${wordCount(j.body)} ${lang === "zh" ? "字" : "words"}${journalCounts(j) ? " ⭐+12" : ""}`} <button class="x" style="opacity:.5;color:#888" data-delj="${j.id}">✕</button></small>${j.traits && j.traits.guided ? `<div style="font-weight:700;font-size:14px;margin:2px 0 4px;color:#6d4aff">🧭 ${esc(lang === "zh" ? j.traits.guided.prompt_zh || j.traits.guided.prompt : j.traits.guided.prompt)}</div>` : ""}${esc(j.body)}<div class="jhear-row"><button type="button" class="btn sm" data-hear="${j.id}">${lang === "zh" ? "▶ 读给我听" : "▶ Hear it"}</button></div><div class="jread" data-readfor="${j.id}" hidden></div>${buddyNote(j)}</div>`).join("")}</div>`}
       </section></div><aside class="kw-side">
       <section id="ks-cal" class="kw-sec">
       ${kidCalendarHtml(k.id)}
@@ -3250,7 +3290,9 @@ function kidRender() {
     kidRender(); const n = document.querySelector(".kw-notebook .entry .jbuddy"); if (n) n.scrollIntoView({ behavior: "smooth", block: "center" }); };
   if ($("#jHear")) $("#jHear").onclick = () => hearIt(jFull(k.id), $("#jRead"), $("#jHear"));
   document.querySelectorAll("[data-hear]").forEach(b => b.onclick = () => { const j = (S.journal || []).find(x => x.id === b.dataset.hear); if (j) hearIt(j.body, document.querySelector(`[data-readfor="${b.dataset.hear}"]`), b); });
+  document.querySelectorAll('input[name="gjp"]').forEach(r => r.onchange = () => { try { localStorage.setItem(`${k.id}_gj_${today()}`, r.value); } catch (e) {} document.querySelectorAll('input[name="gjp"]').forEach(x => { const lb = x.closest("label"); lb.style.borderColor = x.checked ? "#6d4aff" : "#0001"; lb.style.background = x.checked ? "#f5f3ff" : "#fff"; }); });
   if ($("#jForm")) $("#jForm").onsubmit = async e => { e.preventDefault(); const v = jFull(k.id).trim(); if (!v) return;
+    if (k.journal_guided && jr && !gjPlanOptional(k)) { const gi = [0, 1, 2].findIndex(i => wordCount(($("#gjP" + i) || {}).value || "") < 3); if (gi >= 0) { const el3 = $("#gjP" + gi); if (el3) el3.focus(); return setStatus(zhJ ? `先写 1 分钟计划：第 ${gi + 1} 行至少 3 个词。` : `Do the 1-minute plan first: line ${gi + 1} needs at least 3 words.`, true); } }
     if (jr) { const g = jReflectGap(k.id); if (g >= 0) { const el2 = document.getElementById("jR" + g); if (el2) el2.focus(); return setStatus(zhJ ? `第 ${g + 1} 个问题至少写 ${JREFLECT_MIN} 个词。` : `Question ${g + 1} needs at least ${JREFLECT_MIN} words.`, true); } }
     if (!jr) { const n = wordCount(v); let savedId = null;
       return R(async () => { const { data, error } = await sb.from("journal").insert({ kid: k.id, date: today(), body: v, process: jProcSummary(k.id, v) }).select("id").single(); if (error) throw error; savedId = data && data.id; })
@@ -3260,6 +3302,7 @@ function kidRender() {
     const ex = jEditing(k), row = { body: v, words: r.words, mistakes: r.mistakes, process: jProcSummary(k.id, v) };
     try { const J = window.JCHECK; if (J && J.coach && r.mistakes != null) { const c = J.coach(v, r.issues || [], +k.age || 10); row.quality = Math.round(100 * c.total / c.max); row.traits = Object.fromEntries(c.traits.map(x => [x.key, x.stars])); row.traits.focus = c.focus ? String(c.focus).slice(0, 300) : null;
       const P = jPad(v, k, jr.min); row.traits.think = P.think; row.traits.padded = P.padded; row.traits.pad = P.signs; } } catch (e) {}
+    if (k.journal_guided) { try { const ch = gjChoices(k.id, today()), pk = Math.min(gjPick(k.id), ch.length - 1); row.traits = row.traits || {}; row.traits.guided = { prompt: ch[pk][0], prompt_zh: ch[pk][1], plan: [0, 1, 2].map(i => (($("#gjP" + i) || {}).value || "").trim()) }; } catch (e) {} }
     let savedId = ex ? ex.id : null;
     await R(async () => { if (ex) { const { error } = await sb.from("journal").update(row).eq("id", ex.id); if (error) throw error; }
       else { const { data, error } = await sb.from("journal").insert({ kid: k.id, date: today(), ...row }).select("id").single(); if (error) throw error; savedId = data && data.id; } });
@@ -3347,10 +3390,11 @@ function jProcNote(kid, ev) {
 }
 function jProcSummary(kid, text) { const P = jProcGet(kid), chars = (text || "").replace(/\s/g, "").length || 1, words = wordCount(text || ""), min = Math.round(P.ms / 6000) / 10;
   return { v: 1, active_min: min, wpm: min > 0.5 ? Math.round(words / min) : null, typed_ratio: Math.round(100 * Math.min(1, P.typed / chars)) / 100, big_inserts: P.big, big_chars: P.bigChars, max_insert: P.maxIns, deletes: P.del, events: P.events, kinds: P.kinds }; }
-const jFull = kid => { const ta = document.getElementById("jIn"), main = ta ? ta.value : ""; const Q = JREFLECT[kid]; if (!Q || !document.getElementById("jR0")) return main;
+const jRQ = kid => { const kk = (S.kids || []).find(x => x.id === kid); return kk && kk.journal_guided ? null : JREFLECT[kid]; }; // guided journal replaces the 3 generic questions with a plan
+const jFull = kid => { const ta = document.getElementById("jIn"), main = ta ? ta.value : ""; const Q = jRQ(kid); if (!Q || !document.getElementById("jR0")) return main;
   const ans = Q.map((q, i) => (document.getElementById("jR" + i) || {}).value || ""); if (!ans.some(a => a.trim())) return main;
   return main.trimEnd() + J_MARK + Q.map((q, i) => `${i + 1}. ${ans[i].trim().replace(/\n+/g, " ")}`).join("\n"); }; // answers only (question text would add free words)
-const jReflectGap = kid => { const Q = JREFLECT[kid]; if (!Q || !document.getElementById("jR0")) return -1; return Q.findIndex((q, i) => wordCount((document.getElementById("jR" + i) || {}).value || "") < JREFLECT_MIN); };
+const jReflectGap = kid => { const Q = jRQ(kid); if (!Q || !document.getElementById("jR0")) return -1; return Q.findIndex((q, i) => wordCount((document.getElementById("jR" + i) || {}).value || "") < JREFLECT_MIN); };
 function kidTapIn() {
   const t = T(), k = S.kids[0], d = today(), ms = S.metrics.filter(m => m.type === "rate");
   kidTap = { mood: S.moods.find(m => m.date === d)?.kid_mood || null, counts: {}, traits: {} };

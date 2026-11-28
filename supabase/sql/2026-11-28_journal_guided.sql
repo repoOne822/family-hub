@@ -1,0 +1,3 @@
+-- Applied 2026-11-28 as migration journal_guided (additive): kids.journal_guided (Eric = true).
+-- Data change: Eric journal_min_words 250 → 180 for the guided-journal trial (quality + thinking scoring carry the push).
+-- Guided prompt + 1-minute plan are saved in journal.traits.guided {prompt, prompt_zh, plan[3]}; the plan doesn't count as words.
