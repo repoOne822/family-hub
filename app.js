@@ -3973,3 +3973,6 @@ function shKidNote(k) {
   const zh = lang === "zh";
   return `<section class="kw-sec"><div style="background:#fff;border-radius:18px;padding:12px 16px;color:#1f2937;font-size:15px">🛡️ <b>${zh ? "屏幕记录已打开" : "Screen history is on"}</b> · ${zh ? "爸爸妈妈能看到你电脑浏览器里的视频、搜索和网站。这是我们约定的一部分。" : "Mom and Dad can see the videos, searches and sites in your laptop's browser. It's part of our deal."}</div></section>`;
 }
+// At a glance refreshes itself every 5 minutes while it's open and on screen (screen history arrives every 5 min),
+// unless a parent is typing in it.
+setInterval(() => { try { if (location.hash === "#glance" && document.visibilityState === "visible" && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "") && !document.querySelector("[id^=shcode_] div")) refresh(); } catch (e) {} }, 5 * 60e3);
