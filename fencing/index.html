@@ -1898,7 +1898,7 @@ function rivalCard(){
     <div class="small">📅 Today's scouting report</div>
     <p style="margin:4px 0">📈 ${esc2(v.why||'')}</p>
     ${(v.habits||[]).length?`<div><b>🔍 Shadow noticed your habits</b><ul>${v.habits.map(x=>`<li>When it does ${evoN(x.o)} ${EVO_BANDS[x.band]}, you ${evoN(x.e)} <b>${x.p}%</b> of the time.</li>`).join('')}</ul></div>`:''}
-    ${(v.weak||[]).length?`<div><b>🎯 Today it will test you on</b><ul>${v.weak.map(x=>`<li>${evoN(x.o)} ${EVO_BANDS[x.band]} <span class="small">(you lost the touch ${x.lost}% of the time${x.top?`, usually with ${evoN(x.top)}`:''})</span>${x.best.length?`<br>✅ Try: <b>${x.best.map(evoN).join(' or ')}</b>`:''}</li>`).join('')}</ul></div>`:''}
+    ${(v.weak||[]).length?`<div><b>🎯 Today it will test you on</b><ul>${v.weak.map(x=>`<li>${evoN(x.o)} ${EVO_BANDS[x.band]} <span class="small">(${x.lost>=10?`you lost the touch ${x.lost}% of the time${x.top?`, usually with ${evoN(x.top)}`:''}`:`you rarely lose the touch here${x.top?`, but ${evoN(x.top)} usually isn't your best answer`:''}`})</span>${x.best.length?`<br>✅ Try: <b>${x.best.map(evoN).join(' or ')}</b>`:(x.o==='lunge'||x.o==='counter')?`<br>✅ Plan: ${pdPatAdvice(x.o)}`:''}</li>`).join('')}</ul></div>`:''}
     ${(v.strong||[]).length?`<div><b>💪 You're strong at</b> ${v.strong.map(x=>`${evoN(x.e)} vs ${evoN(x.o)}`).join(', ')}</div>`:''}
     ${v.coach&&v.coach.length?`<div>🦉 Coach's focus it will practise with you: <b>${v.coach.slice(0,3).join(', ')}</b></div>`:''}
     ${v.secs?`<div class="small" style="margin-top:4px">⏱️ You decide in ${v.secs}s on average${v.frz>=10?` · ❄️ froze ${v.frz}% of the time: pick something, even a step back!`:''}</div>`:''}
