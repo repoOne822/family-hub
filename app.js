@@ -1304,12 +1304,23 @@ async function viewFamily() {
   // 🩺 System health (parents): app errors from everyone's devices, last 7 days (public.client_errors)
   let errs = []; try { const r = await sb.from("client_errors").select("day,who,page,msg,n,last_at").gte("day", daysAgo(6)).order("last_at", { ascending: false }).limit(50); errs = r.data || []; } catch (e) {}
   const zhE = lang === "zh", errTotal = errs.reduce((a, x) => a + x.n, 0);
+  // ⚙️ Manual load (parents): what the system decides alone vs what waits on a parent, per week (public.parent_manual_load)
+  let ml = []; try { const r = await sb.rpc("parent_manual_load", { p_weeks: 4 }); ml = r.data || []; } catch (e) {}
+  const m0 = ml[0], zhM = lang === "zh", pct = v => v == null ? "–" : v + "%";
+  const loadHtml = m0 ? `<div class="coach" style="margin-bottom:16px"><h4>⚙️ ${zhM ? "人工负担（本周）" : "Manual load (this week)"}</h4>
+    <p class="meta">${zhM ? `系统自己做了 <b>${m0.auto_actions}</b> 个判断（${pct(m0.auto_share)}）。需要家长决定 ${m0.decisions_needed} 个，已处理 <b>${m0.decisions_answered}</b> 个（${pct(m0.answered_share)}）。家长约 ${m0.est_parent_min} 分钟。`
+      : `The system made <b>${m0.auto_actions}</b> judgments on its own (${pct(m0.auto_share)}). ${m0.decisions_needed} needed a parent; <b>${m0.decisions_answered}</b> answered (${pct(m0.answered_share)}). About ${m0.est_parent_min} parent minutes.`}</p>
+    ${(m0.open_flags || m0.pending_proposals || m0.pending_rewards) ? `<p class="meta">⏳ ${zhM ? "等待中" : "Waiting"}: ${m0.open_flags} ${zhM ? "个公平提醒" : "fair-play flags"}${m0.held_points ? ` (${m0.held_points} ${zhM ? "分被暂扣" : "points held this week"})` : ""} · ${m0.pending_proposals} ${zhM ? "个目标建议" : "coach proposals"} · ${m0.pending_rewards} ${zhM ? "个奖励申请" : "reward requests"}</p>` : ""}
+    <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr>${["Week", "Auto", "Needed", "Answered", "Parent min"].map((h, i) => `<th style="text-align:left;padding:3px 6px">${zhM ? ["周", "自动", "需决定", "已处理", "家长分钟"].at(i) : h}</th>`).join("")}</tr>
+      ${ml.filter(x => x.auto_actions || x.decisions_needed).map(x => `<tr><td style="padding:3px 6px">${esc(String(x.week).slice(5))}</td><td style="padding:3px 6px">${x.auto_actions} (${pct(x.auto_share)})</td><td style="padding:3px 6px">${x.decisions_needed}</td><td style="padding:3px 6px">${x.decisions_answered} (${pct(x.answered_share)})</td><td style="padding:3px 6px">${x.est_parent_min}</td></tr>`).join("")}</table></div>
+    <p class="meta">${zhM ? "目标：自动处理 80% 以上，家长每周少于 10 分钟。" : "Target: 80%+ handled automatically, under 10 parent minutes a week."}</p></div>` : "";
   const healthHtml = `<div class="coach" style="margin-bottom:16px"><h4>🩺 ${zhE ? "系统健康（过去 7 天）" : "System health (last 7 days)"}</h4>
     ${errs.length ? `<p class="meta">${zhE ? `设备上出现了 ${errTotal} 次错误（${errs.length} 种）。截图发给 Claude 就能修。` : `${errTotal} error(s) on family devices (${errs.length} kinds). Send this to Claude to fix.`}</p>
       <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%">${errs.slice(0, 12).map(x => `<tr><td style="padding:3px 6px;white-space:nowrap">${esc(x.day.slice(5))}</td><td style="padding:3px 6px">${esc(x.who.split("@")[0])}</td><td style="padding:3px 6px"><code>${esc(x.page)}</code></td><td style="padding:3px 6px">${esc(x.msg.slice(0, 120))}</td><td style="padding:3px 6px">×${x.n}</td></tr>`).join("")}</table></div>`
       : `<p class="meta">✅ ${zhE ? "没有记录到错误。" : "No app errors recorded."}</p>`}</div>`;
   $("#view").innerHTML = `<div class="section-h"><h3>${t.familyTitle}</h3></div>
     ${healthHtml}
+    ${loadHtml}
     <div class="coach" style="margin-bottom:16px"><h4>👀 ${t.previewTitle}</h4><p class="meta">${t.previewHelp}</p>
       <div class="pvpick">${S.kids.map((k, i) => `<button data-pv="${esc(k.id)}" style="--kc:${KC[i % 3]}"><span class="av">${avatarHtml(k.avatar, 44)}</span><b>${esc(kidName(k.id))}</b><small>${t.viewHisPage}</small></button>`).join("")}</div></div>
     <div class="coach" style="margin-bottom:16px"><h4>🔑 ${t.myPassword}</h4><p class="meta">${t.myPasswordHelp} <b>${esc(S.user?.email || "")}</b></p>
