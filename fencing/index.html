@@ -1190,7 +1190,7 @@ $('attack').onclick=()=>{
 function stopGames(){if(typeof duelPause==='function')duelPause();clearInterval(rfTimer);clearInterval(rfNext.cd);rfLock=true;dRun=false;cancelAnimationFrame(dRaf);$('lunge').disabled=true;rRun=false;clearR();$('attack').disabled=true}
 
 // ---------- journal ----------
-$('jDate').valueAsDate=new Date();
+$('jDate').value=new Date().toLocaleDateString('en-CA'); // local date (valueAsDate used UTC, so evening entries showed tomorrow)
 let entries=store.get('entries',[]),plan=store.get('plan',{});
 ['p1','p2','p3'].forEach(k=>$(k).value=plan[k]||'');
 function renderJ(){
@@ -1210,6 +1210,10 @@ $('jSave').onclick=()=>{
   const e={d:$('jDate').value,a:$('j1').value.trim(),b:$('j2').value.trim(),c:$('j3').value.trim(),h:$('j4').value.trim()};
   if(!e.a&&!e.b&&!e.c){toast('Write at least one answer!');return}
   if(Math.max(jWords(e.a),jWords(e.b),jWords(e.c))<3){toast('Add a few more words so future-you remembers! Tap a ✏️ starter to begin.');return}
+  // a starter left hanging ("I stepped back, then…")? ask once to finish it; a 2nd tap saves anyway
+  const open=['j1','j2','j3','j4'].find(k=>/…\s*$/.test($(k).value));
+  if(open&&!window._jAsked){window._jAsked=1;toast('✏️ Finish your sentence after the "…" so future-you knows what happened! (Tap Save again to save as is.)');$(open).focus();return}
+  window._jAsked=0;
   entries.push(e);store.set('entries',entries);state.journals++;addXP(20,'Journal saved!');practice(8,'Journal');
   ['j1','j2','j3','j4'].forEach(k=>$(k).value='');renderJ();
   // spotted a freeze? point him to the matching Brave Mind tool
@@ -2172,8 +2176,9 @@ function pdRender(){
         if(k==='lunge')note=d>reachMax()?'too far: you\'ll fall short':d<2?'too close: jammed':PD.vulO?'he\'s open: GO!':'';
         if(k==='beat'&&!inRange(d))note='too far to reach his blade';
         if(k==='parry'&&PD.vulE&&!hasPerk('iron'))note='off-balance: can\'t parry!';
-        if(k==='fwd'&&d===4)note='careful: into his range';
-        if(k==='read'&&d>=2&&d<=(PD.L.champ?PD.L.champ.reach:3))note='risky: you\'re in his range';
+        const oRch=PD.L.champ?PD.L.champ.reach:(PD.L.reach||3);
+        if(k==='fwd'&&d===oRch+1)note='careful: into his range';
+        if(k==='read'&&d>=2&&d<=oRch)note=d>=4?'risky: his lunge reaches 4':'risky: you\'re in his range';
         if(k==='line')note=PD.lastE==='line'?'ESTABLISHED: attacks into it lose':'hold 2 tempos to establish';
         if(k==='remise')note=PD.vulE&&PD.vulEWhy==='parried'?'he just parried: GO again!':'only right after he parries you';
         if(k==='fleche'&&(d<2||d>4))note='works at distance 2–4';
@@ -2331,7 +2336,7 @@ function pdResolve(e,o,S){
     if(shortO){nvO=true;grade=2;why=e==='lure'?'🪤 Your LURE worked! He attacked, you swayed back, he fell short. He\'s off-balance: ATTACK!':e==='back'||e==='retreat'?'You stepped back and his attack fell short. He\'s off-balance: ATTACK now!':'His attack fell short. He\'s off-balance!';fxT='SHORT!'}
     else if(d<2){why='He got jammed. Too close.';fxT='JAMMED'}
     else if(e==='parry'&&!vE){nvO=true;nvOWhy='parried';grade=2;why='🛡️ GREAT PARRY! He\'s off-balance. ATTACK next for the riposte! Keep it small: point first, no swinging from the shoulder. A sharp beat-parry + instant riposte = a rhythm change!';fxT='CLANG!'}
-    else{pt='O';grade=-2;fxG=false;fxT='OUCH';why=e==='fwd'||e==='rhythm'?'You stepped right into his attack. Watch for the coiled back leg 💨!':e==='counter'?'He attacked, he didn\'t step in. Counter only works against a step forward.':e==='freeze'?'You froze and he attacked. Decide faster!':e==='parry'?'You were off-balance, so your parry was too slow.':e==='read'?'You were reading while he attacked. Read from a SAFE distance (4+).':`You tried a ${PD_ACTS[e].n.toLowerCase()} while he attacked. When his back leg is coiled: PARRY or step back!`}
+    else{pt='O';grade=-2;fxG=false;fxT='OUCH';why=e==='fwd'||e==='rhythm'?'You stepped right into his attack. Watch for the coiled back leg 💨!':e==='counter'?'He attacked, he didn\'t step in. Counter only works against a step forward.':e==='freeze'?'You froze and he attacked. Decide faster!':e==='parry'?'You were off-balance, so your parry was too slow.':e==='read'?`You were reading while he attacked. His lunge reaches ${S.oR||3} steps, so read from ${(S.oR||3)+1}+ away. If you see the coiled back leg, step BACK!`:`You tried a ${PD_ACTS[e].n.toLowerCase()} while he attacked. When his back leg is coiled: PARRY or step back!`}
   }
   if(!pt&&!why){
     const stepIn=k=>k==='fwd'||k==='rhythm';
