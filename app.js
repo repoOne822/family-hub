@@ -2254,7 +2254,7 @@ function fairPanel(kid) {
       ${notes.map(f => `<div class="meta" style="padding:2px 0">${nm(f.rule)[0]} ${fmtDate(f.date)} · ${esc(f.detail && f.detail.msg ? f.detail.msg : nm(f.rule)[1])}</div>`).join("")}</details>` : ""}
     <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${Object.entries(FP_SET).map(([key, lab]) => { const on = sets.find(x => x.key === key);
       return `<button class="chip ${on ? "on" : ""}" data-ifs="${key}" data-kid="${kid}" data-on="${on ? 0 : 1}" title="${on ? esc(on.reason || "") : ""}">${on ? "🔒" : "○"} ${zh ? lab[1] : lab[0]}${on && on.set_by === "auto" ? (zh ? "（自动）" : " (auto)") : ""}</button>`; }).join("")}</div>
-    <div class="meta" style="margin-top:4px">${zh ? "每晚 9:50 自动检查；同样的问题重复出现时，规则会自动收紧 14 天。" : "Checked automatically every evening; when a pattern repeats, a rule tightens itself for 14 days. Tap a chip to switch it."}</div></div>`;
+    <div class="meta" style="margin-top:4px">${zh ? "每晚 9:50 自动检查；同样的问题重复出现时，规则会自动收紧 14 天。小提醒会自动清除；暂扣超过 3 天没处理的分，会自动算回。" : "Checked automatically every evening; when a pattern repeats, a rule tightens itself for 14 days. Tap a chip to switch it. Low notes clear themselves; held points you don't review auto-release after 3 days."}</div></div>`;
 }
 document.addEventListener("click", async e => {
   const t = e.target.closest("[data-ifl],[data-ifs],[data-iscan]"); if (!t || isKid()) return;
@@ -3772,7 +3772,7 @@ function kidChallengeHtml(k) {
   else body = `<p class="meta">${L.left(st.goal - st.stars)} · ${L.days(daysLeft)}</p>`;
   const eb = { voxel: ["Earn it", "赚钱"], pixel: ["Weekly boss", "每周首领"] }[kiTheme()];
   return `<div class="kw-h">${eb ? `<span class="kw-eyebrow">${lang === "zh" ? eb[1] : eb[0]}</span>` : ""}<span class="kw-ht">${KI("coin", 28)} ${L.h.replace("$", "$" + amt)}</span>${st.last ? `<span class="tagc">${L.last}</span>` : ""}</div>
-    <div class="kw-card kch"><div class="chtop"><b>${L.stars}: ${st.stars} / ${st.goal}</b><span>${KI("star", 20)} ${pct}%</span></div><div class="chbar"><i style="width:${pct}%"></i></div>${body}${(h => h > 0 ? `<p class="meta" style="margin-top:8px">⏸️ ${lang === "zh" ? `${h} 分暂时不算，等爸爸妈妈看一下（比如打卡和应用里的记录对不上，或者关卡中离开了页面）。` : `${h} points are on hold until a parent checks them (for example, a habit tap the apps couldn't see, or leaving the page during a checkpoint).`}</p>` : "")(heldPts(k.id, st.wk))}</div>`;
+    <div class="kw-card kch"><div class="chtop"><b>${L.stars}: ${st.stars} / ${st.goal}</b><span>${KI("star", 20)} ${pct}%</span></div><div class="chbar"><i style="width:${pct}%"></i></div>${body}${(h => h > 0 ? `<p class="meta" style="margin-top:8px">⏸️ ${lang === "zh" ? `${h} 分暂时不算，等爸爸妈妈看一下（比如打卡和应用里的记录对不上，或者关卡中离开了页面）。几天内没人看的话，会自动算回给你。` : `${h} points are on hold until a parent checks them (for example, a habit tap the apps couldn't see, or leaving the page during a checkpoint). If nobody gets to it, they count on their own within a few days.`}</p>` : "")(heldPts(k.id, st.wk))}</div>`;
 }
 
 /* ----- the exam screen ----- */
