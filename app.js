@@ -3600,14 +3600,14 @@ const ptsOf = kid => { const L = (S.point_ledger || []).filter(r => r.kid === ki
 const PL = {
   en: { shop: "Reward shop", bal: "Points to spend", life: "Earned all time", week: "This week", get: "Get it", need: n => `${n} more`, asked: "Asked a parent ✓", my: "My requests", recent: "Recent points",
     st: { requested: "⏳ waiting for a parent", approved: "✅ yes!", declined: "✕ not this time", cancelled: "cancelled" }, cancel: "Cancel", noItems: "No rewards yet — ask Mom or Dad to add some!",
-    sent: "Sent to Mom and Dad! ⏳", notEnough: "Not enough points yet — keep going!", tooMany: "You already have 3 requests waiting.", how: "How points work",
+    sent: "Sent to Mom and Dad! ⏳", notEnough: "Not enough points yet — keep going!", tooMany: "You already have 3 requests waiting.", screenWeekday: "Screen time is a weekend reward — try Saturday or Sunday.", screenCap: "That's the most screen time you can get in one day (30 min).", how: "How points work",
     rules: ["✅ Daily check-in: +10 (streak bonus: 3 days +5, 7 days +10, 14 days +15, 30 days +20)", "💪 Each habit: 5 × difficulty (Easy ×1, Medium ×1.5, Hard ×2, Boss ×3)", "📅 Hit a weekly habit goal: bonus 5 × weekly target × difficulty",
       "📈 New best score on a goal: 10 × difficulty · reach the target: 50 × difficulty", "🎯 Finish a goal: 20 × difficulty · 💡 suggest one: +5 (+10 if approved)", "⭐ Log a win: +8 (3 a day) · 👀 a parent notices something great: +10",
       "📓 Journal: +12 (long entries +20, one a day)", "🎮 Learning apps: harder levels and first-try answers earn more (up to 120 a day per app)", "🎁 Spend points in the reward shop — your level keeps all the points you ever earned"],
     journalRule: n => n > 0 ? `📓 Journal: +12 for ${n}+ words, +20 for ${n * 2}+ (one a day)` : "📓 Journal: +12 for any entry (one a day)" },
   zh: { shop: "奖励商店", bal: "可用积分", life: "累计获得", week: "本周", get: "兑换", need: n => `还差 ${n}`, asked: "已发给爸妈 ✓", my: "我的兑换", recent: "最近积分",
     st: { requested: "⏳ 等爸妈确认", approved: "✅ 同意啦！", declined: "✕ 这次不行", cancelled: "已取消" }, cancel: "取消", noItems: "还没有奖励——请爸爸妈妈添加！",
-    sent: "已发给爸爸妈妈！⏳", notEnough: "积分还不够——继续加油！", tooMany: "你已经有 3 个兑换在等待。", how: "积分怎么得",
+    sent: "已发给爸爸妈妈！⏳", notEnough: "积分还不够——继续加油！", tooMany: "你已经有 3 个兑换在等待。", screenWeekday: "屏幕时间是周末奖励——周六或周日再来换。", screenCap: "今天的屏幕时间已经换满了（最多 30 分钟）。", how: "积分怎么得",
     rules: ["✅ 每日打卡：+10（连续 3 天 +5，7 天 +10，14 天 +15，30 天 +20）", "💪 每个习惯：5 × 难度（简单 ×1，中等 ×1.5，困难 ×2，首领 ×3）", "📅 完成每周习惯目标：额外 5 × 每周次数 × 难度",
       "📈 目标创新纪录：10 × 难度 · 达成目标：50 × 难度", "🎯 完成目标：20 × 难度 · 💡 提出目标：+5（通过再 +10）", "⭐ 记录进步：+8（每天 3 次）· 👀 爸妈看到你的好表现：+10",
       "📓 写日记：+12（长篇 +20，每天一篇）", "🎮 学习应用：难度越高、一次做对，分越多（每个应用每天最多 120）", "🎁 积分可以在奖励商店兑换——等级会保留你得到过的全部积分"],
@@ -3644,7 +3644,7 @@ function kidShopHtml(k) {
   return `<div class="kw-h">${eb ? `<span class="kw-eyebrow">${lang === "zh" ? eb[1] : eb[0]}</span>` : ""}<span class="kw-ht">${KI("coin", 28)} ${L.shop}</span></div>
     <div class="kw-card kshop"><div class="kbal"><div>${KI("coin", 34)}<b>${p.balance}</b><small>${L.bal}</small></div><div><b>${p.life}</b><small>${L.life}</small></div><div><b>+${p.week}</b><small>${L.week}</small></div></div>
       <div class="kshop-items">${items.length ? items.map(r => { const can = p.balance >= r.cost, waiting = reqs.some(x => x.reward_id === r.id && x.status === "requested");
-        return `<div class="kitem ${can ? "can" : ""}"><span class="kic">${KI(r.icon || "🎁", 40)}</span><b>${esc(lang === "zh" && r.title_zh ? r.title_zh : r.title)}</b><span class="kcost">${KI("coin", 16)} ${r.cost}</span>
+        return `<div class="kitem ${can ? "can" : ""}"><span class="kic">${KI(r.icon || "🎁", 40)}</span><b>${esc(lang === "zh" && r.title_zh ? r.title_zh : r.title)}</b>${r.minutes > 0 ? `<span class="meta" style="display:block;font-size:12px">${lang === "zh" ? "周末 · 每天最多 30 分钟" : "weekend · 30 min/day max"}</span>` : ""}<span class="kcost">${KI("coin", 16)} ${r.cost}</span>
           ${waiting ? `<span class="meta">${L.asked}</span>` : can ? `<button class="btn sm primary" data-redeem="${r.id}">${L.get}</button>` : `<span class="meta">${L.need(r.cost - p.balance)}</span><div class="kneed"><i style="width:${Math.max(4, Math.min(100, Math.round(100 * Math.max(0, p.balance) / r.cost)))}%"></i></div>`}</div>`; }).join("") : `<div class="meta">${L.noItems}</div>`}</div>
       ${reqs.length ? `<div class="kreqs"><b>${L.my}</b>${reqs.map(r => `<div class="kreq"><span>${esc(r.title)} · ${KI("coin", 14)} ${r.cost}</span><span class="meta">${L.st[r.status] || r.status}${r.note ? " — " + esc(r.note) : ""}</span>${r.status === "requested" ? `<button class="x" style="opacity:.7" data-unredeem="${r.id}" title="${L.cancel}">✕</button>` : ""}</div>`).join("")}</div>` : ""}
       ${p.rows.length ? `<details class="krecent"><summary><b>${L.recent}</b></summary>${p.rows.slice(0, 15).map(r => `<div class="kpt"><span class="${r.points < 0 ? "neg" : ""}">${r.points > 0 ? "+" : ""}${r.points}</span>${esc(ledgerLabel(r))}<small>${fmtDate(r.date)}</small></div>`).join("")}</details>` : ""}
@@ -3655,7 +3655,7 @@ document.addEventListener("click", async e => {
   const a = e.target.closest("[data-redeem]"), c = e.target.closest("[data-unredeem]"); if (!a && !c) return;
   const L = PLL(); if (preview) return setStatus(T().previewNoSave);
   try {
-    if (a) { a.disabled = true; const { error } = await sb.rpc("kid_redeem", { p_reward: a.dataset.redeem }); if (error) throw new Error(/not_enough/.test(error.message) ? L.notEnough : /too_many/.test(error.message) ? L.tooMany : error.message); setStatus(L.sent); confetti(); }
+    if (a) { a.disabled = true; const { error } = await sb.rpc("kid_redeem", { p_reward: a.dataset.redeem }); if (error) throw new Error(/not_enough/.test(error.message) ? L.notEnough : /too_many/.test(error.message) ? L.tooMany : /screen_weekday/.test(error.message) ? L.screenWeekday : /screen_cap/.test(error.message) ? L.screenCap : error.message); setStatus(L.sent); confetti(); }
     else { const { error } = await sb.rpc("kid_cancel_redeem", { p_id: c.dataset.unredeem }); if (error) throw error; }
     await loadAll(); kidRender();
   } catch (err) { setStatus(err.message, true); if (a) a.disabled = false; }
@@ -3704,7 +3704,7 @@ document.addEventListener("click", async e => {
     if (dec) { const note = document.querySelector(`[data-note="${dec.dataset.decide}"]`)?.value || null; const { error } = await sb.rpc("parent_decide_redemption", { p_id: dec.dataset.decide, p_approve: dec.dataset.ok === "1", p_note: note }); if (error) throw error; setStatus("✓"); return refresh(); }
     const act = e.target.closest("[data-ract]"); if (act) { const r = S.rewards.find(x => x.id === act.dataset.ract); const { error } = await sb.from("rewards").update({ active: !r.active }).eq("id", r.id); if (error) throw error; return refresh(); }
     const rd = e.target.closest("[data-rdel]"); if (rd) { if (!rd.dataset.armed) { rd.dataset.armed = 1; rd.textContent = "?"; return; } const { error } = await sb.from("rewards").delete().eq("id", rd.dataset.rdel); if (error) throw error; return refresh(); }
-  } catch (err) { setStatus(err.message, true); }
+  } catch (err) { const m = /screen_weekday/.test(err.message) ? (lang === "zh" ? "屏幕时间只能在周末兑换。" : "Screen time can only be approved on weekends.") : /screen_cap/.test(err.message) ? (lang === "zh" ? "今天的屏幕时间奖励已达上限（30 分钟）。" : "That day is already at the 30-minute screen-time limit.") : err.message; setStatus(m, true); }
 });
 document.addEventListener("change", async e => {
   const el = e.target; if (document.body.classList.contains("kidmode")) return;
