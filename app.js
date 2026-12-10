@@ -273,7 +273,7 @@ function route() {
 /* ---------------- 👀 AT A GLANCE (Bobby 2026-11-26) ----------------
    "A dashboard for my wife and I … user friendly. The daily email is a bit too complicated for Abby to read."
    One card per boy, plain sentences, big text, traffic-light status. Each boy only vs his own goals; no ranking. */
-const GL_AMC = { eric: 90, ellis: 60 }; // same daily AMC targets as amc/index.html AMC_DAILY
+const GL_AMC = { eric: 45, ellis: 45 }; // daily AMC focus target (Bobby 2026-12-10: lowered so real daily practice earns the reward)
 const GL_MIN_JONAH = 20;
 function glanceKid(k) {
   const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today(), hr = new Date().getHours();
