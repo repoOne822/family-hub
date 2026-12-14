@@ -2181,6 +2181,7 @@ function pdRender(){
         if(k==='parry'&&PD.vulE&&!hasPerk('iron'))note='off-balance: can\'t parry!';
         const oRch=PD.L.champ?PD.L.champ.reach:(PD.L.reach||3);
         if(k==='fwd'&&d===oRch+1)note='careful: into his range';
+        if((k==='fwd'||k==='rhythm')&&d<=1)note='too close: no room to step in'; // (12/13) he tapped Rhythm 6× at distance 1 and nothing happened
         if(['back','retreat','lure'].includes(k)&&d<=2&&(!Array.isArray(PD.L.moves)||PD.L.moves.includes('lunge')))note='close: his lunge still reaches. Parry?';
         if(k==='read'&&d>=2&&d<=oRch)note=d>=4?'risky: his lunge reaches 4':'risky: you\'re in his range';
         if(k==='line')note=PD.lastE==='line'?'ESTABLISHED: attacks into it lose':'hold 2 tempos to establish';
@@ -2563,8 +2564,11 @@ function pdQuitNote(){const o=PD.L,frz=PD.hist.filter(h=>h.e==='freeze').length,
   return `<div class="hoot" style="text-align:left;margin:0 0 10px"><div class="owl">🦉</div><div class="say"><b>Leaving a tough bout is OK.</b> You scored ${PD.score[0]} touch${PD.score[0]===1?'':'es'} against ${esc(o.n)}, and every touch taught you how he fences.
     ${ta?`<div style="margin-top:4px">🔎 His best move was the ${ta.i} <b>${ta.n}${top[0]==='lunge'?' (lunge)':''}</b>: ${top[1]} touches.${top[0]==='lunge'||top[0]==='counter'||top[0]==='fleche'?` <b>Your plan:</b> ${pdPatAdvice(top[0],true)}`:' Make a plan for it before you try again.'}</div>`:''}
     ${frz>=3?`<div style="margin-top:4px">❄️ You froze ${frz} times. Next time pick ANY move, even a small step back. A choice beats waiting.</div>`:''}
+    ${PD.score[1]-PD.score[0]>=2?`<div style="margin-top:4px">📉 Behind ${PD.score[0]}–${PD.score[1]}? It's never "way behind". It's just the <b>next touch</b>, and comebacks happen one touch at a time. <a href="#" onclick="event.preventDefault();this.closest('#pdQuitNote').innerHTML='';pdOpenBehind()">Open the "I'm way behind" Worry Buster</a></div>`:''}
     <div style="margin-top:4px">🔁 Reset: turn away, one big breath, say "<b>${esc(pw)}</b>".</div>
     <div style="margin-top:6px"><a href="#" onclick="event.preventDefault();this.closest('#pdQuitNote').innerHTML='';goTo('brave')">💪 Open Brave Mind</a> · <a href="#" onclick="event.preventDefault();this.closest('#pdQuitNote').innerHTML='';pdScout('${o.id}')">⚔️ Try ${esc(o.n)} again</a></div></div></div>`}
+// (12/13) he left both bouts today right after going down 1–3, so the leave card links straight to the 📉 "way behind" Worry Buster
+function pdOpenBehind(){const k=[...document.querySelectorAll('#bvWorries [data-wq]')].findIndex(b=>/way behind/i.test(b.textContent));window.bvOpenWorry?window.bvOpenWorry(k<0?0:k):goTo('brave')}
 function duelPause(){document.body.classList.remove('duelfocus');clearTimeout(pdLaterT);clearInterval(pdTimerI);if(PD&&!PD.over)pdMenu()}
 $('pdQuit').onclick=pdMenu;$('pdPauseBtn').onclick=pdTogglePause;$('pdResumeBtn').onclick=pdResume;
 $('pdHintBtn').onclick=()=>{if(state.pdDiff==='elite'){toast('💀 Elite mode: no hints!');return}state.pdHints=!hintsOn();save();if(PD&&!PD.over)pdRender()};
