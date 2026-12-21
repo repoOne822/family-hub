@@ -2938,7 +2938,11 @@ try{pdLevels()}catch(e){console.warn('pdLevels',e)}
     const L=list();L.push(r);store.set('realBouts',L.slice(-200));
     try{perfLog({type:'realBout',...r})}catch(e){}
     addXP(15,'Brave check-in');confetti(40);clear();render();
-    $('bvToday').innerHTML=`<b>🌟 Saved!</b> You checked in on a real bout. That's what great fencers do, whatever the score.`};
+    const fx=r.fix&&typeof rbFixFocus==='function'?rbFixFocus():null;
+    $('bvToday').innerHTML=`<b>🌟 Saved!</b> You checked in on a real bout. That's what great fencers do, whatever the score.`
+      +(r.wb&&r.wa&&r.wa<r.wb?`<div style="margin-top:4px">💛 Your worry went from <b>${r.wb}</b> to <b>${r.wa}</b> once you started fencing. Being brave made the nerves shrink.</div>`:'')
+      +(fx?`<div style="margin-top:4px">🎯 Your fix will show above the idea buttons in your next Piste Duel${fx.idea?` (try ${fx.idea.i} <b>${E(fx.idea.n)}</b>)`:''}. <a href="#" id="bvFixGo">⚔️ Practise it now</a></div>`:'');
+    {const g=$('bvFixGo');if(g)g.onclick=e=>{e.preventDefault();goTo('duel')}}};
 
   $('bvCopy').onclick=()=>{const L=list().slice(-12),lab=(a,k)=>(a.find(x=>x[0]===k)||['',k||'—'])[1];
     const t='Ellis: Real Bout Checks\n'+L.map(r=>`${r.d} ${r.opp||'bout'} ${r.me??'?'}-${r.them??'?'} | worry ${r.wb||'?'}→${r.wa||'?'} | opp: ${lab(OPP,r.od)} | me: ${lab(ME,r.md)} | plan: ${lab(PLAN,r.plan)}\n  ⭐ ${r.good||'-'}\n  🔧 ${r.fix||'-'}`).join('\n');
@@ -2998,13 +3002,25 @@ const TH_IDEAS=[
  {id:'fast',i:'⚡',n:'Fast simple attack',d:'Fast feet, straight thrust, arm first',acts:['lunge','fwd','fleche','rhythm']}
 ];
 const thIdea=id=>TH_IDEAS.find(x=>x.id===id);
+// (12/20) 🔧 his latest Real Bout Check fix (last 7 days) → matching Piste Duel idea, so real-bout lessons become game practice
+function rbFixFocus(){
+  try{const L=store.get('realBouts',[]);if(!Array.isArray(L))return null;
+    const r=L.slice().reverse().find(x=>x&&x.fix&&String(x.fix).trim());if(!r||!r.d)return null;
+    const days=(new Date(evoToday()+'T12:00')-new Date(r.d+'T12:00'))/864e5;if(!(days>=0&&days<=7))return null;
+    const f=String(r.fix).trim(),t=f.toLowerCase();
+    const id=/closer/.test(t)?'fast':/step back|parry|back off/.test(t)?'draw':/watch|observe|what he does|test/.test(t)?'observe':/blade|beat|press/.test(t)?'blade':/counter|steps in/.test(t)?'counter':null;
+    return {fix:f.length>70?f.slice(0,67)+'…':f,d:r.d,idea:id?thIdea(id):null};
+  }catch(e){return null}
+}
 // --- Piste Duel: pick ONE idea before every touch, then see if you followed it ---
 function pdIdeaAsk(){
   if(!PD||PD.over)return false;
   if(state.ideaMode===false)return false;
   const box=$('pdResult');PD.ideaPending=true;PD.locked=true;const pat=PD.patTip||'';PD.patTip='';
+  const fx=(PD.fixShown=(PD.fixShown||0)+1)<=3?rbFixFocus():null; // first 3 touches of a bout only
   box.innerHTML=pat+`<div class="ideaask"><b>💡 Your ONE idea for this touch?</b> <span class="small">(Coach: never fence without an idea)</span>
-    <div class="ideabtns">${TH_IDEAS.map(x=>`<button class="btn ghost sm" data-idea="${x.id}">${x.i} ${x.n}</button>`).join('')}</div></div>`;
+    ${fx?`<div class="small rbfix" style="margin-top:4px">🔧 <b>Your own fix from a real bout:</b> "${esc(fx.fix)}"${fx.idea?` → practise it with ${fx.idea.i} <b>${fx.idea.n}</b>`:'. Practise it here!'}</div>`:''}
+    <div class="ideabtns">${TH_IDEAS.map(x=>`<button class="btn ghost sm" data-idea="${x.id}"${fx&&fx.idea&&fx.idea.id===x.id?' style="outline:3px solid #f59e0b"':''}>${x.i} ${x.n}</button>`).join('')}</div></div>`;
   box.querySelectorAll('[data-idea]').forEach(b=>b.onclick=()=>{PD.idea=b.dataset.idea;PD.ideaFrom=PD.hist.length;PD.ideaPending=false;
     $('pdHoot').innerHTML=`💡 <b>Your idea:</b> ${thIdea(PD.idea).i} ${thIdea(PD.idea).n}. ${thIdea(PD.idea).d}.`;
     lamps('');box.innerHTML='<div class="small">🔔 En garde! Prêts? Allez!</div>';beep(660,.1);pdTempo()});
