@@ -2091,8 +2091,8 @@ let appOpen = null;
 const AMC_GATE = { eric: { apps: ["quest"], min: 90 } }, AMC_FOR_APP = { ellis: { fencing: 60 } };
 /* ---- 📐 Grammar Gym (Bobby 2026-12-22: "mandatory grammar exercise for both Eric and Ellis"). Required every day for both boys:
    a card at the top of his page until it's done, a line on At a glance, and At a glance counts the day as "Needs a look" after 7 PM
-   without it. GRAMMAR_GATE lists games that stay locked until today's grammar is done (empty until Bobby decides). ---- */
-const GRAMMAR_KIDS = ["eric", "ellis"], GRAMMAR_GATE = {};
+   without it. GRAMMAR_GATE lists games that stay locked until today's grammar is done (Bobby 12/22 "Lock games"). ---- */
+const GRAMMAR_KIDS = ["eric", "ellis"], GRAMMAR_GATE = { eric: ["quest"], ellis: ["fencing"] };
 function grammarDay(kid, d) { d = d || today(); let P = null;
   try { P = JSON.parse(localStorage.getItem(`${kid}_grammar`) || "null"); } catch (e) {}
   const row = (S.grammar || []).find(x => x.kid === kid), Q = row && row.data ? row.data[`${kid}_grammar`] : null;
@@ -2184,7 +2184,7 @@ async function openApp(url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261222gr1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261222gr2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = gameMixTrack(kid, cfg, fs);
