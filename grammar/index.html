@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<script>if (window.top === window) location.replace("../");</script>
+<title>Grammar Gym</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16161d;--bg:#fff4e8;--lime:#c4f53a;--yellow:#ffe066;--good:#2fbf71;--bad:#ff5a5a}
+*{box-sizing:border-box}
+body{margin:0;font-family:Fredoka,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:18px;line-height:1.45}
+button{font:inherit}
+#app{max-width:820px;margin:0 auto;padding:18px 16px 60px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.top h1{margin:0;font-size:28px;flex:1}
+.pill{background:var(--yellow);border:3px solid var(--ink);border-radius:999px;padding:4px 14px;font-weight:600;font-size:15px}
+.sub{color:#555;font-size:16px;margin-top:4px}
+.btn{border:3px solid var(--ink);background:#fff;border-radius:16px;padding:10px 18px;font-weight:600;box-shadow:4px 4px 0 var(--ink);cursor:pointer;margin-top:12px}
+.btn.go{background:var(--lime)}.btn[disabled]{opacity:.45;cursor:default}
+.card{background:#fff;border:3px solid var(--ink);border-radius:22px;padding:18px;box-shadow:6px 6px 0 var(--ink);margin-top:16px}
+.card h2{margin:8px 0}
+.must{display:inline-block;background:#ffedd5;border:2px solid var(--ink);border-radius:999px;padding:3px 12px;font-size:15px;font-weight:600}.must.find{background:#e0f2fe}
+.rule{font-size:19px}.rule.zh{color:#555;font-size:17px}
+.exs{display:grid;gap:8px;margin:10px 0}.ex{background:#f0fdf4;border-radius:12px;padding:8px 12px}.ex.oops{background:#fff7ed}.ex s{color:#b42318}
+.bar{height:12px;border:2px solid var(--ink);border-radius:9px;overflow:hidden;background:#f2f2f2}.bar i{display:block;height:100%;background:var(--good)}
+.q{font-size:22px;font-weight:600;margin:14px 0}.blank{color:#f97316;letter-spacing:1px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;border:3px solid var(--ink);background:#fff;border-radius:14px;padding:10px 14px;cursor:pointer}.opt[disabled]{cursor:default;opacity:.8}
+.opt.right,.wd.right{background:#c9f7dc;opacity:1}.opt.wrong,.wd.wrong{background:#ffd3d3;opacity:1}
+.words{line-height:2.4}.wd{border:2px solid #bbb;background:#fafafa;border-radius:10px;padding:2px 8px;font-weight:600;cursor:pointer;font-size:21px}.wd[disabled]{cursor:default}
+.readme{color:#777;font-size:15px;margin-top:10px}
+.fb{margin-top:14px;border-radius:14px;padding:12px;border:3px solid var(--ink)}.fb.good{background:#e3fbe9}.fb.bad{background:#fff0f0}
+.done{text-align:center}.big{font-size:20px}.warnp{background:#fef3c7;border-radius:12px;padding:8px 12px}
+.dots{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.dot{display:grid;place-items:center;min-width:58px;padding:6px;border-radius:12px;font-weight:700}.dot small{font-weight:500;font-size:12px;color:#555}.dot.ok{background:#c9f7dc}.dot.no{background:#eee}
+.parent table{border-collapse:collapse;width:100%;font-size:15px;margin-top:8px}.parent td,.parent th{border-bottom:1px solid #ddd;padding:5px;text-align:left}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js?v=20261222gr1"></script>
+<script src="gym.js?v=20261222gr1"></script>
+</body>
+</html>

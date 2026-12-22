@@ -109,6 +109,7 @@ async function loadAll() {
   try { const r = await sb.from("integrity_settings").select("*"); S.integrity_settings = r.data || []; } catch (e) { S.integrity_settings = []; }
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "donewell"); S.donewell = r.data || []; } catch (e) { S.donewell = []; } // 🎯 done-well self-checks
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "morning"); S.morning = r.data || []; } catch (e) { S.morning = []; } // 🌅 morning launch
+  try { const r = await sb.from("app_saves").select("kid,data").eq("app", "grammar"); S.grammar = r.data || []; } catch (e) { S.grammar = []; } // 📐 Grammar Gym
   try { const r = await sb.from("brain_checks").select("*").order("taken_at"); S.brain_checks = r.data || []; } catch (e) { S.brain_checks = []; } // 🧠 brain development
   try { const r = await sb.from("brain_signals").select("*").gte("date", daysAgo(180)).order("date"); S.brain_signals = r.data || []; } catch (e) { S.brain_signals = []; }
   try { const r = await sb.from("body_log").select("*").gte("date", daysAgo(120)).order("date"); S.body_log = r.data || []; } catch (e) { S.body_log = []; }
@@ -296,6 +297,10 @@ function glanceKid(k) {
     else if (jt) { jState = "part"; jLine = L(`✏️ Journal started: ${jt.words || 0} of ${minW} words`, `✏️ 日记写了 ${jt.words || 0} / ${minW} 字`); }
     else { jState = "no"; jLine = L(`⏳ Journal not written yet (apps open after it)`, `⏳ 还没写日记（写完才能用 App）`); }
   }
+  // 📐 grammar line (required daily for Eric and Ellis)
+  const gReq = GRAMMAR_KIDS.includes(k.id), gd = gReq ? grammarDay(k.id, d) : null, gOk = !!(gd && gd.done);
+  const gLine = !gReq ? null : gOk ? L(`✅ Grammar done (${gd.first}/${gd.q.length} first try)`, `✅ 语法做完了（一次答对 ${gd.first}/${gd.q.length}）`)
+    : gd && gd.q ? L(`✏️ Grammar started: ${Object.keys(gd.right || {}).length} of ${gd.q.length} right`, `✏️ 语法开始了：答对 ${Object.keys(gd.right || {}).length} / ${gd.q.length}`) : L("⏳ Grammar not done yet (required, about 10 min)", "⏳ 还没做语法（必做，约 10 分钟）");
   // study line
   const studyOk = goal ? amcMin >= goal : minNow >= GL_MIN_JONAH;
   const sLine = goal ? L(`⏱️ Studied ${hm(tot) || "0m"} today · AMC ${amcMin} of ${goal} min`, `⏱️ 今天学习 ${hm(tot) || "0 分钟"} · AMC ${amcMin} / ${goal} 分钟`)
@@ -303,14 +308,15 @@ function glanceKid(k) {
   const sBar = goal ? Math.min(100, Math.round(100 * amcMin / goal)) : Math.min(100, Math.round(100 * minNow / 60));
   // status
   let st;
-  if (jState === "bad" || flags.length || (jReq && jState !== "ok" && hr >= 19)) st = ["warn", "⚠️", L("Needs a look", "需要关注"), "#fde2e1", "#b42318"];
-  else if ((!jReq || jState === "ok") && studyOk) st = ["good", "😀", L("Great day", "今天很好"), "#dcfce7", "#166534"];
+  if (jState === "bad" || flags.length || (jReq && jState !== "ok" && hr >= 19) || (gReq && !gOk && hr >= 19)) st = ["warn", "⚠️", L("Needs a look", "需要关注"), "#fde2e1", "#b42318"];
+  else if ((!jReq || jState === "ok") && (!gReq || gOk) && studyOk) st = ["good", "😀", L("Great day", "今天很好"), "#dcfce7", "#166534"];
   else st = ["mid", "🙂", L("In progress", "进行中"), "#fef3c7", "#92400e"];
   // talk tip (one, plain)
   let tip;
   if (jState === "bad") tip = L("Sit with him for 5 minutes and fix the journal together. Praise the effort, not the mistakes.", "陪他坐 5 分钟一起改日记。夸他认真改，不要盯着错误说。");
   else if (flags.length) tip = L("Some points are on hold (looked like rushing or repeating). Ask him calmly how he practiced today.", "有些积分在核查（像是赶快乱做或重复做）。平静地问问他今天是怎么练习的。");
   else if (jReq && jState !== "ok") tip = L("Remind him gently: journal first, then apps.", "温柔提醒：先写日记，再用 App。");
+  else if (gReq && !gOk && hr >= 17) tip = L("Grammar Gym isn't done yet. It's about 10 minutes; ask him to do it before games.", "语法还没做，大约 10 分钟。请他玩游戏前先做完。");
   else if (goal && !studyOk) tip = L(`About ${goal - amcMin} more AMC minutes to reach today's goal.`, `离今天的 AMC 目标还差约 ${goal - amcMin} 分钟。`);
   else if (pct >= 80 && pct < 100) tip = L(`Almost at his weekly star goal: only ${wkGoal - stars} to go!`, `快到本周星星目标了，只差 ${wkGoal - stars}！`);
   else if (studyOk) tip = L("He hit today's goal. Tell him one specific thing he did well.", "他完成了今天的目标。具体地夸他一件做得好的事。");
@@ -326,7 +332,7 @@ function glanceKid(k) {
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><span style="width:56px;height:56px;border-radius:16px;background:#fff;display:grid;place-items:center;box-shadow:0 2px 0 #0001">${avatarHtml(k.avatar, 50)}</span>
       <div style="flex:1"><div style="font-size:24px;font-weight:800">${esc(kidName(k.id))}</div><div style="font-size:15px;color:#666">${c.kid_mood ? L(`Feels ${FACES[c.kid_mood - 1]} today`, `今天心情 ${FACES[c.kid_mood - 1]}`) : L("No mood check-in yet", "今天还没打卡心情")}</div></div>
       <span style="background:${st[3]};color:${st[4]};font-weight:800;font-size:17px;padding:8px 14px;border-radius:999px;white-space:nowrap">${st[1]} ${st[2]}</span></div>
-    ${jLine ? row(jLine) : ""}
+    ${jLine ? row(jLine) : ""}${gLine ? row(gLine) : ""}
     ${row(sLine + (top.length ? `<div style="font-size:14px;color:#666">${top.map(([a, v]) => `${esc(appSubjName(k.id, a))} ${hm(v)}`).join(" · ")}</div>` : ""), bar(sBar, studyOk ? "#22c55e" : "#facc15"))}
     ${row(L(`⭐ This week: ${stars} of ${wkGoal} stars${stars >= wkGoal ? " — goal reached! 🎉" : ` · +${tdPts} today`}`, `⭐ 本周星星 ${stars} / ${wkGoal}${stars >= wkGoal ? "，目标达成！🎉" : ` · 今天 +${tdPts}`}`) + `<div style="font-size:14px;color:#666">${L(stars >= wkGoal ? "He can take the weekly exam for his $20." : `Reach ${wkGoal} to unlock the weekly exam ($20).`, stars >= wkGoal ? "他可以参加每周考试赢 $20 零花钱。" : `到 ${wkGoal} 颗星就能考试赢 $20 零花钱。`)}</div>`, bar(pct, "#6d4aff"))}
     ${kwParentHtml(k)}
@@ -2068,6 +2074,7 @@ const APPS = { "fencing/": { id: "fencing", prefix: "ellis_", skip: ["ellis_pin"
   "latin/": { id: "latin", prefix: kid => `${kid}_study_latin`, skip: [], perKid: true, label: { en: "Practice Latin", zh: "练习拉丁语" } },
   "history/": { id: "history", prefix: kid => `${kid}_study_history`, skip: [], perKid: true, label: { en: "Practice History", zh: "练习历史" } },
   "review/": { id: "review", prefix: kid => `${kid}_review_`, skip: [], perKid: true, label: { en: "Start today's Look Back", zh: "开始今日回顾" } },
+  "grammar/": { id: "grammar", prefix: kid => `${kid}_grammar`, skip: [], perKid: true, label: { en: "Do today's grammar", zh: "做今天的语法" } },
   "quest/": { id: "quest", prefix: kid => `${kid}_quest_`, skip: [], perKid: true, label: { en: "Play Realm of Forces", zh: "进入力之境" } } };
 // 🤖 Ask Buddy bridge: the AMC app (same-origin iframe) calls window.parent.fhAsk(...) to reach the amc-tutor edge function.
 window.fhAsk = async body => {
@@ -2082,6 +2089,33 @@ let appOpen = null;
 /* ---- 🔒 AMC-first: daily active AMC minutes unlock games. Eric: Realm of Forces after 90 min. Ellis: Piste Duel after 60 min
    (enforced inside the fencing app; the hub hands it today's minutes). Parents and previews are never blocked. ---- */
 const AMC_GATE = { eric: { apps: ["quest"], min: 90 } }, AMC_FOR_APP = { ellis: { fencing: 60 } };
+/* ---- 📐 Grammar Gym (Bobby 2026-12-22: "mandatory grammar exercise for both Eric and Ellis"). Required every day for both boys:
+   a card at the top of his page until it's done, a line on At a glance, and At a glance counts the day as "Needs a look" after 7 PM
+   without it. GRAMMAR_GATE lists games that stay locked until today's grammar is done (empty until Bobby decides). ---- */
+const GRAMMAR_KIDS = ["eric", "ellis"], GRAMMAR_GATE = {};
+function grammarDay(kid, d) { d = d || today(); let P = null;
+  try { P = JSON.parse(localStorage.getItem(`${kid}_grammar`) || "null"); } catch (e) {}
+  const row = (S.grammar || []).find(x => x.kid === kid), Q = row && row.data ? row.data[`${kid}_grammar`] : null;
+  const a = P && P.days ? P.days[d] : null, b = Q && Q.days ? Q.days[d] : null;
+  return (a && a.done) ? a : (b && b.done) ? b : (a || b || null); }
+async function grammarGateOk(cfg, kid) {
+  const g = GRAMMAR_GATE[kid]; if (!isKid() || preview || !g || !g.includes(cfg.id)) return true;
+  try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "grammar").maybeSingle(); const Q = data && data.data ? data.data[`${kid}_grammar`] : null; if (Q && Q.days && Q.days[today()] && Q.days[today()].done) return true; } catch (e) {}
+  const gd = grammarDay(kid); if (gd && gd.done) return true;
+  const zh = lang === "zh", ov = document.createElement("div"); ov.className = "amcgate";
+  ov.innerHTML = `<div class="amcgate-box"><div style="font-size:58px">📐</div><h2>${zh ? "先做今天的语法！" : "Grammar first!"}</h2><p style="font-size:18px">${zh ? "今天的 10 道语法题做完，这个游戏就会打开（约 10 分钟）。" : "This game opens after today's 10 grammar questions (about 10 minutes)."}</p>
+    <div class="amcgate-row"><button class="btn primary" data-go="1">📐 ${zh ? "去做语法" : "Open Grammar Gym"}</button><button class="btn" data-x="1">${zh ? "返回" : "Back"}</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-go]").onclick = () => { ov.remove(); openApp("grammar/", kid); };
+  return false; }
+function grammarCardHtml(k) {
+  if (!GRAMMAR_KIDS.includes(k.id)) return "";
+  const zh = lang === "zh", gd = grammarDay(k.id);
+  if (gd && gd.done) return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">📐</div><div style="flex:1"><b>${zh ? "今天的语法完成了！" : "Today's grammar is done!"}</b><div class="meta">${zh ? `一次答对 ${gd.first}/${gd.q.length}` : `First try: ${gd.first}/${gd.q.length}`}</div></div><button class="btn" data-app="grammar/" data-appkid="${k.id}">${zh ? "看看" : "View"}</button></div></div>`;
+  const left = gd && gd.q ? Math.max(0, gd.q.length - Object.keys(gd.right || {}).length) : 10;
+  return `<div class="card" style="border:3px solid #f97316;background:#fff7ed"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">📐</div>
+    <div style="flex:1;min-width:200px"><b>${zh ? "今天必做：语法健身房" : "Required today: Grammar Gym"}</b><div class="meta">${gd && gd.q ? (zh ? `还剩 ${left} 题没答对` : `${left} of 10 still to get right`) : (zh ? "10 道题，约 10 分钟。完成 +10 分，一次答对 8 题以上再 +5。" : "10 questions, about 10 minutes. +10 points, +5 more for 8+ right first try.")}</div></div>
+    <button class="btn primary" data-app="grammar/" data-appkid="${k.id}">${gd && gd.q ? (zh ? "继续 →" : "Keep going →") : (zh ? "开始 →" : "Start →")}</button></div></div>`; }
 const dayStr = () => new Date().toLocaleDateString("en-CA");
 async function amcDaySec(kid) {
   const d = dayStr(), sum = P => ((P && P.sessions) || []).filter(x => x && x.date === d).reduce((a, x) => a + (+x.active || 0), 0);
@@ -2116,6 +2150,7 @@ async function openApp(url, kid) {
   if (!cfg.free) { // 🧠 Brain Check is never gated (it's a measurement, not a game)
     if (!(await journalGateOk(kid))) return;
     if (!(await amcGateOk(cfg, kid))) return;
+    if (!(await grammarGateOk(cfg, kid))) return;
     if (!gameMixGate(cfg, kid)) return;
     if (cfg.id === "quest" && isKid() && !preview && scrLeft(kid) <= 0) { setStatus(lang === "zh" ? "📵 今天的屏幕时间因为扣时已经用完了。补救后可以拿回一半时间。" : "📵 Today's screen time was used up by deductions. Fix the behavior to win half the time back.", true); return; }
   }
@@ -2149,7 +2184,7 @@ async function openApp(url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261222el1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261222gr1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = gameMixTrack(kid, cfg, fs);
@@ -2225,7 +2260,7 @@ function appTimeTrack(kid, cfg, fs) {
   const fl = setInterval(flush, 60000);
   return () => { clearInterval(tick); clearInterval(fl); window.fhFlushTime = null; EV.forEach(e => { try { window.removeEventListener(e, poke, true); } catch (x) {} }); flush(); idleSetApp("hub"); };
 }
-const APP_NAMES = { amc: ["🏆 AMC 8", "🏆 AMC 8"], quest: ["⚔️ Realm of Forces", "⚔️ 力之境"], review: ["🔁 Look Back", "🔁 回顾"], space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"] };
+const APP_NAMES = { grammar: ["📐 Grammar Gym", "📐 语法健身房"], amc: ["🏆 AMC 8", "🏆 AMC 8"], quest: ["⚔️ Realm of Forces", "⚔️ 力之境"], review: ["🔁 Look Back", "🔁 回顾"], space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"] };
 function appSubjName(kid, id) {
   const sj = S.subjects.find(x => x.kid === kid && x.app_url && APPS[x.app_url] && APPS[x.app_url].id === id);
   if (sj) return `${sj.icon || ""} ${lang === "zh" && sj.name_zh ? sj.name_zh : sj.name}`;
@@ -3230,7 +3265,7 @@ function kidRender() {
         <div class="kw-streak ${g.streak ? "" : "rest"}"><span class="fire">${KI("fire", 44)}</span><div>${g.streak ? t.streak(g.streak) : t.streakRest}<div class="kw-sub" style="opacity:.7">${g.best ? KI("trophy", 16) + " " + g.best : ""}</div></div></div>
       </div>
       <div class="kw-layout"><div class="kw-main"><section id="ks-home" class="kw-sec">
-      ${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
+      ${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${little ? "" : grammarCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
       <section id="ks-money" class="kw-sec">${kidChallengeHtml(k)}</section>
       ${morningKidHtml(k) ? `<section id="ks-ml" class="kw-sec">${morningKidHtml(k)}</section>` : ""}
       ${DW_KIDS.includes(k.id) ? `<section id="ks-dw" class="kw-sec">${doneWellKidHtml(k)}</section>` : ""}
