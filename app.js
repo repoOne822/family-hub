@@ -2174,7 +2174,8 @@ async function openApp(url, kid) {
     if (!gameMixGate(cfg, kid)) return;
     if (cfg.id === "quest" && isKid() && !preview && scrLeft(kid) <= 0) { setStatus(lang === "zh" ? "📵 今天的屏幕时间因为扣时已经用完了。补救后可以拿回一半时间。" : "📵 Today's screen time was used up by deductions. Fix the behavior to win half the time back.", true); return; }
   }
-  if (!jrGate(kid)) return; // 🌙 Jonah's bedtime + daily budget applies to every app
+  const bedRead = cfg.id === "reading"; // 📖 Bobby 2026-12-22 "Keep it open": Daily Reading stays open after Jonah's bedtime lock for bedtime read-aloud; it isn't play, so it skips the play budget too
+  if (!bedRead && !jrGate(kid)) return; // 🌙 Jonah's bedtime + daily budget applies to every other app
   const t = T(), mark = `fh_save_${kid}_${cfg.id}`, pre = typeof cfg.prefix === "function" ? cfg.prefix(kid) : cfg.prefix;
   try {
     const { data } = await sb.from("app_saves").select("data,updated_at").eq("kid", kid).eq("app", cfg.id).maybeSingle();
@@ -2207,8 +2208,8 @@ async function openApp(url, kid) {
   fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261222rd1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
-  const stopMix = gameMixTrack(kid, cfg, fs);
-  const stopTime = appTimeTrack(kid, cfg, fs), stopJr = jrTrack(kid, fs);
+  const stopMix = bedRead ? () => {} : gameMixTrack(kid, cfg, fs);
+  const stopTime = appTimeTrack(kid, cfg, fs), stopJr = bedRead ? () => {} : jrTrack(kid, fs);
   appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } };
   fs.querySelector(".appclose").onclick = () => appOpen();
 }
