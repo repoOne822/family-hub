@@ -85,6 +85,7 @@ async function loadAll() {
     try { const r = await sb.from("brain_checks").select("*").order("taken_at"); S.brain_checks = r.data || []; } catch (e) { S.brain_checks = []; } // 🧠 his own checks
     try { const r = await sb.from("kid_warnings").select("*").eq("active", true).order("created_at", { ascending: false }); S.kid_warnings = r.data || []; } catch (e) { S.kid_warnings = []; } // ⚠️ from Mom & Dad
     try { const r = await sb.from("behavior_rules").select("*").eq("active", true).order("sort"); S.behavior_rules = r.data || []; } catch (e) { S.behavior_rules = []; } // 🤝 my deal
+    try { const r = await sb.from("chore_cards").select("*").eq("active", true).order("sort"); S.chore_cards = r.error ? [] : r.data || []; } catch (e) { S.chore_cards = []; } // 🧽 done cards
     try { const r = await sb.from("screen_deductions").select("*").gte("date", daysAgo(14)); S.screen_deductions = r.data || []; } catch (e) { S.screen_deductions = []; } // 📵 screen time taken off
     S.metrics.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); S.subjects.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); return;
   }
@@ -99,6 +100,8 @@ async function loadAll() {
   try { const r = await sb.from("app_time").select("*").gte("date", daysAgo(60)); S.app_time = r.data || []; } catch (e) { S.app_time = []; } // ⏱️ time per app per day
   try { const r = await sb.from("kid_warnings").select("*").gte("created_at", daysAgo(30)).order("created_at", { ascending: false }); S.kid_warnings = r.data || []; } catch (e) { S.kid_warnings = []; } // ⚠️ warnings on their screens
   try { const r = await sb.from("behavior_rules").select("*").order("sort"); S.behavior_rules = r.data || []; } catch (e) { S.behavior_rules = []; } // 🤝 behavior deal
+  try { const r = await sb.from("chore_cards").select("*").order("sort"); S.chore_cards = r.error ? [] : r.data || []; } catch (e) { S.chore_cards = []; } // 🧽 done cards
+  try { const r = await sb.from("parent_reminders").select("*").gte("date", daysAgo(14)).order("created_at", { ascending: false }); S.parent_reminders = r.error ? [] : r.data || []; } catch (e) { S.parent_reminders = []; } // 🔔 reminder counter
   try { const r = await sb.from("screen_deductions").select("*").gte("date", daysAgo(30)).order("created_at", { ascending: false }); S.screen_deductions = r.data || []; } catch (e) { S.screen_deductions = []; } // 📵 screen time taken off
   try { const r = await sb.from("screen_activity").select("id,kid,ts,date,kind,title,query,domain,category,seconds,flag,reviewed_at,url").gte("date", daysAgo(13)).order("ts", { ascending: false }).limit(8000); S.screen_activity = r.data || []; } catch (e) { S.screen_activity = []; } // 🛡️ laptop screen history
   try { const r = await sb.from("screen_devices").select("id,kid,label,browser,created_at,last_seen,revoked"); S.screen_devices = r.data || []; } catch (e) { S.screen_devices = []; }
@@ -327,7 +330,7 @@ function glanceKid(k) {
     ${row(sLine + (top.length ? `<div style="font-size:14px;color:#666">${top.map(([a, v]) => `${esc(appSubjName(k.id, a))} ${hm(v)}`).join(" · ")}</div>` : ""), bar(sBar, studyOk ? "#22c55e" : "#facc15"))}
     ${row(L(`⭐ This week: ${stars} of ${wkGoal} stars${stars >= wkGoal ? " — goal reached! 🎉" : ` · +${tdPts} today`}`, `⭐ 本周星星 ${stars} / ${wkGoal}${stars >= wkGoal ? "，目标达成！🎉" : ` · 今天 +${tdPts}`}`) + `<div style="font-size:14px;color:#666">${L(stars >= wkGoal ? "He can take the weekly exam for his $20." : `Reach ${wkGoal} to unlock the weekly exam ($20).`, stars >= wkGoal ? "他可以参加每周考试赢 $20 零花钱。" : `到 ${wkGoal} 颗星就能考试赢 $20 零花钱。`)}</div>`, bar(pct, "#6d4aff"))}
     ${kwParentHtml(k)}
-    ${dealParentHtml(k)}
+    ${dealParentHtml(k)}${choreParentHtml(k)}
     ${shParentHtml(k)}
     ${flags.length ? row(L(`🛡️ ${flags.length} point item${flags.length > 1 ? "s" : ""} on hold for review`, `🛡️ 有 ${flags.length} 项积分在核查`) + ` <a href="#dashboard" style="font-size:15px">${L("see why →", "看原因 →")}</a>`) : ""}
     ${row(`<div style="font-size:15px;color:#666;margin-bottom:6px">${goal ? L(`Last 7 days · AMC minutes (green = goal met)`, `最近 7 天 · AMC 分钟（绿色 = 达标）`) : L(`Last 7 days · learning minutes (green = ${GL_MIN_JONAH}+)`, `最近 7 天 · 学习分钟（绿色 = ${GL_MIN_JONAH} 分钟以上）`)}</div><div style="display:flex;gap:6px">${dots}</div>`)}
@@ -360,7 +363,7 @@ function viewGlance() {
     setStatus(r.kind === "reward" ? `✅ +${data}` : data === 0 ? (lang === "zh" ? "这一天已经扣满 30 分钟。" : "That day already has 30 minutes taken off.") : scrPractice(b.dataset.bk) ? `🧪 ${lang === "zh" ? `练习期：本来会扣 ${-data} 分钟（这次不扣）` : `Practice: would have cost ${-data} min (not taken)`}` : `📵 ${data} ${lang === "zh" ? "分钟屏幕时间" : "min screen time"}`); refresh(); });
   document.querySelectorAll("[data-scrfix]").forEach(b => b.onclick = async () => { const { data, error } = await sb.rpc("parent_screen_repair", { p_id: b.dataset.scrfix }); if (error) return setStatus(error.message, true); setStatus(`🔧 +${data} ${lang === "zh" ? "分钟" : "min"}`); refresh(); });
   document.querySelectorAll("[data-behfix]").forEach(b => b.onclick = async () => { const { data, error } = await sb.rpc("parent_behavior_repair", { p_ref: b.dataset.behfix }); if (error) return setStatus(error.message, true); setStatus(`🔧 +${data}`); refresh(); });
-  shBind();
+  choreBind(); shBind();
   document.querySelectorAll("[data-kwsend]").forEach(b => b.onclick = () => kwSend(b.dataset.kwsend).catch(e => setStatus(e.message, true)));
   document.querySelectorAll("[data-kwclear]").forEach(b => b.onclick = async () => { const { error } = await sb.from("kid_warnings").update({ active: false }).eq("id", b.dataset.kwclear); if (error) return setStatus(error.message, true); refresh(); });
 }
@@ -763,14 +766,16 @@ const TRAITS = { eric: [
   ["mem", "🎒 Remembered his things & chores", "🎒 记得自己的东西和家务"],
   ["finish", "✅ Finished what he started (didn't drop it for a new thing)", "✅ 做完手头的事（没被新事打断就忘）"],
   ["pause", "⏸️ Paused before acting or asking", "⏸️ 行动或提问前先停一下"],
-  ["conseq", "🔮 Thought about consequences first", "🔮 先想后果再做"] ] };
+  ["conseq", "🔮 Thought about consequences first", "🔮 先想后果再做"],
+  ["chores", "🧽 Did his chores to the card", "🧽 按完成卡做好了家务"] ] };
 // Eric rates himself in his daily tap-in (first-person wording); parents don't rate (Bobby, 11/21). Parent rows stay off.
 const PARENT_TRAITS = false;
 const KID_TRAITS = { eric: [
   ["mem", "🎒 I remembered my stuff and my chores", "🎒 我记得自己的东西和家务"],
   ["finish", "✅ I finished what I started", "✅ 我把开始的事做完了"],
   ["pause", "⏸️ I stopped and thought before doing or asking", "⏸️ 做事或提问前我先停下来想了想"],
-  ["conseq", "🔮 I thought about what could happen first", "🔮 我先想了会发生什么"] ] };
+  ["conseq", "🔮 I thought about what could happen first", "🔮 我先想了会发生什么"],
+  ["chores", "🧽 I did my chores to the card", "🧽 我按完成卡做好了家务"] ] };
 const TRAIT_HABITS = { eric: ["eric-planner", "eric-chunk", "eric-launchpad", "eric-lookback"] };
 function behaviorPanel(kid) {
   const tr = TRAITS[kid]; if (!tr) return "";
@@ -3089,6 +3094,55 @@ function dealParentHtml(k) {
     ${todayRows.length ? `<div style="margin-top:6px">${todayRows.map(r => `<div style="display:flex;gap:8px;align-items:center;font-size:14px;padding:3px 0"><span style="flex:1">${esc(zh && r.label_zh ? r.label_zh : r.label)} <span class="meta">${r.date.slice(5)}</span></span><b style="color:${r.points > 0 ? "#16a34a" : "#c2410c"}">${r.points > 0 ? "+" : ""}${r.points}</b>${r.points < 0 && !repaired.has(r.ref) ? `<button class="btn sm" data-behfix="${esc(r.ref)}">🔧 ${L("Fixed it (+half)", "补救了（+一半）")}</button>` : r.points < 0 ? `<span class="meta">🔧✓</span>` : ""}</div>`).join("")}</div>` : ""}
     <div class="meta" style="font-size:13px;margin-top:4px">${lv[1]} ${zh ? lv[5] : lv[4]}</div></div>`;
 }
+/* ---- 🧽 Done cards + 🔔 reminder counter (Bobby 2026-12-22, "All 5" on Eric's behavior plan).
+   He has been shown how many times; the card breaks the autopilot. Before calling a parent he reads each line against the job
+   (ticks reset every day, saved on this device only). A parent checks against the same card and taps 🧽 first-check pass (+10)
+   or 🔧 passed after one fix (+5) in his deal. Reminders are counted (parent-only, no points) so the weekly review can see
+   whether reminders fall. Cards live in chore_cards; parents add or hide them from his card on At a glance. ---- */
+const choreTx = (o, f) => lang === "zh" && o[f + "_zh"] ? o[f + "_zh"] : o[f] || "";
+const choreLines = c => Array.isArray(c.lines) ? c.lines : [];
+const choreTickKey = (kid, id) => `fh_chore_${kid}_${id}_${today()}`;
+function choreTicks(kid, id) { try { return JSON.parse(localStorage.getItem(choreTickKey(kid, id)) || "[]"); } catch (e) { return []; } }
+function choreKidHtml(k) {
+  const cards = (S.chore_cards || []).filter(c => c.kid === k.id && c.active); if (!cards.length) return "";
+  const zh = lang === "zh";
+  return `<section class="kw-sec"><details class="jbox" open style="background:#fff;border-radius:18px;padding:14px 16px;color:#1f2937"><summary style="cursor:pointer;font-weight:800;font-size:19px">🧽 ${zh ? "我的完成卡" : "My done cards"}</summary>
+    <div style="font-size:14px;margin:6px 0 10px;opacity:.8">${zh ? "停一下，对照每一行检查你的活，全部打勾后说：“做完了，请检查。”" : "Stop and look. Check your job against every line, tick them all, then say: \u201cDone, check please.\u201d"}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${cards.map(c => { const t = choreTicks(k.id, c.id), ls = choreLines(c), all = ls.length && ls.every((_, i) => t.includes(i));
+      return `<div style="border:2px solid ${all ? "#16a34a" : "#e5e7eb"};border-radius:14px;padding:10px 12px"><b style="font-size:17px">${esc(choreTx(c, "title"))}</b>${ls.map((l, i) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:15px;cursor:pointer"><input type="checkbox" data-chtick="${c.id}" data-chk="${k.id}" data-chi="${i}" ${t.includes(i) ? "checked" : ""} style="width:20px;height:20px;margin-top:1px"><span>${esc(zh && l.zh ? l.zh : l.en || "")}</span></label>`).join("")}
+        ${all ? `<div style="margin-top:6px;color:#166534;font-weight:700">✅ ${zh ? "全部检查过了，叫爸爸妈妈来看！" : "All checked. Call Mom or Dad to look!"}</div>` : ""}</div>`; }).join("")}</div>
+    <div style="font-size:13px;margin-top:8px;opacity:.7">${zh ? "第一次检查就通过 +10 · 改一次后通过 +5" : "Passes the first check +10 · passes after one fix +5"}</div></details></section>`;
+}
+function choreParentHtml(k) {
+  const cards = (S.chore_cards || []).filter(c => c.kid === k.id), rules = (S.behavior_rules || []).filter(r => r.kid === k.id && r.active);
+  if (!cards.length && !rules.some(r => /^chore_/.test(r.code))) return "";
+  const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today(), wk = mondayOf(d);
+  const rem = (S.parent_reminders || []).filter(x => x.kid === k.id), rToday = rem.filter(x => x.date === d), rWeek = rem.filter(x => x.date >= wk);
+  const ldg = (S.point_ledger || []).filter(r => r.kid === k.id && r.source === "behavior" && r.date >= wk);
+  const pass = ldg.filter(r => /^beh:chore_pass:/.test(r.ref)).length, fixd = ldg.filter(r => /^beh:chore_fixed:/.test(r.ref)).length;
+  return `<div style="padding:12px 0;border-top:1px solid #0000000d;font-size:16px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>🧽 ${L("Chores to the card", "按完成卡做家务")}</b>
+    <span class="meta" style="font-size:14px">${L("This week", "本周")}: ${L("first-check passes", "第一次就通过")} <b>${pass}</b> · ${L("after a fix", "改后通过")} <b>${fixd}</b> · ${L("reminders", "提醒")} <b>${rWeek.length}</b></span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><button class="btn sm" data-remind="${k.id}">🔔 ${L("I had to remind him", "我提醒了他一次")}</button><span class="meta" style="font-size:14px">${L(`Today: ${rToday.length}`, `今天：${rToday.length} 次`)} · ${L("counted only, no points, he doesn't see it", "只计数，不扣分，他看不到")}</span>${rToday[0] && (Date.now() - new Date(rToday[0].created_at).getTime()) < 3600e3 ? `<button class="btn sm" data-remundo="${rToday[0].id}">↩︎ ${L("Undo last", "撤销上一次")}</button>` : ""}</div>
+    <div class="meta" style="font-size:13px;margin-top:6px">${L("One clear instruction, wait 10 seconds, then one when-then. He calls you to check against the card: pass → tap 🧽 in his deal; not yet → point to the line, he fixes it, then tap 🔧.", "说一次清楚的指令，等 10 秒，再说一次“做完了……就可以……”。他请你对照完成卡检查：通过 → 在约定里点 🧽；还没 → 指出是哪一行，他改好后点 🔧。")}</div>
+    <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;color:#6d4aff">🗂️ ${L("Done cards", "完成卡")} (${cards.filter(c => c.active).length})</summary>
+      ${cards.map(c => `<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed #0001;${c.active ? "" : "opacity:.5"}"><div style="flex:1"><b>${esc(choreTx(c, "title"))}</b><div style="font-size:14px">${choreLines(c).map(l => `• ${esc(zh && l.zh ? l.zh : l.en || "")}`).join("<br>")}</div></div><button class="btn sm" data-chtog="${c.id}" data-on="${c.active ? 1 : 0}">${c.active ? L("Hide", "隐藏") : L("Show", "显示")}</button></div>`).join("")}
+      <div style="display:grid;gap:6px;margin-top:8px"><input data-chnew-t="${k.id}" placeholder="${L("New chore, e.g. 🧺 Laundry put away", "新家务，例如 🧺 收好洗好的衣服")}" maxlength="60">
+        <textarea data-chnew-l="${k.id}" rows="3" placeholder="${L("One checkable line per row (3 or 4 lines). Write them with him.", "每行一条可以检查的标准（3 到 4 行）。和他一起写。")}" maxlength="400"></textarea>
+        <button class="btn sm" data-chadd="${k.id}">+ ${L("Add card", "添加完成卡")}</button></div></details></div>`;
+}
+function choreBind() {
+  document.querySelectorAll("[data-chtick]").forEach(b => b.onchange = () => { const key = choreTickKey(b.dataset.chk, b.dataset.chtick), i = +b.dataset.chi;
+    let t = choreTicks(b.dataset.chk, b.dataset.chtick); t = b.checked ? [...new Set([...t, i])] : t.filter(x => x !== i);
+    try { localStorage.setItem(key, JSON.stringify(t)); } catch (e) {} const c = (S.chore_cards || []).find(x => x.id === b.dataset.chtick);
+    const box = b.closest("div[style*='border:2px']"); if (c && box) { const all = choreLines(c).every((_, j) => t.includes(j)); box.style.borderColor = all ? "#16a34a" : "#e5e7eb"; if (all && !box.querySelector(".chdone")) box.insertAdjacentHTML("beforeend", `<div class="chdone" style="margin-top:6px;color:#166534;font-weight:700">✅ ${lang === "zh" ? "全部检查过了，叫爸爸妈妈来看！" : "All checked. Call Mom or Dad to look!"}</div>`); if (!all) box.querySelector(".chdone")?.remove(); } });
+  document.querySelectorAll("[data-remind]").forEach(b => b.onclick = async () => { const { data, error } = await sb.rpc("parent_reminder", { p_kid: b.dataset.remind, p_note: null }); if (error) return setStatus(error.message, true); setStatus(`🔔 ${lang === "zh" ? `今天第 ${data} 次提醒` : `Reminder ${data} today`}`); refresh(); });
+  document.querySelectorAll("[data-remundo]").forEach(b => b.onclick = async () => { const { error } = await sb.rpc("parent_reminder_undo", { p_id: b.dataset.remundo }); if (error) return setStatus(error.message, true); refresh(); });
+  document.querySelectorAll("[data-chtog]").forEach(b => b.onclick = async () => { const { error } = await sb.from("chore_cards").update({ active: b.dataset.on !== "1", updated_at: new Date().toISOString() }).eq("id", b.dataset.chtog); if (error) return setStatus(error.message, true); refresh(); });
+  document.querySelectorAll("[data-chadd]").forEach(b => b.onclick = async () => { const kid = b.dataset.chadd, t = (document.querySelector(`[data-chnew-t="${kid}"]`) || {}).value?.trim(), ls = ((document.querySelector(`[data-chnew-l="${kid}"]`) || {}).value || "").split("\n").map(x => x.trim()).filter(Boolean).slice(0, 6);
+    if (!t || !ls.length) return setStatus(lang === "zh" ? "请写家务名称和至少一行标准。" : "Add a chore name and at least one line.", true);
+    const n = (S.chore_cards || []).filter(c => c.kid === kid).length + 1;
+    const { error } = await sb.from("chore_cards").insert({ kid, title: t, lines: ls.map(en => ({ en })), sort: n }); if (error) return setStatus(error.message, true); setStatus("🧽 ✓"); refresh(); });
+}
 /* ---- ⚠️ Warnings on the boys' screens (Bobby 2026-11-28: "set up a warning for both kids on their screens").
    A parent writes it (At a glance → his card). On his page: a full-screen card the first time, which he must tap
    "I understand" to close (parents see when), then a banner at the top until it expires or a parent clears it. ---- */
@@ -3176,7 +3230,7 @@ function kidRender() {
         <div class="kw-streak ${g.streak ? "" : "rest"}"><span class="fire">${KI("fire", 44)}</span><div>${g.streak ? t.streak(g.streak) : t.streakRest}<div class="kw-sub" style="opacity:.7">${g.best ? KI("trophy", 16) + " " + g.best : ""}</div></div></div>
       </div>
       <div class="kw-layout"><div class="kw-main"><section id="ks-home" class="kw-sec">
-      ${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
+      ${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
       <section id="ks-money" class="kw-sec">${kidChallengeHtml(k)}</section>
       ${morningKidHtml(k) ? `<section id="ks-ml" class="kw-sec">${morningKidHtml(k)}</section>` : ""}
       ${DW_KIDS.includes(k.id) ? `<section id="ks-dw" class="kw-sec">${doneWellKidHtml(k)}</section>` : ""}
@@ -3356,7 +3410,7 @@ function kidRender() {
     if (x.dataset.delj) { if (x.dataset.armed) R(() => del("journal", { id: x.dataset.delj })); else { x.dataset.armed = 1; x.textContent = T().confirm; } }
     if (x.dataset.kdoc) { e.preventDefault(); const dc = S.docs.find(y => y.slug === x.dataset.kdoc); const body = lang === "zh" && dc.body_md_zh ? dc.body_md_zh : dc.body_md; $("#kDocView").innerHTML = `<div class="md">${window.marked && window.DOMPurify ? DOMPurify.sanitize(marked.parse(body || "")) : esc(body)}</div>`; $("#kDocView").scrollIntoView({ behavior: "smooth" }); }
   };
-  kwPopup(k);
+  choreBind(); kwPopup(k);
 }
 /* ---- ✅ Habit checks (Bobby 2026-11-25, after Ellis's first $20 week): habits the apps can see check themselves from app data,
    so they can't be tapped on trust. Self-report habits (reading) open after 5 PM, once the day's work is mostly done. ---- */
