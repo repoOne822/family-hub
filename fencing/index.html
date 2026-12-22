@@ -1913,11 +1913,11 @@ function rivalCard(){
    </div><div class="rvside"><div style="font-size:54px">🥷</div><button class="btn" id="rvGo">⚔️ Fight Shadow</button>
     <div class="small" style="margin-top:6px">Level history</div><div class="rvbars">${h.map(x=>`<i title="${x.d}: v${x.lvl}${x.n?` · you won ${x.w}/${x.n}`:''}" style="height:${Math.round(x.lvl/mx*100)}%"></i>`).join('')||'<span class="small">starts today</span>'}</div></div></div></div>`;
 }
-// ---------- ⏳ Piste Duel daily limit: 60 active minutes a day (parents not limited) ----------
+// ---------- ⏳ Piste Duel daily limit: 15 active minutes a day (Bobby 2026-12-21, was 60; parents not limited) ----------
 // Counts only while a bout is on screen, not paused, and he's been tapping in the last 90 s.
 // Saved as ellis_pdTime, so it syncs across devices like the rest of his progress.
 // When time runs out mid-bout he may finish that bout (up to 3 extra minutes); then Piste Duel rests until tomorrow.
-const PD_DAY_MIN=60,PD_PARENT=new URLSearchParams(location.search).get('p')==='1';
+const PD_DAY_MIN=15,PD_PARENT=new URLSearchParams(location.search).get('p')==='1';
 let pdTime=store.get('pdTime',{d:'',s:0});
 const pdT=()=>{const t=evoToday();if(pdTime.d!==t)pdTime={d:t,s:0};return pdTime};
 const pdLeft=()=>PD_PARENT?99999:Math.max(0,PD_DAY_MIN*60-pdT().s);

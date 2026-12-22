@@ -190,11 +190,14 @@ const CFGS = {
     intro: "Every chapter of your book, explained super simply. Learn it, practice it, then pass the 🏁 Checkpoint to unlock the next chapter. Points come only from passing checkpoints." },
   ellis: { name: "Ellis", scratch: true, chapters: [1, 2, 4, 5, 7, 9, 12, 13, 14],
     weeks: [["2026-11-23", [1]], ["2026-11-30", [2]], ["2026-12-07", [4]], ["2026-12-14", [5]], ["2026-12-21", [7, 9]], ["2026-12-28", [13]], ["2027-01-04", [14, 12]], ["2027-01-11", []]],
-    daily: { levels: ["easy", "easy", "medium"], mins: 6, label: "3 problems · 6 min" },
-    weekly: { levels: [...Array(8).fill("easy"), ...Array(7).fill("medium")], mins: 25, label: "15 problems · 25 min · like AMC problems 1–15" },
-    checkpoints: true, cp: { n: 6, pass: 5, deep: false, cool: 30, pts: 25, bonus: 5, maxLv: 3 }, // 🏁 light version (Bobby 11/23): 6 new problems, pass 5/6, 30-min wait, 25 points
-    intro: "Your first AMC 8! We'll learn the friendliest chapters, a little at a time. Learn a chapter, then pass its short 🏁 Checkpoint (6 new problems) to open the next one. Points come from checkpoints. It's about having fun with tricky puzzles, not about the score." } };
-// 🏁 checkpoint settings: Eric full (10 questions, 8/10 incl. a deep one, 1 h wait, 40 points); Ellis light (above)
+    // 🎚️ Bobby 2026-12-21: "increase his AMC to Eric's difficulty level". Exams and checkpoints now match Eric's exactly
+    // (was: daily 3 problems/6 min, weekly 15/25 min easy+medium, checkpoint 6 problems pass 5/6, levels up to 3, 30-min wait).
+    // Kept as before: his chapters and plan, the basics lessons, his points (25 +5 per checkpoint) and his 60-minute AMC goal.
+    daily: { levels: ["easy", "easy", "medium", "medium", "hard"], mins: 10, label: "5 problems · 10 min" },
+    weekly: { levels: [...Array(10).fill("easy"), ...Array(8).fill("medium"), ...Array(7).fill("hard")], mins: 40, label: "25 problems · 40 min · like the real AMC 8" },
+    checkpoints: true, cp: { n: 10, pass: 8, deep: true, cool: 60, pts: 25, bonus: 5, maxLv: 5 }, // 🏁 Eric's full checkpoint (10 problems, 8/10 incl. a deep one, 1 h wait, levels up to 5); points stay 25 +5
+    intro: "Your first AMC 8! We'll learn the friendliest chapters, a little at a time. Learn a chapter, then pass its 🏁 Checkpoint (10 new problems) to open the next one. Points come from checkpoints. It's about having fun with tricky puzzles, not about the score." } };
+// 🏁 checkpoint settings: Eric full (10 questions, 8/10 incl. a deep one, 1 h wait, 40 points); Ellis the same since 2026-12-21, 25 points (above)
 const CPC = Object.assign({ n: 10, pass: 8, deep: true, cool: 60, pts: 40, bonus: 10, maxLv: 5 }, (CFGS[(new URLSearchParams(location.search).get("k") || "eric").toLowerCase()] || {}).cp || {});
 const CFG = CFGS[KID] || CFGS.eric;
 const LS = `${KID}_amc_progress`;
@@ -365,8 +368,8 @@ function dayPlan(d) {
   else if (wd === 0) {
     if (REAL_DAYS.includes(d)) T.push({ k: "real", t: "📝 Try a real past AMC 8 with Mom or Dad (just problems 1–15 is fine!)" });
     else if (b) T.push({ k: "learn", l: b, t: `📖 Lesson ${b.n} ${b.emoji}: read the 4 sections + try ⭐ Starter` });
-    else T.push({ k: "weekly", t: "🏁 Weekly exam: 15 problems in 25 min (do your best, it's practice!)" });
-  } else if (wd === 5) T.push({ k: "daily", t: "📅 Optional: daily exam (3 problems)", opt: true });
+    else T.push({ k: "weekly", t: "🏁 Weekly exam: 25 problems in 40 min (do your best, it's practice!)" });
+  } else if (wd === 5) T.push({ k: "daily", t: "📅 Optional: daily exam (5 problems in 10 min)", opt: true });
   else T.push({ k: "free", t: "🎈 Free day. No AMC today." });
   return T;
 }
