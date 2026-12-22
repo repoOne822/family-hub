@@ -110,6 +110,7 @@ async function loadAll() {
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "donewell"); S.donewell = r.data || []; } catch (e) { S.donewell = []; } // 🎯 done-well self-checks
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "morning"); S.morning = r.data || []; } catch (e) { S.morning = []; } // 🌅 morning launch
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "grammar"); S.grammar = r.data || []; } catch (e) { S.grammar = []; } // 📐 Grammar Gym
+  try { const r = await sb.from("app_saves").select("kid,data").eq("app", "reading"); S.reading = r.data || []; } catch (e) { S.reading = []; } // 📖 Daily Reading
   try { const r = await sb.from("brain_checks").select("*").order("taken_at"); S.brain_checks = r.data || []; } catch (e) { S.brain_checks = []; } // 🧠 brain development
   try { const r = await sb.from("brain_signals").select("*").gte("date", daysAgo(180)).order("date"); S.brain_signals = r.data || []; } catch (e) { S.brain_signals = []; }
   try { const r = await sb.from("body_log").select("*").gte("date", daysAgo(120)).order("date"); S.body_log = r.data || []; } catch (e) { S.body_log = []; }
@@ -301,6 +302,9 @@ function glanceKid(k) {
   const gReq = GRAMMAR_KIDS.includes(k.id), gd = gReq ? grammarDay(k.id, d) : null, gOk = !!(gd && gd.done);
   const gLine = !gReq ? null : gOk ? L(`✅ Grammar done (${gd.first}/${gd.q.length} first try)`, `✅ 语法做完了（一次答对 ${gd.first}/${gd.q.length}）`)
     : gd && gd.q ? L(`✏️ Grammar started: ${Object.keys(gd.right || {}).length} of ${gd.q.length} right`, `✏️ 语法开始了：答对 ${Object.keys(gd.right || {}).length} / ${gd.q.length}`) : L("⏳ Grammar not done yet (required, about 10 min)", "⏳ 还没做语法（必做，约 10 分钟）");
+  // 📖 reading line (daily, not required)
+  const rd = READING_KIDS.includes(k.id) ? readingDay(k.id, d) : null;
+  const rLine = !READING_KIDS.includes(k.id) ? null : rd && rd.stage === "done" ? L(`📖 Reading done (${rd.first} right first try)`, `📖 阅读完成（一次答对 ${rd.first} 题）`) : rd ? L("📖 Reading started, not finished", "📖 阅读开始了，还没做完") : L("📖 No reading yet today", "📖 今天还没阅读");
   // study line
   const studyOk = goal ? amcMin >= goal : minNow >= GL_MIN_JONAH;
   const sLine = goal ? L(`⏱️ Studied ${hm(tot) || "0m"} today · AMC ${amcMin} of ${goal} min`, `⏱️ 今天学习 ${hm(tot) || "0 分钟"} · AMC ${amcMin} / ${goal} 分钟`)
@@ -332,7 +336,7 @@ function glanceKid(k) {
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><span style="width:56px;height:56px;border-radius:16px;background:#fff;display:grid;place-items:center;box-shadow:0 2px 0 #0001">${avatarHtml(k.avatar, 50)}</span>
       <div style="flex:1"><div style="font-size:24px;font-weight:800">${esc(kidName(k.id))}</div><div style="font-size:15px;color:#666">${c.kid_mood ? L(`Feels ${FACES[c.kid_mood - 1]} today`, `今天心情 ${FACES[c.kid_mood - 1]}`) : L("No mood check-in yet", "今天还没打卡心情")}</div></div>
       <span style="background:${st[3]};color:${st[4]};font-weight:800;font-size:17px;padding:8px 14px;border-radius:999px;white-space:nowrap">${st[1]} ${st[2]}</span></div>
-    ${jLine ? row(jLine) : ""}${gLine ? row(gLine) : ""}
+    ${jLine ? row(jLine) : ""}${gLine ? row(gLine) : ""}${rLine ? row(rLine) : ""}
     ${row(sLine + (top.length ? `<div style="font-size:14px;color:#666">${top.map(([a, v]) => `${esc(appSubjName(k.id, a))} ${hm(v)}`).join(" · ")}</div>` : ""), bar(sBar, studyOk ? "#22c55e" : "#facc15"))}
     ${row(L(`⭐ This week: ${stars} of ${wkGoal} stars${stars >= wkGoal ? " — goal reached! 🎉" : ` · +${tdPts} today`}`, `⭐ 本周星星 ${stars} / ${wkGoal}${stars >= wkGoal ? "，目标达成！🎉" : ` · 今天 +${tdPts}`}`) + `<div style="font-size:14px;color:#666">${L(stars >= wkGoal ? "He can take the weekly exam for his $20." : `Reach ${wkGoal} to unlock the weekly exam ($20).`, stars >= wkGoal ? "他可以参加每周考试赢 $20 零花钱。" : `到 ${wkGoal} 颗星就能考试赢 $20 零花钱。`)}</div>`, bar(pct, "#6d4aff"))}
     ${kwParentHtml(k)}
@@ -2075,6 +2079,7 @@ const APPS = { "fencing/": { id: "fencing", prefix: "ellis_", skip: ["ellis_pin"
   "history/": { id: "history", prefix: kid => `${kid}_study_history`, skip: [], perKid: true, label: { en: "Practice History", zh: "练习历史" } },
   "review/": { id: "review", prefix: kid => `${kid}_review_`, skip: [], perKid: true, label: { en: "Start today's Look Back", zh: "开始今日回顾" } },
   "grammar/": { id: "grammar", prefix: kid => `${kid}_grammar`, skip: [], perKid: true, label: { en: "Do today's grammar", zh: "做今天的语法" } },
+  "reading/": { id: "reading", prefix: kid => `${kid}_reading`, skip: [], perKid: true, label: { en: "Read today's story", zh: "读今天的故事" } },
   "quest/": { id: "quest", prefix: kid => `${kid}_quest_`, skip: [], perKid: true, label: { en: "Play Realm of Forces", zh: "进入力之境" } } };
 // 🤖 Ask Buddy bridge: the AMC app (same-origin iframe) calls window.parent.fhAsk(...) to reach the amc-tutor edge function.
 window.fhAsk = async body => {
@@ -2116,6 +2121,21 @@ function grammarCardHtml(k) {
   return `<div class="card" style="border:3px solid #f97316;background:#fff7ed"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">📐</div>
     <div style="flex:1;min-width:200px"><b>${zh ? "今天必做：语法健身房" : "Required today: Grammar Gym"}</b><div class="meta">${gd && gd.q ? (zh ? `还剩 ${left} 题没答对` : `${left} of 10 still to get right`) : (zh ? "10 道题，约 10 分钟。完成 +10 分，一次答对 8 题以上再 +5。" : "10 questions, about 10 minutes. +10 points, +5 more for 8+ right first try.")}</div></div>
     <button class="btn primary" data-app="grammar/" data-appkid="${k.id}">${gd && gd.q ? (zh ? "继续 →" : "Keep going →") : (zh ? "开始 →" : "Start →")}</button></div></div>`; }
+/* ---- 📖 Daily Reading (Bobby 2026-12-22: daily reading for all three boys; each boy picks the type of story he reads).
+   A card on each boy's page (next to Grammar Gym for Eric and Ellis) and a line on At a glance. Not a gate: nothing locks without it. ---- */
+const READING_KIDS = ["eric", "ellis", "jonah"];
+function readingDay(kid, d) { d = d || today(); let P = null;
+  try { P = JSON.parse(localStorage.getItem(`${kid}_reading`) || "null"); } catch (e) {}
+  const row = (S.reading || []).find(x => x.kid === kid), Q = row && row.data ? row.data[`${kid}_reading`] : null;
+  const a = P && P.days ? P.days[d] : null, b = Q && Q.days ? Q.days[d] : null;
+  return (a && a.stage === "done") ? a : (b && b.stage === "done") ? b : (a || b || null); }
+function readingCardHtml(k) {
+  if (!READING_KIDS.includes(k.id)) return "";
+  const zh = lang === "zh", rd = readingDay(k.id), little = k.id === "jonah";
+  if (rd && rd.stage === "done") return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">📖</div><div style="flex:1"><b>${zh ? "今天的阅读完成了！" : "Today's reading is done!"}</b><div class="meta">${zh ? `一次答对 ${rd.first} 题` : `${rd.first} right first try`}</div></div><button class="btn" data-app="reading/" data-appkid="${k.id}">${zh ? "看看" : "View"}</button></div></div>`;
+  return `<div class="card" style="border:3px solid #4dabf7;background:#eff6ff"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">📖</div>
+    <div style="flex:1;min-width:200px"><b>${zh ? "每日阅读" : "Daily Reading"}</b><div class="meta">${rd ? (zh ? "今天的文章读到一半了。" : "Today's piece is started.") : little ? (zh ? "选一个故事，和爸爸妈妈一起读。" : "Pick a story and read it with Mom or Dad.") : (zh ? "自己选一类文章：读一篇，答 5 题，写几句话。+10 分，写得没有错误再 +5。" : "Pick what you want to read: one piece, 5 questions and a short written answer. +10 points, +5 more for a clean answer.")}</div></div>
+    <button class="btn primary" data-app="reading/" data-appkid="${k.id}">${rd ? (zh ? "继续 →" : "Keep going →") : (zh ? "选一篇 →" : "Pick one →")}</button></div></div>`; }
 const dayStr = () => new Date().toLocaleDateString("en-CA");
 async function amcDaySec(kid) {
   const d = dayStr(), sum = P => ((P && P.sessions) || []).filter(x => x && x.date === d).reduce((a, x) => a + (+x.active || 0), 0);
@@ -2184,7 +2204,7 @@ async function openApp(url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261222gr2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261222rd1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = gameMixTrack(kid, cfg, fs);
@@ -2260,7 +2280,7 @@ function appTimeTrack(kid, cfg, fs) {
   const fl = setInterval(flush, 60000);
   return () => { clearInterval(tick); clearInterval(fl); window.fhFlushTime = null; EV.forEach(e => { try { window.removeEventListener(e, poke, true); } catch (x) {} }); flush(); idleSetApp("hub"); };
 }
-const APP_NAMES = { grammar: ["📐 Grammar Gym", "📐 语法健身房"], amc: ["🏆 AMC 8", "🏆 AMC 8"], quest: ["⚔️ Realm of Forces", "⚔️ 力之境"], review: ["🔁 Look Back", "🔁 回顾"], space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"] };
+const APP_NAMES = { grammar: ["📐 Grammar Gym", "📐 语法健身房"], reading: ["📖 Daily Reading", "📖 每日阅读"], amc: ["🏆 AMC 8", "🏆 AMC 8"], quest: ["⚔️ Realm of Forces", "⚔️ 力之境"], review: ["🔁 Look Back", "🔁 回顾"], space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"] };
 function appSubjName(kid, id) {
   const sj = S.subjects.find(x => x.kid === kid && x.app_url && APPS[x.app_url] && APPS[x.app_url].id === id);
   if (sj) return `${sj.icon || ""} ${lang === "zh" && sj.name_zh ? sj.name_zh : sj.name}`;
@@ -3265,7 +3285,7 @@ function kidRender() {
         <div class="kw-streak ${g.streak ? "" : "rest"}"><span class="fire">${KI("fire", 44)}</span><div>${g.streak ? t.streak(g.streak) : t.streakRest}<div class="kw-sub" style="opacity:.7">${g.best ? KI("trophy", 16) + " " + g.best : ""}</div></div></div>
       </div>
       <div class="kw-layout"><div class="kw-main"><section id="ks-home" class="kw-sec">
-      ${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${little ? "" : grammarCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
+      ${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
       <section id="ks-money" class="kw-sec">${kidChallengeHtml(k)}</section>
       ${morningKidHtml(k) ? `<section id="ks-ml" class="kw-sec">${morningKidHtml(k)}</section>` : ""}
       ${DW_KIDS.includes(k.id) ? `<section id="ks-dw" class="kw-sec">${doneWellKidHtml(k)}</section>` : ""}
