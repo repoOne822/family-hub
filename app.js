@@ -87,6 +87,7 @@ async function loadAll() {
     try { const r = await sb.from("behavior_rules").select("*").eq("active", true).order("sort"); S.behavior_rules = r.data || []; } catch (e) { S.behavior_rules = []; } // 🤝 my deal
     try { const r = await sb.from("chore_cards").select("*").eq("active", true).order("sort"); S.chore_cards = r.error ? [] : r.data || []; } catch (e) { S.chore_cards = []; } // 🧽 done cards
     try { const r = await sb.from("screen_deductions").select("*").gte("date", daysAgo(14)); S.screen_deductions = r.data || []; } catch (e) { S.screen_deductions = []; } // 📵 screen time taken off
+    try { const r = await sb.from("app_saves").select("kid,data").eq("app", "mock"); S.mock = r.data || []; } catch (e) { S.mock = []; } // 📝 AMC 8 practice test
     S.metrics.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); S.subjects.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); return;
   }
   const tables = ["kids", "entries", "goals", "metrics", "checkins", "readings", "docs", "journal", "subjects", "feedback", "insights", "assessments", "app_saves", "roadmap_items", "parent_checks", "fencing_lessons", "askfred_sync", "fencing_results", "calendar_events", "point_ledger", "rewards", "redemptions", "weekly_exams", "allowance_payouts"];
@@ -111,6 +112,7 @@ async function loadAll() {
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "morning"); S.morning = r.data || []; } catch (e) { S.morning = []; } // 🌅 morning launch
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "grammar"); S.grammar = r.data || []; } catch (e) { S.grammar = []; } // 📐 Grammar Gym
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "reading"); S.reading = r.data || []; } catch (e) { S.reading = []; } // 📖 Daily Reading
+  try { const r = await sb.from("app_saves").select("kid,data").eq("app", "mock"); S.mock = r.data || []; } catch (e) { S.mock = []; } // 📝 AMC 8 practice test
   try { const r = await sb.from("brain_checks").select("*").order("taken_at"); S.brain_checks = r.data || []; } catch (e) { S.brain_checks = []; } // 🧠 brain development
   try { const r = await sb.from("brain_signals").select("*").gte("date", daysAgo(180)).order("date"); S.brain_signals = r.data || []; } catch (e) { S.brain_signals = []; }
   try { const r = await sb.from("body_log").select("*").gte("date", daysAgo(120)).order("date"); S.body_log = r.data || []; } catch (e) { S.body_log = []; }
@@ -305,6 +307,14 @@ function glanceKid(k) {
   // 📖 reading line (daily, not required)
   const rd = READING_KIDS.includes(k.id) ? readingDay(k.id, d) : null;
   const rLine = !READING_KIDS.includes(k.id) ? null : rd && rd.stage === "done" ? L(`📖 Reading done (${rd.first} right first try)`, `📖 阅读完成（一次答对 ${rd.first} 题）`) : rd ? L("📖 Reading started, not finished", "📖 阅读开始了，还没做完") : L("📖 No reading yet today", "📖 今天还没阅读");
+  // 📝 AMC 8 practice test line (Eric + Ellis): score, time used and weak topics once done; "everything else locked" before
+  let mLine = null;
+  if (MOCK_KIDS.includes(k.id)) { const mt = mockSave(k.id);
+    if (mt && mt.done) { const weak = Object.entries(mt.byTopic || {}).filter(([, b]) => b.r / b.n < 0.5).map(([t]) => t);
+      mLine = L(`📝 AMC 8 practice test: <b>${mt.score} / ${mt.total}</b> in ${Math.round(mt.used / 60000)} of 40 min${weak.length ? ` · weak: ${esc(weak.join(", "))}` : ""}`, `📝 AMC 8 模拟考试：<b>${mt.score} / ${mt.total}</b>，用时 ${Math.round(mt.used / 60000)} / 40 分钟${weak.length ? ` · 弱项：${esc(weak.join("、"))}` : ""}`); }
+    else if (mt && mt.startedAt) mLine = L(`📝 AMC 8 practice test in progress (started ${new Date(mt.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`, `📝 AMC 8 模拟考试进行中（${new Date(mt.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} 开始）`);
+    else mLine = Date.now() >= MOCK_START ? L("⏳ AMC 8 practice test not taken yet. Everything else on his page is locked until he finishes it.", "⏳ 还没做 AMC 8 模拟考试。做完之前，他页面上的其他功能都锁着。") : L("⏳ AMC 8 practice test: required from 3 AM Wed Dec 23. Everything else locks until he takes it.", "⏳ AMC 8 模拟考试：12 月 23 日周三凌晨 3 点起必做，做完前其他功能都锁着。"); }
+  const mRow = mLine ? `${mLine}<div style="margin-top:6px"><button class="btn sm" data-app="mock/" data-appkid="${k.id}">${L(mockDone(k.id) ? "See every answer and time" : "Open the test page", mockDone(k.id) ? "查看每题答案和用时" : "打开考试页面")}</button></div>` : "";
   // study line
   const studyOk = goal ? amcMin >= goal : minNow >= GL_MIN_JONAH;
   const sLine = goal ? L(`⏱️ Studied ${hm(tot) || "0m"} today · AMC ${amcMin} of ${goal} min`, `⏱️ 今天学习 ${hm(tot) || "0 分钟"} · AMC ${amcMin} / ${goal} 分钟`)
@@ -336,7 +346,7 @@ function glanceKid(k) {
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><span style="width:56px;height:56px;border-radius:16px;background:#fff;display:grid;place-items:center;box-shadow:0 2px 0 #0001">${avatarHtml(k.avatar, 50)}</span>
       <div style="flex:1"><div style="font-size:24px;font-weight:800">${esc(kidName(k.id))}</div><div style="font-size:15px;color:#666">${c.kid_mood ? L(`Feels ${FACES[c.kid_mood - 1]} today`, `今天心情 ${FACES[c.kid_mood - 1]}`) : L("No mood check-in yet", "今天还没打卡心情")}</div></div>
       <span style="background:${st[3]};color:${st[4]};font-weight:800;font-size:17px;padding:8px 14px;border-radius:999px;white-space:nowrap">${st[1]} ${st[2]}</span></div>
-    ${jLine ? row(jLine) : ""}${gLine ? row(gLine) : ""}${rLine ? row(rLine) : ""}
+    ${mRow ? row(mRow) : ""}${jLine ? row(jLine) : ""}${gLine ? row(gLine) : ""}${rLine ? row(rLine) : ""}
     ${row(sLine + (top.length ? `<div style="font-size:14px;color:#666">${top.map(([a, v]) => `${esc(appSubjName(k.id, a))} ${hm(v)}`).join(" · ")}</div>` : ""), bar(sBar, studyOk ? "#22c55e" : "#facc15"))}
     ${row(L(`⭐ This week: ${stars} of ${wkGoal} stars${stars >= wkGoal ? " — goal reached! 🎉" : ` · +${tdPts} today`}`, `⭐ 本周星星 ${stars} / ${wkGoal}${stars >= wkGoal ? "，目标达成！🎉" : ` · 今天 +${tdPts}`}`) + `<div style="font-size:14px;color:#666">${L(stars >= wkGoal ? "He can take the weekly exam for his $20." : `Reach ${wkGoal} to unlock the weekly exam ($20).`, stars >= wkGoal ? "他可以参加每周考试赢 $20 零花钱。" : `到 ${wkGoal} 颗星就能考试赢 $20 零花钱。`)}</div>`, bar(pct, "#6d4aff"))}
     ${kwParentHtml(k)}
@@ -2080,7 +2090,8 @@ const APPS = { "fencing/": { id: "fencing", prefix: "ellis_", skip: ["ellis_pin"
   "review/": { id: "review", prefix: kid => `${kid}_review_`, skip: [], perKid: true, label: { en: "Start today's Look Back", zh: "开始今日回顾" } },
   "grammar/": { id: "grammar", prefix: kid => `${kid}_grammar`, skip: [], perKid: true, label: { en: "Do today's grammar", zh: "做今天的语法" } },
   "reading/": { id: "reading", prefix: kid => `${kid}_reading`, skip: [], perKid: true, label: { en: "Read today's story", zh: "读今天的故事" } },
-  "quest/": { id: "quest", prefix: kid => `${kid}_quest_`, skip: [], perKid: true, label: { en: "Play Realm of Forces", zh: "进入力之境" } } };
+  "quest/": { id: "quest", prefix: kid => `${kid}_quest_`, skip: [], perKid: true, label: { en: "Play Realm of Forces", zh: "进入力之境" } },
+  "mock/": { id: "mock", prefix: kid => `${kid}_mock`, skip: [], perKid: true, test: true, label: { en: "Take the AMC 8 practice test", zh: "参加 AMC 8 模拟考试" } } };
 // 🤖 Ask Buddy bridge: the AMC app (same-origin iframe) calls window.parent.fhAsk(...) to reach the amc-tutor edge function.
 window.fhAsk = async body => {
   try {
@@ -2091,6 +2102,37 @@ window.fhAsk = async body => {
 };
 const appLabel = url => (APPS[url]?.label || {})[lang] || T().openApp;
 let appOpen = null;
+/* ---- 📝 AMC 8 practice test first (Bobby 2026-12-22: "block all other features until they do an assessment test/mock test before
+   they can access all other features including regular AMC features"; "block should start tomorrow at 3Am"). From 3:00 AM PT on
+   Wed Dec 23, 2026, Eric's and Ellis's pages show only the practice-test card and every app (regular AMC included, Brain Games too)
+   opens only after tests.base.done in `${kid}_mock`. The test itself skips the journal, grammar and AMC-minute gates: it comes first.
+   One-time for now (a second test after the trip is a proposal, not built). Parents and previews are never blocked. ---- */
+const MOCK_KIDS = ["eric", "ellis"], MOCK_START = Date.parse("2026-12-23T11:00:00Z");
+function mockSave(kid) { let P = null; try { P = JSON.parse(localStorage.getItem(`${kid}_mock`) || "null"); } catch (e) {}
+  const row = (S.mock || []).find(x => x.kid === kid), Q = row && row.data ? row.data[`${kid}_mock`] : null;
+  const a = P && P.tests ? P.tests.base : null, b = Q && Q.tests ? Q.tests.base : null;
+  return (a && a.done) ? a : (b && b.done) ? b : (a || b || null); }
+const mockOn = kid => MOCK_KIDS.includes(kid) && Date.now() >= MOCK_START;
+const mockDone = kid => { const t = mockSave(kid); return !!(t && t.done); };
+const mockNeeded = kid => isKid() && !preview && mockOn(kid) && !mockDone(kid);
+async function mockGateOk(cfg, kid) {
+  if (cfg.id === "mock" || !mockNeeded(kid)) return true;
+  try { const { data } = await sb.from("app_saves").select("kid,data").eq("kid", kid).eq("app", "mock").maybeSingle(); if (data) { S.mock = (S.mock || []).filter(x => x.kid !== kid).concat([data]); if (mockDone(kid)) return true; } } catch (e) {}
+  const zh = lang === "zh", ov = document.createElement("div"); ov.className = "amcgate";
+  ov.innerHTML = `<div class="amcgate-box"><div style="font-size:58px">📝</div><h2>${zh ? "先做 AMC 8 模拟考试！" : "AMC 8 practice test first!"}</h2><p style="font-size:18px">${zh ? "25 道题，40 分钟，一次做完。做完以后，所有功能（包括 AMC 课程）都会打开。" : "25 questions, 40 minutes, one sitting. Everything else, AMC lessons included, opens when you finish."}</p>
+    <div class="amcgate-row"><button class="btn primary" data-go="1">📝 ${zh ? "去考试" : "Start the test"}</button><button class="btn" data-x="1">${zh ? "返回" : "Back"}</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-go]").onclick = () => { ov.remove(); openApp("mock/", kid); };
+  return false; }
+function mockApplyLock(k) {
+  const root = document.querySelector(".kw-layout")?.parentElement; if (!root) return;
+  const on = mockNeeded(k.id); root.classList.toggle("mocklocked", on);
+  if (!on && isKid() && !preview && MOCK_KIDS.includes(k.id) && Date.now() < MOCK_START && !window.__mockTimer) window.__mockTimer = setTimeout(() => { window.__mockTimer = null; try { kidRender(); } catch (e) {} }, Math.min(2147483000, MOCK_START - Date.now() + 1000));
+  let bar = document.getElementById("mockLockBar");
+  if (!on) { if (bar) bar.remove(); return; }
+  const zh = lang === "zh", t = mockSave(k.id), going = t && !t.done && t.startedAt;
+  if (!bar) { bar = document.createElement("div"); bar.id = "mockLockBar"; bar.className = "jlockbar mocklockbar"; root.querySelector(".kw-layout").before(bar); }
+  bar.innerHTML = `<div class="jl-ic">📝</div><div><b>${zh ? "先做 AMC 8 模拟考试" : "AMC 8 practice test first"}</b><div>${going ? (zh ? "你的考试已经开始了，时间还在走。回去做完吧。" : "Your test has started and the clock is running. Go back and finish it.") : (zh ? "25 道题，40 分钟，一次做完，和 1 月 23 日的比赛一样。准备好草稿纸和铅笔。做完以后，其他功能都会打开。" : "25 questions, 40 minutes, one sitting, just like the real contest on January 23. Get scratch paper and a pencil. Everything else opens when you finish.")}</div></div><button type="button" class="btn primary" data-app="mock/" data-appkid="${k.id}">${going ? (zh ? "继续考试 →" : "Back to my test →") : (zh ? "开始 →" : "Start →")}</button>`; }
 /* ---- 🔒 AMC-first: daily active AMC minutes unlock games. Eric: Realm of Forces after 90 min. Ellis: Piste Duel after 60 min
    (enforced inside the fencing app; the hub hands it today's minutes). Parents and previews are never blocked. ---- */
 const AMC_GATE = { eric: { apps: ["quest"], min: 90 } }, AMC_FOR_APP = { ellis: { fencing: 60 } };
@@ -2185,7 +2227,8 @@ async function openApp(url, kid) {
   appOpening = true; try { await openApp0(cfg, url, kid); } finally { appOpening = false; }
 }
 async function openApp0(cfg, url, kid) {
-  if (!cfg.free) { // 🧠 Brain Check is never gated (it's a measurement, not a game)
+  if (!(await mockGateOk(cfg, kid))) return; // 📝 practice test comes before everything, Brain Games too
+  if (!cfg.free && !cfg.test) { // 🧠 Brain Check is never gated (it's a measurement, not a game)
     if (!(await journalGateOk(kid))) return;
     if (!(await amcGateOk(cfg, kid))) return;
     if (!(await grammarGateOk(cfg, kid))) return;
@@ -2226,12 +2269,12 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223au1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223mk1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
-  const stopCoach = (isKid() && !preview && !cfg.free && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
-  const stopMix = bedRead ? () => {} : gameMixTrack(kid, cfg, fs);
+  const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
+  const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
   const stopTime = appTimeTrack(kid, cfg, fs), stopJr = bedRead ? () => {} : jrTrack(kid, fs);
-  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } };
+  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } };
   fs.querySelector(".appclose").onclick = () => { if (appOpen) appOpen(); }; // 🐞 a second tap while closing called null
 }
 /* ---- ⏱️ Time per subject (Bobby 2026-11-23): the hub measures every app the same way. A second counts when the app is open,
@@ -3366,6 +3409,7 @@ function kidRender() {
     </div>
     <div class="modal-bg" id="avModal"><div class="modal" style="max-width:640px" id="avBody"></div></div>`;
   if (newly.length) { confetti(); setStatus(t.newBadge + " " + newly.map(b => BADGES.find(x => x[0] === b)[1]).join(" ")); }
+  mockApplyLock(k);
   if (jRule(k)) { if (!jRule(k).open && !jToday(k.id)) jApplyLock({ ok: false, why: "none", rule: jRule(k) }); jState(k).then(st => { if (document.getElementById("jIn")) jApplyLock(st); }).catch(() => {}); jApplyPause(k); }
   $("#langBtn").onclick = toggleLang; $("#soBtn").onclick = () => { if (preview) return exitPreview(); document.body.classList.remove("kidmode"); setKidTheme(null); sb.auth.signOut(); };
   $("#themeBtn").onclick = () => { const p = $("#themePick"); p.hidden = !p.hidden; $("#themeBtn").setAttribute("aria-expanded", String(!p.hidden)); };

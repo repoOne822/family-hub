@@ -26,6 +26,8 @@ jobs:
         run: node tests/smoke.mjs
       - name: Learning-audit fixes (checkpoint, pause, two copies, grammar pace, reading idle)
         run: node tests/audit.mjs
+      - name: AMC 8 practice test and its lock
+        run: node tests/mock.mjs
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'

@@ -6,7 +6,8 @@
     "check": "node tests/check.mjs",
     "smoke": "node tests/smoke.mjs",
     "audit": "node tests/audit.mjs",
-    "test": "node tests/check.mjs && node tests/smoke.mjs && node tests/audit.mjs"
+    "mock": "node tests/mock.mjs",
+    "test": "node tests/check.mjs && node tests/smoke.mjs && node tests/audit.mjs && node tests/mock.mjs"
   },
   "devDependencies": { "jsdom": "26.1.0", "playwright": "1.63.0" }
 }
