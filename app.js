@@ -311,9 +311,14 @@ function glanceKid(k) {
   let mLine = null;
   if (MOCK_KIDS.includes(k.id)) { const mt = mockSave(k.id);
     if (mt && mt.done) { const weak = Object.entries(mt.byTopic || {}).filter(([, b]) => b.r / b.n < 0.5).map(([t]) => t);
-      mLine = L(`📝 AMC 8 practice test: <b>${mt.score} / ${mt.total}</b> in ${Math.round(mt.used / 60000)} of 40 min${weak.length ? ` · weak: ${esc(weak.join(", "))}` : ""}`, `📝 AMC 8 模拟考试：<b>${mt.score} / ${mt.total}</b>，用时 ${Math.round(mt.used / 60000)} / 40 分钟${weak.length ? ` · 弱项：${esc(weak.join("、"))}` : ""}`); }
+      const cur = mockCur(), nx = mockNextStart(), fx = cur && cur.fix ? (mt.fixDone ? " · mistakes fixed" : " · <b>fixing his mistakes now (hub locked)</b>") : "", nxt = nx ? ` · next test ${new Date(nx).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}` : "";
+      mLine = L(`📝 AMC 8 practice test: <b>${mt.score} / ${mt.total}</b> in ${Math.round(mt.used / 60000)} of 40 min${weak.length ? ` · weak: ${esc(weak.join(", "))}` : ""}${fx}${nxt}`, `📝 AMC 8 模拟考试：<b>${mt.score} / ${mt.total}</b>，用时 ${Math.round(mt.used / 60000)} / 40 分钟${weak.length ? ` · 弱项：${esc(weak.join("、"))}` : ""}`); }
     else if (mt && mt.startedAt) mLine = L(`📝 AMC 8 practice test in progress (started ${new Date(mt.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`, `📝 AMC 8 模拟考试进行中（${new Date(mt.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} 开始）`);
     else mLine = Date.now() >= MOCK_START ? L("⏳ AMC 8 practice test not taken yet. Everything else on his page is locked until he finishes it.", "⏳ 还没做 AMC 8 模拟考试。做完之前，他页面上的其他功能都锁着。") : L("⏳ AMC 8 practice test: required from 3 AM Wed Dec 23. Everything else locks until he takes it.", "⏳ AMC 8 模拟考试：12 月 23 日周三凌晨 3 点起必做，做完前其他功能都锁着。"); }
+  if (CT_KIDS.includes(k.id) && ctOnDay(d)) { const sp = sprintDay(k.id, d);
+    const sLn = !sp ? L("⏳ Contest set not done yet (required before his other AMC work)", "⏳ 还没做比赛练习（做完才能做其他 AMC）") : !sp.done ? L("🏁 Contest set in progress", "🏁 比赛练习进行中")
+      : L(`🏁 Contest set: <b>${sp.score} / ${sp.of}</b> in ${Math.round(sp.used / 60000)} of 15 min · screen away ${Math.round((sp.away || 0) / 60000)} min${sp.fixDone ? " · mistakes fixed" : " · <b>fixing his mistakes</b>"}`, `🏁 比赛练习：<b>${sp.score} / ${sp.of}</b>，用时 ${Math.round(sp.used / 60000)} / 15 分钟 · 离开屏幕 ${Math.round((sp.away || 0) / 60000)} 分钟${sp.fixDone ? " · 已改错" : " · 正在改错"}`);
+    mLine = mLine ? mLine + `<div style="margin-top:8px">${sLn}</div>` : sLn; }
   const mRow = mLine ? `${mLine}<div style="margin-top:6px"><button class="btn sm" data-app="mock/" data-appkid="${k.id}">${L(mockDone(k.id) ? "See every answer and time" : "Open the test page", mockDone(k.id) ? "查看每题答案和用时" : "打开考试页面")}</button></div>` : "";
   // study line
   const studyOk = goal ? amcMin >= goal : minNow >= GL_MIN_JONAH;
@@ -2107,13 +2112,18 @@ let appOpen = null;
    Wed Dec 23, 2026, Eric's and Ellis's pages show only the practice-test card and every app (regular AMC included, Brain Games too)
    opens only after tests.base.done in `${kid}_mock`. The test itself skips the journal, grammar and AMC-minute gates: it comes first.
    One-time for now (a second test after the trip is a proposal, not built). Parents and previews are never blocked. ---- */
-const MOCK_KIDS = ["eric", "ellis"], MOCK_START = Date.parse("2026-12-23T11:00:00Z");
-function mockSave(kid) { let P = null; try { P = JSON.parse(localStorage.getItem(`${kid}_mock`) || "null"); } catch (e) {}
+// 📅 Bobby 2026-12-23 "Build all of it": the same lock again on Mondays Jan 4, 11 and 18 (3 AM PT), and from Jan 4 the hub also
+// waits until he has fixed his mistakes on the test (no answer keys shown). Must match mock/data.js schedule.
+const MOCK_KIDS = ["eric", "ellis"], MOCK_TESTS = [{ id: "base", start: "2026-12-23T11:00:00Z", fix: false }, { id: "jan4", start: "2027-01-04T11:00:00Z", fix: true }, { id: "jan11", start: "2027-01-11T11:00:00Z", fix: true }, { id: "jan18", start: "2027-01-18T11:00:00Z", fix: true }];
+const MOCK_START = Date.parse(MOCK_TESTS[0].start);
+const mockCur = () => MOCK_TESTS.filter(x => Date.parse(x.start) <= Date.now()).pop() || null;
+const mockNextStart = () => { const n = MOCK_TESTS.find(x => Date.parse(x.start) > Date.now()); return n ? Date.parse(n.start) : null; };
+function mockSave(kid, tid) { tid = tid || (mockCur() || MOCK_TESTS[0]).id; let P = null; try { P = JSON.parse(localStorage.getItem(`${kid}_mock`) || "null"); } catch (e) {}
   const row = (S.mock || []).find(x => x.kid === kid), Q = row && row.data ? row.data[`${kid}_mock`] : null;
-  const a = P && P.tests ? P.tests.base : null, b = Q && Q.tests ? Q.tests.base : null;
-  return (a && a.done) ? a : (b && b.done) ? b : (a || b || null); }
-const mockOn = kid => MOCK_KIDS.includes(kid) && Date.now() >= MOCK_START;
-const mockDone = kid => { const t = mockSave(kid); return !!(t && t.done); };
+  const a = P && P.tests ? P.tests[tid] : null, b = Q && Q.tests ? Q.tests[tid] : null, fin = x => x && x.done && (x.fixDone || !(MOCK_TESTS.find(m => m.id === tid) || {}).fix);
+  return fin(a) ? a : fin(b) ? b : (a && a.done) ? a : (b && b.done) ? b : (a || b || null); }
+const mockOn = kid => MOCK_KIDS.includes(kid) && !!mockCur();
+const mockDone = kid => { const c = mockCur(), t = mockSave(kid); return !!(t && t.done && (!c || !c.fix || t.fixDone)); };
 const mockNeeded = kid => isKid() && !preview && mockOn(kid) && !mockDone(kid);
 async function mockGateOk(cfg, kid) {
   if (cfg.id === "mock" || !mockNeeded(kid)) return true;
@@ -2127,12 +2137,13 @@ async function mockGateOk(cfg, kid) {
 function mockApplyLock(k) {
   const root = document.querySelector(".kw-layout")?.parentElement; if (!root) return;
   const on = mockNeeded(k.id); root.classList.toggle("mocklocked", on);
-  if (!on && isKid() && !preview && MOCK_KIDS.includes(k.id) && Date.now() < MOCK_START && !window.__mockTimer) window.__mockTimer = setTimeout(() => { window.__mockTimer = null; try { kidRender(); } catch (e) {} }, Math.min(2147483000, MOCK_START - Date.now() + 1000));
+  const nx = mockNextStart();
+  if (!on && isKid() && !preview && MOCK_KIDS.includes(k.id) && nx && !window.__mockTimer) window.__mockTimer = setTimeout(() => { window.__mockTimer = null; try { kidRender(); } catch (e) {} }, Math.min(2147483000, nx - Date.now() + 1000));
   let bar = document.getElementById("mockLockBar");
   if (!on) { if (bar) bar.remove(); return; }
-  const zh = lang === "zh", t = mockSave(k.id), going = t && !t.done && t.startedAt;
+  const zh = lang === "zh", t = mockSave(k.id), going = t && !t.done && t.startedAt, fixing = t && t.done && !t.fixDone;
   if (!bar) { bar = document.createElement("div"); bar.id = "mockLockBar"; bar.className = "jlockbar mocklockbar"; root.querySelector(".kw-layout").before(bar); }
-  bar.innerHTML = `<div class="jl-ic">📝</div><div><b>${zh ? "先做 AMC 8 模拟考试" : "AMC 8 practice test first"}</b><div>${going ? (zh ? "你的考试已经开始了，时间还在走。回去做完吧。" : "Your test has started and the clock is running. Go back and finish it.") : (zh ? "25 道题，40 分钟，一次做完，和 1 月 23 日的比赛一样。准备好草稿纸和铅笔。做完以后，其他功能都会打开。" : "25 questions, 40 minutes, one sitting, just like the real contest on January 23. Get scratch paper and a pencil. Everything else opens when you finish.")}</div></div><button type="button" class="btn primary" data-app="mock/" data-appkid="${k.id}">${going ? (zh ? "继续考试 →" : "Back to my test →") : (zh ? "开始 →" : "Start →")}</button>`; }
+  bar.innerHTML = `<div class="jl-ic">📝</div><div><b>${zh ? "先做 AMC 8 模拟考试" : "AMC 8 practice test first"}</b><div>${fixing ? (zh ? "考试交了。现在自己改错题（有提示，没有答案），改完以后其他功能都会打开。" : "Test handed in. Now fix your mistakes yourself (hints, no answers). Everything else opens when that's done.") : going ? (zh ? "你的考试已经开始了，时间还在走。回去做完吧。" : "Your test has started and the clock is running. Go back and finish it.") : (zh ? "25 道题，40 分钟，一次做完，和 1 月 23 日的比赛一样。准备好草稿纸和铅笔。做完以后，其他功能都会打开。" : "25 questions, 40 minutes, one sitting, just like the real contest on January 23. Get scratch paper and a pencil. Everything else opens when you finish.")}</div></div><button type="button" class="btn primary" data-app="mock/" data-appkid="${k.id}">${fixing ? (zh ? "去改错 →" : "Fix my mistakes →") : going ? (zh ? "继续考试 →" : "Back to my test →") : (zh ? "开始 →" : "Start →")}</button>`; }
 /* ---- 🔒 AMC-first: daily active AMC minutes unlock games. Eric: Realm of Forces after 90 min. Ellis: Piste Duel after 60 min
    (enforced inside the fencing app; the hub hands it today's minutes). Parents and previews are never blocked. ---- */
 const AMC_GATE = { eric: { apps: ["quest"], min: 90 } }, AMC_FOR_APP = { ellis: { fencing: 60 } };
@@ -2163,6 +2174,19 @@ function grammarCardHtml(k) {
   return `<div class="card" style="border:3px solid #f97316;background:#fff7ed"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">📐</div>
     <div style="flex:1;min-width:200px"><b>${zh ? "今天必做：语法健身房" : "Required today: Grammar Gym"}</b><div class="meta">${gd && gd.q ? (zh ? `还剩 ${left} 题没答对` : `${left} of 10 still to get right`) : (zh ? "10 道题，约 10 分钟。完成 +10 分，一次答对 8 题以上再 +5。" : "10 questions, about 10 minutes. +10 points, +5 more for 8+ right first try.")}</div></div>
     <button class="btn primary" data-app="grammar/" data-appkid="${k.id}">${gd && gd.q ? (zh ? "继续 →" : "Keep going →") : (zh ? "开始 →" : "Start →")}</button></div></div>`; }
+/* ---- 🏁 Daily AMC contest set (Bobby 2026-12-23 "Build all of it"): 10 problems in 15 min inside the AMC app, required before any other
+   AMC work every day Dec 23 – Jan 22, then fix-your-mistakes. A card on his page and a line on At a glance; no points either way. ---- */
+const CT_KIDS = ["eric", "ellis"], ctOnDay = d => d >= "2026-12-23" && d <= "2027-01-22";
+function sprintDay(kid, d) { d = d || today(); let a = null, b = null;
+  try { const P = JSON.parse(localStorage.getItem(`${kid}_amc_progress`) || "null"); a = P && P.sprint ? P.sprint[d] : null; } catch (e) {}
+  const row = (S.app_saves || []).find(x => x.kid === kid && x.app === "amc"), Q = row && row.data ? row.data[`${kid}_amc_progress`] : null; b = Q && Q.sprint ? Q.sprint[d] : null;
+  const pr = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length; return pr(a) >= pr(b) ? a : b; }
+function sprintCardHtml(k) {
+  if (!CT_KIDS.includes(k.id) || !ctOnDay(today())) return ""; const zh = lang === "zh", s = sprintDay(k.id);
+  if (s && s.done && s.fixDone) return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">🏁</div><div style="flex:1"><b>${zh ? "今天的比赛练习完成了！" : "Today's contest set is done!"}</b><div class="meta">${s.score} / ${s.of}</div></div></div></div>`;
+  return `<div class="card" style="border:3px solid #7c3aed;background:#f5f3ff"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">🏁</div>
+    <div style="flex:1;min-width:200px"><b>${zh ? "今天必做：AMC 比赛练习" : "Required today: AMC contest set"}</b><div class="meta">${s && s.done ? (zh ? "交卷了，现在改错。" : "Handed in. Now fix your mistakes.") : s ? (zh ? "已经开始了，时间在走。" : "Started, and the clock is running.") : (zh ? "10 道题，15 分钟。做完才能做其他 AMC。" : "10 problems, 15 minutes. Your other AMC work opens after it.")}</div></div>
+    <button class="btn primary" data-app="amc/" data-appkid="${k.id}">${s ? (zh ? "继续 →" : "Keep going →") : (zh ? "开始 →" : "Start →")}</button></div></div>`; }
 /* ---- 📖 Daily Reading (Bobby 2026-12-22: daily reading for all three boys; each boy picks the type of story he reads).
    A card on each boy's page (next to Grammar Gym for Eric and Ellis) and a line on At a glance. Not a gate: nothing locks without it. ---- */
 const READING_KIDS = ["eric", "ellis", "jonah"];
@@ -2217,7 +2241,9 @@ function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with 
   ev.sort((x, y) => (x.ts || 0) - (y.ts || 0));
   const ss = {}; for (const x of b.sessions || []) if (x && x.id != null) ss[x.id] = x;
   for (const x of a.sessions || []) { if (!x || x.id == null) continue; const o = ss[x.id]; if (!o || (x.active || 0) >= (o.active || 0)) ss[x.id] = x; } // this copy wins ties (it keeps counting its own session)
-  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300) });
+  const prog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length + Object.values(x.fix || {}).filter(f => f.done).length, sp = Object.assign({}, a.sprint || {});
+  for (const d of Object.keys(b.sprint || {})) if (prog(b.sprint[d]) > prog(sp[d])) sp[d] = b.sprint[d]; // 🏁 contest sets and 🚫 seen problems from both copies
+  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), sprint: sp });
 }
 window.fhMergeAmcP = mergeAmcP;
 let appOpening = false;
@@ -2247,6 +2273,9 @@ async function openApp0(cfg, url, kid) {
     try { const { data } = await sb.from("kids").select("quest_limit").eq("id", kid).maybeSingle(); const lim = data && data.quest_limit;
       if (lim != null) { const lim2 = Math.max(0, lim - scrTaken(kid, today())); const k = `${kid}_quest_save`, Q = JSON.parse(localStorage.getItem(k) || "null"); if (Q) { Q.settings = Q.settings || {}; if (Q.settings.limit !== lim2) { Q.settings.limit = lim2; localStorage.setItem(k, JSON.stringify(Q)); } } } } catch (e) {} // 📵 minus today's screen-time deductions
   }
+  if (cfg.id === "amc" && MOCK_KIDS.includes(kid)) { // 🎯 contest focus for the AMC app: weak topics from his latest finished practice test
+    try { const ids = MOCK_TESTS.map(x => x.id).reverse(); let w = null; for (const id of ids) { const t = mockSave(kid, id); if (t && t.done && t.weakSeen && t.weakSeen.length) { w = t.weakSeen; break; } }
+      if (w) localStorage.setItem(`fh_contest_${kid}`, JSON.stringify({ weak: w, at: Date.now() })); } catch (e) {} }
   if (["amc", "physics"].includes(cfg.id)) { // 🎯 nightly coach difficulty per chapter/unit (not synced back: key has no app prefix)
     try { const { data } = await sb.rpc("my_tuning", { p_app: cfg.id, p_kid: kid }); localStorage.setItem(`fh_tune_${kid}_${cfg.id}`, JSON.stringify(data || {})); } catch (e) {}
   }
@@ -2269,7 +2298,7 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223mk1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223ct1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
@@ -3350,7 +3379,7 @@ function kidRender() {
         <div class="kw-streak ${g.streak ? "" : "rest"}"><span class="fire">${KI("fire", 44)}</span><div>${g.streak ? t.streak(g.streak) : t.streakRest}<div class="kw-sub" style="opacity:.7">${g.best ? KI("trophy", 16) + " " + g.best : ""}</div></div></div>
       </div>
       <div class="kw-layout"><div class="kw-main"><section id="ks-home" class="kw-sec">
-      ${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
+      ${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${little ? "" : sprintCardHtml(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
       <section id="ks-money" class="kw-sec">${kidChallengeHtml(k)}</section>
       ${morningKidHtml(k) ? `<section id="ks-ml" class="kw-sec">${morningKidHtml(k)}</section>` : ""}
       ${DW_KIDS.includes(k.id) ? `<section id="ks-dw" class="kw-sec">${doneWellKidHtml(k)}</section>` : ""}

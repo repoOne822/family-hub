@@ -177,6 +177,8 @@ button{font:inherit;cursor:pointer}
 <script src="../shared/adapt.js?v=20261121ad1"></script>
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
+<script src="../mock/data.js?v=20261223ct1"></script>
+<script src="../shared/fixit.js?v=20261223ct1"></script>
 <script>
 (() => {
 const KID = ((new URLSearchParams(location.search).get("k")) || "eric").toLowerCase().replace(/[^a-z]/g, "") || "eric";
@@ -307,7 +309,7 @@ function pauseAfterMiss(p) { // call right after a first-try miss was logged; re
   if (AD) { try { const st = AD.state(); (st.miss || []).forEach(m => { if (m.key === p.q || (p.tid && m.mkey === p.tid)) m.due = st.n + PAUSE_GAP; }); AD.save(); } catch (e) {} }
   save(); return true; }
 const pauseHtml = () => `<div class="fb hint" style="margin-top:6px;border-color:#7c5cff">⏸️ <b>Paused: you missed this kind of problem ${PAUSE_MISSES} times today.</b> Read the worked solution below, step by step. This kind comes back as a fresh problem after ${PAUSE_GAP} other problems.</div>`;
-const gymNext = l => { let p = null; for (let t = 0; t < 14; t++) { p = gymNext0(l); if (p && !pausedKind(p.q)) return p; } return null; }; // null = every kind he can get here is paused
+const gymNext = l => { let p = null; for (let t = 0; t < 40; t++) { p = gymNext0(l); if (p && !pausedKind(p.q) && !(typeof qSeen === "function" && qSeen(p.q))) { if (typeof qMark === "function") qMark(p.q); return p; } } return null; }; // 🚫 2026-12-23: never a problem he has met before // null = every kind he can get here is paused
 const probURL = (y, n) => `https://artofproblemsolving.com/wiki/index.php/${y}_AMC_8_Problems/Problem_${n}`;
 const lessonOf = topic => LES.findIndex(l => l.id === topic);
 const topicName = t => { const l = LES[lessonOf(t)]; return l ? `${l.emoji} ${l.title}` : "🧩 Logic & puzzles"; };
@@ -318,7 +320,11 @@ const mergeP = (a, b) => { if (!b || typeof b !== "object") return a; const seen
   ev.sort((x, y) => (x.ts || 0) - (y.ts || 0));
   const ss = {}; for (const x of b.sessions || []) if (x && x.id != null) ss[x.id] = x;
   for (const x of a.sessions || []) { if (!x || x.id == null) continue; const o = ss[x.id]; if (!o || (x.active || 0) >= (o.active || 0)) ss[x.id] = x; } // this copy wins ties (it keeps counting its own session)
-  a.events = ev.slice(-1500); a.sessions = Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300); return a; };
+  a.events = ev.slice(-1500); a.sessions = Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300);
+  a.qseen = Object.assign({}, b.qseen || {}, a.qseen || {}); // 🚫 seen problems from both copies
+  const prog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length + Object.values(x.fix || {}).filter(f => f.done).length;
+  if (b.sprint) { a.sprint = a.sprint || {}; for (const d of Object.keys(b.sprint)) if (prog(b.sprint[d]) > prog(a.sprint[d])) a.sprint[d] = b.sprint[d]; }
+  return a; };
 const save = () => { try { let o = null; try { o = JSON.parse(localStorage.getItem(LS)); } catch (e) {} if (o) mergeP(P, o); localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
 const LES = window.AMC_LESSONS || [];
 const SCR = window.AMC_SCRATCH || {};
@@ -353,7 +359,8 @@ function weakestTopic() {
   (P.events || []).filter(e => e.m !== "read" && !e.blank && e.t && !e.rep).slice(-200).forEach(e => { const r = st[e.t] = st[e.t] || [0, 0]; r[1]++; if (e.ok) r[0]++; });
   const cands = LES.filter(l => cov.has(l.n) && CFG.chapters.includes(l.n)).map(l => [l, st[l.id] ? st[l.id][0] / st[l.id][1] : 0.5, st[l.id] ? st[l.id][1] : 0]);
   const cf = l => COACH_FOCUS.includes((TUNE[l.id] || {}).s) ? 0 : 1;
-  cands.sort((a, b) => cf(a[0]) - cf(b[0]) || a[1] - b[1] || a[2] - b[2]);
+  const cw = l => ctOn() && ctWeak().includes(l.id) ? 0 : 1; // 🎯 contest focus: weak topics from the latest practice test come first
+  cands.sort((a, b) => cw(a[0]) - cw(b[0]) || cf(a[0]) - cf(b[0]) || a[1] - b[1] || a[2] - b[2]);
   return (cands[0] || [LES[CFG.chapters[0] - 1]])[0];
 }
 function dayPlan(d) {
@@ -446,18 +453,21 @@ function calendar() {
 }
 
 function home() {
+  if (!PARENT && P.fixq && !P.fixq.done) return fixPending(); // 🔧 a test's misses get fixed before anything else
+  if (!PARENT && ctOn() && !(P.sprint[today] && P.sprint[today].done && P.sprint[today].fixDone)) return P.sprint[today] ? sprintScreen() : sprintHome(); // 🏁 contest set first
   setCtx({ screen: "home" });
   window.scrollTo(0, 0);
   const lastMix = P.mixed[P.mixed.length - 1];
   app.innerHTML = `<div class="top"><h1>🏆 AMC 8 Lessons</h1><span class="pill">⭐ ${total()} / ${LES.length * 5}</span></div>
     <p class="sub">${esc(CFG.intro)}</p>
     ${amcGoalHtml()}
+    ${contestFocusHtml()}
     ${todayHtml()}
     ${examsHtml()}
     <div class="row"><button class="btn pink" id="mixBtn">🔀 Mixed review (10 problems)</button>${lastMix ? `<span class="sub">Last mixed review: ${lastMix.score}/${lastMix.of} on ${lastMix.date}</span>` : `<span class="sub">Mixing chapters is how the real test feels.</span>`}</div>
     ${CFG.checkpoints ? `<div class="card" style="padding:12px 16px"><b>🏁 Checkpoints: ${MYCH.filter(id => cpPassed(id)).length}/${MYCH.length} passed.</b> <span class="sub">Each chapter opens after you pass the one before it. Points come only from passing checkpoints.</span></div>` : ""}
     <div class="grid">${LES.map((l, i) => `<button class="tile ${COLORS[i % 6]}${unlocked(i) ? "" : " locked"}" data-l="${i}">${CFG.checkpoints ? (cpPassed(l.id) ? `<span class="wk" style="background:#2fbf71;color:#fff;left:auto;right:8px">🏁 Passed</span>` : unlocked(i) ? "" : `<span class="wk" style="background:#555;color:#fff;left:auto;right:8px">🔒</span>`) : ""}${thisWeek.includes(l.n) ? `<span class="wk">This week</span>` : !CFG.chapters.includes(l.n) ? `<span class="wk" style="background:#bbb">Bonus</span>` : ""}${coachBadge(l.id)}<div class="em">${l.emoji}</div><div class="n">Lesson ${l.n}</div><div class="t">${esc(l.title)}</div><div class="z">${esc(l.zh)}</div><div class="st">${starStr(starsOf(l.id))}</div><div class="pg">${(P.lessons[l.id] || {}).chBest != null ? `⬆️ ${(P.lessons[l.id]).chBest}/3 · ` : ""}${((P.lessons[l.id] || {}).gym || {}).done ? `♾️ ${(P.lessons[l.id]).gym.done} · ` : ""}Book p. ${esc(l.pages)}</div></button>`).join("")}</div>
-    ${PARENT ? `<div class="card parent"><div class="q">👨‍👩‍👦 Parent corner <span class="sub">(${CFG.name} doesn't see this section)</span></div>${parentHistory()}</div>` : ""}
+    ${PARENT ? `<div class="card parent"><div class="q">👨‍👩‍👦 Parent corner <span class="sub">(${CFG.name} doesn't see this section)</span></div>${CT_KIDS.includes(KID) ? `<div class="q" style="font-size:18px">🏁 Daily contest sets</div>${contestParentHtml()}` : ""}${parentHistory()}</div>` : ""}
     ${!PARENT ? "" : `<div class="card parent"><div class="q">📝 Real AMC 8 tests (parents)</div><p class="sub">The truest practice: a real past test, timed at exactly 40 minutes, no calculator. Do it on AoPS (or print it), check the answer key, read the step-by-step solutions on Random Math for anything you missed, and type in your score. Start with the newer years; do one every week or two from mid-December. More years: <a href="https://www.randommath.com/past-contests/amc-8-tests-and-solutions" target="_blank" rel="noopener">Random Math archive ↗</a></p>
       ${focusHtml()}
       <div class="tests">${TESTS.map(y => { const t = P.tests[y]; return `<div class="test"><b>${y} AMC 8</b>${REAL[y] ? `<button class="btn sm go" data-take="${y}">▶ Take it here</button>` : ""}<a href="https://artofproblemsolving.com/wiki/index.php/${y}_AMC_8_Problems" target="_blank" rel="noopener">Problems ↗</a><a href="https://artofproblemsolving.com/wiki/index.php/${y}_AMC_8_Answer_Key" target="_blank" rel="noopener">Answer key ↗</a>${y <= 2024 ? `<a href="https://wiki.randommath.com/amc8/${y}" target="_blank" rel="noopener">Step-by-step solutions (Random Math) ↗</a>` : ""}
@@ -468,6 +478,7 @@ function home() {
   app.querySelectorAll("[data-take]").forEach(b => b.onclick = () => realTest(+b.dataset.take));
   app.querySelectorAll("[data-review]").forEach(b => b.onclick = () => realResults(+b.dataset.review));
   app.querySelectorAll("[data-focus]").forEach(b => b.onclick = () => lesson(+b.dataset.focus, 0));
+  app.querySelectorAll("[data-cfocus]").forEach(b => b.onclick = () => lesson(+b.dataset.cfocus, 4, "gym"));
   $("#mixBtn").onclick = mixed;
   app.querySelectorAll("[data-exam]").forEach(b => b.onclick = () => exam(b.dataset.exam));
   app.querySelectorAll("[data-erev]").forEach(b => b.onclick = () => { const e = P.exams.log[+b.dataset.erev]; if (e && e.items) examResults(e); });
@@ -582,8 +593,8 @@ const keyQ = t => String(t).replace(/\s+/g, " ").trim().toLowerCase().slice(0, 1
 const kindsSeenToday = () => new Set(P.events.filter(e => e.q && e.d === today).map(e => kindOf(e.q)));
 function cpBuild(l) {
   const items = [], used = new Set(), tids = new Set(), asked = new Set(P.cpAsked = P.cpAsked || []), todayK = kindsSeenToday(), usedK = new Set();
-  const ok = q => { const k = keyQ(q), kk = kindOf(q); return !used.has(k) && !asked.has(k) && !seenQ(q) && !todayK.has(kk) && !usedK.has(kk); };
-  const add = (p, extra) => { used.add(keyQ(p.q)); usedK.add(kindOf(p.q)); if (p.tid) tids.add(p.tid); items.push({ ...p, ...extra }); return true; };
+  const ok = q => { const k = keyQ(q), kk = kindOf(q); return !used.has(k) && !asked.has(k) && !seenQ(q) && !qSeen(q) && !todayK.has(kk) && !usedK.has(kk); };
+  const add = (p, extra) => { used.add(keyQ(p.q)); usedK.add(kindOf(p.q)); qMark(p.q); if (p.tid) tids.add(p.tid); items.push({ ...p, ...extra }); return true; };
   const fresh = (lv, extra) => { for (let pass = 0; pass < 2; pass++) for (let t = 0; t < 40; t++) { const p = GYM.makeAt ? GYM.makeAt(l.id, lv) : GYM.make(l.id);
       if (p && p.c && ok(p.q) && (pass || !p.tid || !tids.has(p.tid))) return add(p, extra); } return false; };
   const allWords = LES.flatMap(x => x.words), allMoves = LES.flatMap(x => x.moves);
@@ -650,13 +661,15 @@ function checkpoint(i) {
     c.best = Math.max(c.best || 0, score);
     if (pass) { c.passed = today; c.score = score; c.of = list.length; delete c.failAt; if (!PARENT) { hubAward(`cp:${l.id}`, CPC.pts, `AMC checkpoint passed: ${l.title}`, `AMC 关卡通过：${l.zh}`); if (score === list.length) hubAward(`cp10:${l.id}`, CPC.bonus, `AMC checkpoint perfect: ${l.title}`, `AMC 关卡满分：${l.zh}`); } confetti(); }
     else c.failAt = Date.now();
+    fixQueue("checkpoint", `Checkpoint: ${l.title}`, list.map((p, n) => ({ num: n + 1, q: p.q, c: p.c, a: p.a, you: ans[n].left ? -1 : ans[n].j, steps: p.steps }))); // 🔧
     save();
     app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:60px">${pass ? "🏁" : "🌱"}</div><h2>${score}/${list.length}${pass ? " · Checkpoint passed!" : ""}</h2>
-      <p>${pass ? `+${CPC.pts} points${score === list.length ? ` +${CPC.bonus} perfect bonus` : ""}. ${ni >= 0 ? `Lesson ${LES[ni].n}: ${esc(LES[ni].title)} is now open.` : "That was the last chapter in your plan!"}` : `You need ${CPC.pass}/${list.length}${CPC.deep && !deepOk ? " and at least one 🔥 deep problem" : ""}. Read every solution below, practice in the ♾️ gym, and try again in ${CPC.cool >= 60 ? CPC.cool / 60 + " hour" : CPC.cool + " minutes"} with new problems.`}</p></div>
-      <div class="card"><div class="q">Every question, with the full solution</div>${list.map((p, n) => `<div class="move" style="border-top:2px dashed #ddd;padding:10px 0"><b>${ans[n].ok ? "✅" : "❌"}</b><div style="flex:1;min-width:0"><div class="mm" style="white-space:pre-line">${esc(p.q)}</div>
-        <div class="sub">You: ${ans[n].left ? "🚪 left the page" : `${LET[ans[n].j]}. ${esc(p.c[ans[n].j])}`} · Answer: ${LET[p.a]}. ${esc(p.c[p.a])}</div>${!ans[n].ok ? `<div class="why">${(p.steps || []).map(st => esc(st)).join("<br>")}${p.trap ? `<br>⚠️ ${esc(p.trap)}` : ""}</div>` : ""}</div></div>`).join("")}
+      <p>${pass ? `+${CPC.pts} points${score === list.length ? ` +${CPC.bonus} perfect bonus` : ""}. ${ni >= 0 ? `Lesson ${LES[ni].n}: ${esc(LES[ni].title)} is now open.` : "That was the last chapter in your plan!"}` : `You need ${CPC.pass}/${list.length}${CPC.deep && !deepOk ? " and at least one 🔥 deep problem" : ""}. ${PARENT ? "Read every solution below, practice" : "Fix your mistakes first, then practice"} in the ♾️ gym, and try again in ${CPC.cool >= 60 ? CPC.cool / 60 + " hour" : CPC.cool + " minutes"} with new problems.`}</p></div>
+      <div class="card"><div class="q">${PARENT ? "Every question, with the full solution" : "Every question (you fix the misses yourself next)"}</div>${list.map((p, n) => `<div class="move" style="border-top:2px dashed #ddd;padding:10px 0"><b>${ans[n].ok ? "✅" : "❌"}</b><div style="flex:1;min-width:0"><div class="mm" style="white-space:pre-line">${esc(p.q)}</div>
+        <div class="sub">You: ${ans[n].left ? "🚪 left the page" : `${LET[ans[n].j]}. ${esc(p.c[ans[n].j])}`}${PARENT ? ` · Answer: ${LET[p.a]}. ${esc(p.c[p.a])}` : ""}</div>${!ans[n].ok && PARENT ? `<div class="why">${(p.steps || []).map(st => esc(st)).join("<br>")}${p.trap ? `<br>⚠️ ${esc(p.trap)}` : ""}</div>` : ""}</div></div>`).join("")}
         <div class="row"><span class="spacer"></span><button class="btn go" id="cpDone">${pass && ni >= 0 ? `Go to Lesson ${LES[ni].n} →` : "← Back to the lesson"}</button></div></div>`;
-    $("#cpDone").onclick = () => pass && ni >= 0 ? lesson(ni, 0) : lesson(i, 4);
+    $("#cpDone").onclick = () => P.fixq && !P.fixq.done ? fixPending() : pass && ni >= 0 ? lesson(ni, 0) : lesson(i, 4);
+    if (P.fixq && !P.fixq.done) $("#cpDone").textContent = "🔧 Fix my mistakes →";
   };
   draw();
 }
@@ -946,12 +959,12 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 function pickTopic(pool) { const tot = pool.reduce((s, id) => s + WEIGHT[id], 0); let r = Math.random() * tot; for (const id of pool) { r -= WEIGHT[id]; if (r <= 0) return id; } return pool[pool.length - 1]; }
 function examItem(id, level, used) {
   const l = LES[lessonOf(id)];
-  const fresh = arr => shuffle(arr.filter(p => !used.has(p.q)));
+  const fresh = arr => shuffle(arr.filter(p => !used.has(p.q) && !qSeen(p.q))); // 🚫 never a problem he has met before
   let p = null;
   if (level === "hard") p = fresh(l.ch)[0];
   if (!p && level === "easy" && Math.random() < 0.5) p = fresh(l.pr)[0];
-  if (!p) { for (let t = 0; t < 8 && (!p || used.has(p.q)); t++) p = GYM.makeAt ? GYM.makeAt(id, { easy: 2, medium: 3, hard: 4 }[level] || 3) : GYM.make(id); }
-  used.add(p.q);
+  if (!p) { for (let t = 0; t < 40 && (!p || used.has(p.q) || qSeen(p.q)); t++) p = GYM.makeAt ? GYM.makeAt(id, { easy: 2, medium: 3, hard: 4 }[level] || 3) : GYM.make(id); }
+  used.add(p.q); qMark(p.q);
   return { ...p, from: l, topic: id, level };
 }
 function buildExam(kind) {
@@ -1004,6 +1017,7 @@ function exam(kind) {
     res.topics = {}; res.items.forEach(it => { const t = res.topics[it.topic] = res.topics[it.topic] || [0, 0]; t[1]++; if (it.you === it.a) t[0]++; });
     if (official) { if (kind === "daily") P.exams.daily[today] = { score: res.score, of: res.of }; else P.exams.weekly[res.week] = { score: res.score, of: res.of }; }
     P.exams.log.push(res); P.exams.log = P.exams.log.slice(-40);
+    fixQueue(kind, kind === "daily" ? "Daily exam" : "Weekly exam", res.items.map((it, j) => ({ num: j + 1, q: it.q, c: it.c, a: it.a, you: it.you, steps: it.steps }))); // 🔧
     P.exams.log.slice(0, -10).forEach(e => (e.items || []).forEach(it => { delete it.steps; delete it.trap; delete it.c; }));
     save();
     if (res.score >= Math.ceil(res.of * 0.8)) confetti();
@@ -1023,11 +1037,12 @@ function examResults(r) {
       ${r.kind === "weekly" && r.of < 25 ? `<p>${r.score >= 12 ? "Super strong on the first-15 style problems! 🌟" : "Every week these get easier. Great effort!"}</p>` : ""}${r.kind === "weekly" && r.of === 25 ? `<p>${r.score >= 21 ? "Honor Roll level!" : r.score >= 15 ? "Achievement Roll level (15+)!" : `Problems 1–10: ${r.items.slice(0, 10).filter(i => i.you === i.a).length}/10. Make those rock-solid first.`}</p>` : ""}
       ${weak.length ? `<p>🎯 Work on: ${weak.map(([tp]) => `<button class="btn sm" data-go="${lessonOf(tp)}">${topicName(tp)}</button>`).join(" ")}</p>` : `<p>Every topic perfect. 🔥</p>`}</div>
     <div class="card"><div class="q">By topic</div>${rows.map(([tp, v]) => `<div class="trow"><span class="tn">${topicName(tp)}</span><span class="tbar"><i style="width:${v[0] / v[1] * 100}%"></i></span><b>${v[0]}/${v[1]}</b></div>`).join("")}</div>
+    ${!PARENT ? `<div class="card"><div class="q">Every problem</div><div class="row">${r.items.map((it, j) => `<span class="pill" style="background:${it.you < 0 ? "#eee" : it.you === it.a ? "#c9f7dc" : "#ffd3d3"}">${j + 1} ${it.you < 0 ? "—" : it.you === it.a ? "✓" : "✗"}</span>`).join(" ")}</div>${P.fixq && !P.fixq.done ? `<button class="btn go" id="fixGo">🔧 Fix my mistakes →</button>` : ""}</div>` : `
     <div class="card"><div class="q">Every problem, with the solution</div><p class="sub">Tap a problem to see how to solve it. Add your misses to the error log. 📒</p>
       ${r.items.map((it, j) => `<details class="rev ${it.you === it.a ? "ok" : "no"}"><summary><b>${j + 1}.</b> ${it.you === it.a ? "✅" : it.you < 0 ? "⬜" : "❌"} ${esc(it.q)} <span class="sub">${topicName(it.topic)}${it.level === "hard" ? " · ⬆️ hard" : ""}</span></summary>
         <p>Your answer: <b>${it.you >= 0 ? LET[it.you] + (it.c ? " (" + esc(it.c[it.you]) + ")" : "") : "blank"}</b> · Correct: <b>${LET[it.a]}${it.c ? " (" + esc(it.c[it.a]) + ")" : ""}</b>${it.secs != null ? ` · ⏱️ ${it.secs}s` : ""}</p>
-        ${!it.steps ? "" : `<div class="sol">${it.steps.map((st, n) => `<div class="step s${n}"><span class="lb">${LABELS[n]}</span><div>${esc(st)}</div></div>`).join("")}<div class="trap">⚠️ <b>Trap:</b> ${esc(it.trap)}</div></div>`}</details>`).join("")}</div>`;
-  $("#back").onclick = home;
+        ${!it.steps ? "" : `<div class="sol">${it.steps.map((st, n) => `<div class="step s${n}"><span class="lb">${LABELS[n]}</span><div>${esc(st)}</div></div>`).join("")}<div class="trap">⚠️ <b>Trap:</b> ${esc(it.trap)}</div></div>`}</details>`).join("")}</div>`}`;
+  $("#back").onclick = home; if ($("#fixGo")) $("#fixGo").onclick = fixPending;
   app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => lesson(+b.dataset.go, 0));
 }
 function parentHistory() {
@@ -1047,14 +1062,144 @@ function mixed() {
   const cov = coveredSoFar();
   let chosen = LES.filter(l => P.lessons[l.id] || cov.has(l.n));
   for (const n of CFG.chapters) { if (chosen.length >= 3) break; const l = LES[n - 1]; if (!chosen.includes(l)) chosen.push(l); }
-  const pool = chosen.flatMap(l => [...l.pr, ...l.ch.slice(0, 1), GYM.make(l.id), GYM.make(l.id)].map(p => ({ ...p, from: l })));
+  const gen = l => { for (let t = 0; t < 30; t++) { const p = GYM.make(l.id); if (p && !qSeen(p.q)) return p; } return null; };
+  const pool = chosen.flatMap(l => [...l.pr, ...l.ch.slice(0, 1), gen(l), gen(l), gen(l)].filter(p => p && !qSeen(p.q)).map(p => ({ ...p, from: l }))); // 🚫 nothing he has met before
   for (let a = pool.length - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [pool[a], pool[b]] = [pool[b], pool[a]]; }
   const pick = []; const used = new Set();
   pool.forEach(p => { if (pick.length < 10 && (!used.has(p.from.id) || pool.length < 20 || pick.length >= new Set(pool.map(x => x.from.id)).size)) { pick.push(p); used.add(p.from.id); } });
   pool.forEach(p => { if (pick.length < 10 && !pick.includes(p)) pick.push(p); });
   app.innerHTML = `<div class="top"><button class="btn" id="back">← Lessons</button><h1 style="font-size:24px">🔀 Mixed review</h1></div><p class="sub">Problems from different chapters, all mixed up, just like the real test. Figure out WHICH power move each one needs.</p><div id="pr"></div>`;
   $("#back").onclick = home;
+  pick.slice(0, 10).forEach(p => qMark(p.q)); save();
   practice(pick.slice(0, 10), -1);
+}
+
+// ===================== 🏁 Contest prep for Jan 23 (Bobby 2026-12-23 "Build all of it"; "no leeway") =====================
+// 1. Daily contest set: 10 contest-style problems in 15 minutes, every day Dec 23 – Jan 22, before any other AMC work. Half from his weak
+//    topics on the latest practice test, half in the real contest's topic mix. Levels go up each week (3/4, then 4/5, then 5/5).
+//    Eric: after 3 minutes on one problem it moves him on (come back at the end). Ellis: problems 6–10 open their choices after 45 s.
+//    The clock never pauses; time with the screen away is shown to parents. No points either way (points stay as they were).
+// 2. Fix your mistakes after every test (contest set, daily/weekly exam, checkpoint): reason, one hint, rework, never the answer key.
+// 3. Never the same question twice (Bobby 2026-12-23): every generated or picked problem is checked against everything he has met
+//    (P.qseen + his answer log) and against all the practice-test questions, and is thrown away if he has seen it.
+const CT_KIDS = ["eric", "ellis"], CT_FROM = "2026-12-23", CT_TO = "2027-01-22", CT_N = 10, CT_MIN = 15, CT_CAP = 180000;
+const ctOn = () => CT_KIDS.includes(KID) && today >= CT_FROM && today <= CT_TO;
+P.sprint = P.sprint || {}; P.qseen = P.qseen || {};
+const qh = q => { let h = 5381; const s = String(q || "").replace(/\s+/g, " ").trim().toLowerCase(); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const RESERVED = (() => { const r = new Set(); try { Object.values((window.AMC_MOCK || {}).forms || {}).forEach(f => f.forEach(x => r.add(qh(x.q)))); } catch (e) {} return r; })();
+let evSetN = -1, evSet = new Set();
+const evHas = q => { if (evSetN !== P.events.length) { evSet = new Set(P.events.map(e => e.q).filter(Boolean)); evSetN = P.events.length; } return evSet.has(qKey(q)); };
+const qSeen = q => !!P.qseen[qh(q)] || RESERVED.has(qh(q)) || evHas(q);
+const qMark = q => { if (q) P.qseen[qh(q)] = 1; };
+window.__amcSeen = { qSeen, qMark, qh, RESERVED };
+const ctWeak = () => { try { const x = JSON.parse(localStorage.getItem(`fh_contest_${KID}`) || "null"); if (x && x.weak && x.weak.length) { const w = x.weak.filter(id => lessonOf(id) >= 0 && GYM.G && GYM.G[id]); if (w.length) return w; } } catch (e) {}
+  return ({ eric: ["polygons", "parity", "sequences"], ellis: ["stats", "sequences", "triangles", "circles", "bases"] })[KID] || []; }; // from the Dec 23 test
+const ctWeek = () => Math.max(0, Math.floor((new Date(today + "T12:00:00") - new Date(CT_FROM + "T12:00:00")) / (7 * 864e5)));
+const ctLevels = () => { const w = ctWeek(); return [Math.min(5, 3 + w), Math.min(5, 4 + w)]; };
+const ctUnlock = i => KID === "ellis" && i >= 5 ? 45000 : 20000;
+function ctBuild() {
+  const [lo, hi] = ctLevels(), weak = ctWeak(), ids = Object.keys(GYM.G || {}).filter(id => lessonOf(id) >= 0 && WEIGHT[id]), items = [], tids = new Set(), texts = new Set(); let wi = 0;
+  for (let i = 0; i < CT_N; i++) {
+    const lv = i < CT_N / 2 ? lo : hi; let p = null;
+    for (let k = 0; k < 80 && !p; k++) {
+      const id = i % 2 === 0 && weak.length ? weak[(wi + Math.floor(k / 15)) % weak.length] : pickTopic(ids);
+      let c = null; try { c = GYM.makeAt ? GYM.makeAt(id, lv) : GYM.make(id); } catch (e) {}
+      if (!c || !c.c || c.c.length < 4 || c.a < 0 || qSeen(c.q) || texts.has(c.q) || (c.tid && tids.has(c.tid) && k < 50)) continue;
+      p = { ...c, topic: id };
+    }
+    if (i % 2 === 0) wi++;
+    if (!p) continue;
+    texts.add(p.q); if (p.tid) tids.add(p.tid); qMark(p.q);
+    items.push({ q: p.q, c: p.c, a: p.a, steps: p.steps || [], trap: p.trap || "", topic: p.topic, lv, tid: p.tid || "" });
+  }
+  return items;
+}
+const ctMMSS = ms => { ms = Math.max(0, ms); const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const ctFixItems = s => s.items.map((p, i) => ({ p, i })).filter(({ p, i }) => s.ans[i] != null ? s.ans[i] !== p.a : (s.view[i] || 0) >= ctUnlock(i))
+  .map(({ p, i }) => ({ key: String(i), num: i + 1, q: p.q, c: p.c, you: s.ans[i] != null ? s.ans[i] : -1, a: p.a, hint: (p.steps || [])[0] || "" }));
+let ctTimer = null;
+function ctFinish(s, reason) {
+  if (s.done) return; clearInterval(ctTimer); const now = Date.now();
+  s.finishedAt = Math.min(now, s.start + CT_MIN * 60000); s.used = s.finishedAt - s.start; s.reason = reason; s.done = true;
+  s.score = s.items.reduce((a, p, i) => a + (s.ans[i] === p.a ? 1 : 0), 0); s.of = s.items.length;
+  s.items.forEach((p, i) => track({ ts: now + i, d: today, m: "sprint", t: p.topic, lv: p.lv, s: Math.round((s.view[i] || 0) / 1000), total: Math.round((s.view[i] || 0) / 1000), ok: s.ans[i] === p.a, tr: s.ans[i] == null ? 0 : 1, h: 0, blank: s.ans[i] == null, q: qKey(p.q) }));
+  s.fix = s.fix || {}; if (!ctFixItems(s).length) s.fixDone = true;
+  save(); sprintScreen();
+}
+function sprintCard() {
+  const s = P.sprint[today], [lo, hi] = ctLevels();
+  return `<div class="top"><h1>🏁 Today's contest set</h1><span class="pill">${Math.max(0, Math.ceil((new Date("2027-01-23T12:00:00") - new Date(today + "T12:00:00")) / 864e5))} days to the AMC 8</span></div>
+    <div class="card"><p class="q">${s && s.done ? "Handed in. Now fix your mistakes, then your AMC lessons open." : s ? "Your set has started and the clock is running." : `${CT_N} contest-style problems, ${CT_MIN} minutes, no hints. Everything else in AMC opens after it.`}</p>
+      ${s ? "" : `<ul><li>Get scratch paper and a pencil. Work every problem on paper.</li><li>The clock doesn't stop, even if you leave.</li><li>${KID === "eric" ? "After 3 minutes on one problem, it moves you on. Come back to it at the end." : "Problems 6 to 10 open their choices after 45 seconds. Use that time to really work it out."}</li><li>Half of today's problems are from your weak topics: ${ctWeak().map(t => esc(topicName(t))).join(", ")}.</li><li>Level ${lo} to ${hi} this week. It gets harder every week until the contest.</li></ul>`}
+      <button class="btn go" id="ctGo">${s && s.done ? "🔧 Fix my mistakes →" : s ? "Back to my set →" : "▶ Start the 15 minutes"}</button></div>`;
+}
+function sprintHome() { setCtx({ screen: "contest set", test: true }); window.scrollTo(0, 0); app.innerHTML = sprintCard(); $("#ctGo").onclick = () => { if (!P.sprint[today]) { const items = ctBuild(); if (!items.length) { app.innerHTML += `<p class="sub">No new problems could be made right now. Try again in a minute.</p>`; return; } P.sprint[today] = { start: Date.now(), items, ans: {}, view: {}, first: {}, capped: {}, away: 0, done: false }; save(); } sprintScreen(); }; }
+function sprintScreen() {
+  const s = P.sprint[today]; if (!s) return sprintHome();
+  if (!s.done && Date.now() - s.start >= CT_MIN * 60000) return ctFinish(s, "time");
+  if (s.done) {
+    const fx = ctFixItems(s);
+    if (!s.fixDone && fx.length) {
+      setCtx({ screen: "fix mistakes", test: true });
+      app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1><span class="pill">${s.score} / ${s.of}</span></div><p class="sub">You got ${s.score} of ${s.of} in ${ctMMSS(s.used)}. Work out each miss yourself: one hint, never the answer. AMC opens when every one is done.</p><div id="fixBox"></div>`;
+      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); sprintScreen(); } });
+      return;
+    }
+    app.innerHTML = `<div class="top"><h1>🏁 Contest set done</h1><span class="pill">${s.score} / ${s.of}</span></div><div class="card"><p>Time: ${ctMMSS(s.used)} of ${CT_MIN}:00${s.reason === "time" ? " (time ran out)" : ""}.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.` : " Every one right! 🎉"}</p>
+      <div class="row">${s.items.map((p, i) => `<span class="pill" style="background:${s.ans[i] == null ? "#eee" : s.ans[i] === p.a ? "#c9f7dc" : "#ffd3d3"}">${i + 1} ${s.ans[i] == null ? "—" : s.ans[i] === p.a ? "✓" : "✗"}</span>`).join(" ")}</div>
+      <button class="btn go" id="ctHome">Go to my AMC lessons →</button></div>`;
+    $("#ctHome").onclick = home; return;
+  }
+  setCtx({ screen: "contest set", test: true });
+  let cur = s.cur || 0, last = Date.now(), note = "";
+  const unanswered = from => { for (let k = 1; k <= s.items.length; k++) { const j = (from + k) % s.items.length; if (s.ans[j] == null) return j; } return -1; };
+  const draw = () => {
+    const p = s.items[cur], v = s.view[cur] || 0, open = v >= ctUnlock(cur), left = CT_MIN * 60000 - (Date.now() - s.start), n = Object.keys(s.ans).length;
+    app.innerHTML = `<div class="top"><h1 style="font-size:22px">🏁 Contest set</h1><span class="pill" id="ctClock">⏱️ ${ctMMSS(left)}</span><span class="pill" style="background:#fff">${n} of ${s.items.length} answered</span></div>
+      ${note ? `<div class="fb hint">${note}</div>` : ""}
+      <div class="card"><div class="sub">Problem ${cur + 1} of ${s.items.length} · no hints</div><p class="q" style="margin-top:10px;white-space:pre-line">${esc(p.q)}</p>
+        ${open ? "" : `<div class="fb hint" id="ctWait">✏️ Work it out on paper. The choices open in <b>${Math.ceil((ctUnlock(cur) - v) / 1000)}</b> s</div>`}
+        <div class="ch">${p.c.map((c, j) => `<button class="${s.ans[cur] === j ? "pick" : ""}" data-j="${j}" ${open ? "" : "disabled"}><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div>
+        <div class="row">${cur > 0 ? `<button class="btn" id="ctPrev">◀ Back</button>` : ""}<span class="spacer"></span>${cur < s.items.length - 1 ? `<button class="btn alt" id="ctNext">${s.ans[cur] != null ? "Next ▶" : "Skip for now ▶"}</button>` : ""}</div></div>
+      <div class="card"><div class="dots">${s.items.map((_, j) => `<button class="${j === cur ? "cur" : ""} ${s.ans[j] != null ? "ans" : ""}" data-jump="${j}">${j + 1}</button>`).join("")}</div>
+        <div class="row"><button class="btn go" id="ctSub">Hand it in ✅</button><span class="sub" id="ctNeed"></span></div></div>`;
+    app.querySelectorAll("[data-j]").forEach(b => b.onclick = () => { if ((s.view[cur] || 0) < ctUnlock(cur)) return; const j = +b.dataset.j; if (s.first[cur] == null) s.first[cur] = Date.now() - s.start; s.ans[cur] = j; note = ""; save(); draw(); });
+    app.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => { cur = +b.dataset.jump; s.cur = cur; note = ""; draw(); });
+    if ($("#ctPrev")) $("#ctPrev").onclick = () => { cur--; s.cur = cur; note = ""; draw(); };
+    if ($("#ctNext")) $("#ctNext").onclick = () => { cur++; s.cur = cur; note = ""; draw(); };
+    $("#ctSub").onclick = () => { const need = s.items.filter((_, i) => s.ans[i] == null && (s.view[i] || 0) < ctUnlock(i)).length; if (need) { $("#ctNeed").textContent = `Look at every problem first: ${need} you haven't worked on yet.`; return; } ctFinish(s, "handed-in"); };
+  };
+  clearInterval(ctTimer);
+  ctTimer = setInterval(() => {
+    if (!document.getElementById("ctClock")) { clearInterval(ctTimer); return; }
+    const now = Date.now(), dt = Math.min(1000, now - last); last = now;
+    if (document.hidden) s.away = (s.away || 0) + dt; else s.view[cur] = (s.view[cur] || 0) + dt;
+    const left = CT_MIN * 60000 - (now - s.start); if (left <= 0) return ctFinish(s, "time");
+    const c = $("#ctClock"); if (c) c.textContent = "⏱️ " + ctMMSS(left);
+    const v = s.view[cur] || 0, w = $("#ctWait"); if (w) { if (v >= ctUnlock(cur)) { w.remove(); app.querySelectorAll("[data-j]").forEach(b => b.disabled = false); } else w.querySelector("b").textContent = Math.ceil((ctUnlock(cur) - v) / 1000); }
+    if (KID === "eric" && !s.capped[cur] && s.ans[cur] == null && v >= CT_CAP) { s.capped[cur] = 1; const j = unanswered(cur); if (j >= 0) { cur = j; s.cur = cur; note = "⏭️ 3 minutes on that one. Move on and come back to it at the end."; save(); draw(); } }
+    if (now % 10000 < 260) save();
+  }, 250);
+  draw();
+}
+// 🔧 fix-your-mistakes for exams and checkpoints: one pending list at a time; AMC home waits until it's done
+function fixQueue(kind, label, list) { // list: [{ q, c, a, you, steps }]
+  if (PARENT) return; const items = list.map((p, i) => ({ key: String(i), num: p.num || i + 1, q: p.q, c: p.c, you: p.you == null ? -1 : p.you, a: p.a, hint: (p.steps || [])[0] || "" })).filter(x => x.you !== x.a && x.c && x.c.length);
+  if (!items.length) return; P.fixq = { kind, label, d: today, items, store: {}, done: false }; save(); }
+function fixPending() {
+  const f = P.fixq; setCtx({ screen: "fix mistakes", test: true }); window.scrollTo(0, 0);
+  app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1></div><p class="sub">${esc(f.label)}: work out each miss yourself. One hint, never the answer. Your lessons open when every one is done.</p><div id="fixBox"></div>`;
+  window.FixIt.run(document.getElementById("fixBox"), f.items, f.store, { save, done: () => { f.done = true; f.doneAt = Date.now(); P.fixLog = (P.fixLog || []).concat([{ kind: f.kind, label: f.label, d: f.d, items: f.items.map(x => ({ q: qKey(x.q), you: x.you })), store: f.store }]).slice(-30); P.fixq = null; save(); home(); } });
+}
+function contestFocusHtml() {
+  if (!ctOn()) return ""; const w = ctWeak();
+  return `<div class="card" style="border-color:#7c3aed"><div class="q">🎯 Contest focus <span class="sub">from your latest practice test</span></div><div class="row">${w.map(id => { const i = lessonOf(id); return i < 0 ? "" : unlocked(i) ? `<button class="btn sm go" data-cfocus="${i}">♾️ ${esc(topicName(id))}</button>` : `<span class="pill" style="font-size:14px;opacity:.6">🔒 ${esc(topicName(id))} (after its checkpoint)</span>`; }).join(" ")}</div></div>`;
+}
+function contestParentHtml() {
+  const days = Object.keys(P.sprint || {}).sort().slice(-14).reverse(); if (!days.length) return `<p class="sub">No contest sets yet.</p>`;
+  return `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Score</th><th align="left">Time</th><th align="left">Screen away</th><th align="left">Fixes</th></tr>${days.map(d => { const s = P.sprint[d], fx = s.done ? ctFixItems(s) : [], fv = Object.values(s.fix || {});
+    return `<tr><td>${d}</td><td>${s.done ? `${s.score}/${s.of}` : "in progress"}</td><td>${s.done ? ctMMSS(s.used) : "—"}</td><td>${ctMMSS(s.away || 0)}</td><td>${s.done ? (fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found` : "none needed") : ""}</td></tr>`; }).join("")}</table>
+    ${(() => { const s = P.sprint[days[0]]; return s && s.done ? `<details><summary>${days[0]}: every problem, his answer, the key and his fix</summary>${s.items.map((p, i) => { const f = (s.fix || {})[String(i)]; return `<div style="border-top:1px dashed #ccc;padding:6px 0"><b>${i + 1}.</b> ${esc(p.q)}<br><span class="sub">${esc(topicName(p.topic))} · L${p.lv} · ${Math.round((s.view[i] || 0) / 1000)} s${s.capped[i] ? " · moved on at 3 min" : ""} · his: ${s.ans[i] == null ? "blank" : LET[s.ans[i]]} · key: ${LET[p.a]}${f ? ` · fix: ${esc(f.reason || "")}${f.done ? (f.found ? " → found it: “" + esc(f.note || "") + "”" : " → not found") : ""}` : ""}</span></div>`; }).join("")}</details>` : ""; })()}`;
 }
 
 home();

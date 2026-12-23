@@ -11,12 +11,15 @@
 const QS = new URLSearchParams(location.search);
 const KID = (QS.get("k") || "").toLowerCase().replace(/[^a-z]/g, "");
 const PARENT = QS.get("p") === "1";
-const M = window.AMC_MOCK || {}, FORM = (M.assign || {})[KID], QN = FORM ? M.forms[FORM] : null;
+const M = window.AMC_MOCK || {}, SCHED = (M.schedule || []).filter(x => x[KID]);
+const NOW0 = Date.now(), PAST = SCHED.filter(x => Date.parse(x.start) <= NOW0);
+const pickTest = () => { const want = QS.get("t"); return SCHED.find(x => x.id === want && Date.parse(x.start) <= NOW0) || PAST[PAST.length - 1] || SCHED[0]; };
+const TEST = pickTest(), FORM = TEST ? TEST[KID] : null, QN = FORM ? M.forms[FORM] : null;
 const app = document.getElementById("app");
 if (!QN) { app.innerHTML = `<div class="card"><h2>📝 AMC 8 practice test</h2><p>This test is set up for Eric and Ellis.</p></div>`; return; }
 const zh = (() => { try { return (localStorage.getItem("fh_lang") || "").includes("zh"); } catch (e) { return false; } })();
 const L = (en, z) => zh ? z : en;
-const LS = `${KID}_mock`, TID = "base", LIMIT = (M.minutes || 40) * 60000, MINQ = 20000, LET = "ABCDE";
+const LS = `${KID}_mock`, TID = TEST.id, LIMIT = (M.minutes || 40) * 60000, MINQ = 20000, LET = "ABCDE";
 const TOPIC = { equations: ["Equations and arithmetic", "方程与计算"], ratios: ["Ratios, rates and percents", "比例、速度与百分比"], polygons: ["Polygons and angles", "多边形与角"], stats: ["Mean, median and mode", "平均数、中位数与众数"], factors: ["Factors and multiples", "因数与倍数"], parity: ["Odd and even", "奇偶"], logic: ["Logic", "逻辑推理"], probability: ["Probability", "概率"], counting: ["Counting", "计数"], sequences: ["Patterns and sequences", "规律与数列"], triangles: ["Triangles", "三角形"], volumes: ["3D shapes and volume", "立体与体积"], circles: ["Circles", "圆"], bases: ["Number bases", "进位制"] };
 const tName = t => (TOPIC[t] || [t, t])[zh ? 1 : 0];
 let P; try { P = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { P = {}; }
@@ -33,9 +36,15 @@ function finish(reason) {
   const t = T(); if (!t || t.done) return;
   const now = Date.now(); t.finishedAt = Math.min(now, t.startedAt + LIMIT); t.used = t.finishedAt - t.startedAt; t.reason = reason;
   t.score = score(t); t.total = QN.length; t.form = FORM; t.done = true;
+  if (TEST.fix) { t.fix = t.fix || {}; if (!fixItems(t).length) t.fixDone = true; } // 🔧 from Jan 4: the hub opens only after the misses are fixed
   const by = {}; QN.forEach((x, i) => { const b = by[x.t] = by[x.t] || { n: 0, r: 0 }; b.n++; if (t.ans[i] === x.a) b.r++; }); t.byTopic = by;
+  const sn = {}; QN.forEach((x, i) => { if (!t.ans[i] && (t.view[i] || 0) < MINQ) return; const b = sn[x.t] = sn[x.t] || { n: 0, r: 0 }; b.n++; if (t.ans[i] === x.a) b.r++; });
+  t.weakSeen = Object.entries(sn).filter(([, b]) => b.r / b.n < 0.5).sort((a, b) => a[1].r / a[1].n - b[1].r / b[1].n).map(([k]) => k); // 🎯 feeds the AMC contest focus
   save(); stop(); render();
 }
+// 🔧 problems to fix: every wrong answer, and every blank he had on screen for at least 20 s (not the ones time never let him reach)
+const fixItems = t => QN.map((x, i) => ({ x, i })).filter(({ x, i }) => t.ans[i] ? t.ans[i] !== x.a : (t.view[i] || 0) >= MINQ)
+  .map(({ x, i }) => ({ key: String(i), num: i + 1, q: x.q, c: x.c, you: t.ans[i] ? LET.indexOf(t.ans[i]) : -1, a: LET.indexOf(x.a), hint: x.h || "" }));
 function start() { if (PARENT || T()) return; P.tests[TID] = { form: FORM, startedAt: Date.now(), ans: {}, view: {}, first: {}, chg: {}, done: false }; save(); cur = 0; render(); }
 function tick() {
   const t = T(); if (!t || t.done) return stop();
@@ -56,6 +65,7 @@ function intro() {
   const n = QN.length;
   app.innerHTML = `<div class="top"><h1>📝 ${L("AMC 8 practice test", "AMC 8 模拟考试")}</h1></div>
   <div class="card"><h2>${L("This is a real practice contest, just like January 23.", "这是一次真正的模拟考试，和 1 月 23 日的比赛一样。")}</h2>
+  ${TEST.fix ? `<p class="warnp">${L("After you hand it in, you fix every mistake yourself, with a hint but no answers. The hub opens when that's done too.", "交卷后，你要自己改每一道错题（有提示，没有答案）。改完以后其他功能才会打开。")}</p>` : ""}
   <ul class="rules">
     <li>${L(`${n} questions, <b>40 minutes</b>, one sitting.`, `${n} 道题，<b>40 分钟</b>，一次做完。`)}</li>
     <li>${L("Get scratch paper and a pencil now. No calculator, no hints, no help.", "现在准备好草稿纸和铅笔。不用计算器，没有提示，不能找人帮忙。")}</li>
@@ -92,15 +102,26 @@ function qScreen() {
 }
 function results() {
   const t = T(), by = t.byTopic || {}, weak = Object.entries(by).filter(([, b]) => b.r / b.n < 0.5).sort((a, b) => a[1].r / a[1].n - b[1].r / b[1].n);
-  const blanks = QN.filter((x, i) => !t.ans[i]).length, wrong = QN.length - t.score - blanks;
-  const quick = QN.filter((x, i) => t.first[i] != null && (t.view[i] || 0) < MINQ + 8000).length;
-  const rows = QN.map((x, i) => { const a = t.ans[i], ok = a === x.a; return `<tr><td>${i + 1}</td><td>${esc(tName(x.t))}</td><td class="${!a ? "blank" : ok ? "right" : "wrong"}">${!a ? "—" : a} ${!a ? "" : ok ? "✓" : "✗"}</td><td>${x.a}</td>${PARENT ? `<td>${Math.round((t.view[i] || 0) / 1000)} s</td><td>${t.first[i] != null ? mmss(t.first[i]) : "—"}</td><td>${t.chg[i] || 0}</td>` : ""}<td>${ok ? "" : esc(x.s)}</td></tr>`; }).join("");
-  app.innerHTML = `<div class="top"><h1>📝 ${L("Practice test result", "模拟考试成绩")}</h1></div>
+  const blanks = QN.filter((x, i) => !t.ans[i]).length, wrong = QN.length - t.score - blanks, fixes = fixItems(t);
+  if (!PARENT && TEST.fix && !t.fixDone && fixes.length) return fixScreen();
+  const quick = QN.filter((x, i) => t.first[i] != null && (t.view[i] || 0) < MINQ + 8000).length, F = t.fix || {};
+  const RZ = Object.fromEntries((window.FixIt ? window.FixIt.REASONS : []).map(([k, en, z]) => [k, zh ? z : en]));
+  // 🙈 Bobby 2026-12-23: no answer keys for the boys. He sees right / wrong / blank only; parents see the key, the solution and his fixes.
+  const rows = QN.map((x, i) => { const a = t.ans[i], ok = a === x.a, f = F[String(i)];
+    return `<tr><td>${i + 1}</td><td>${esc(tName(x.t))}</td><td class="${!a ? "blank" : ok ? "right" : "wrong"}">${!a ? "—" : PARENT ? a : ""} ${!a ? "" : ok ? "✓" : "✗"}</td>${PARENT ? `<td>${x.a}</td><td>${Math.round((t.view[i] || 0) / 1000)} s</td><td>${t.first[i] != null ? mmss(t.first[i]) : "—"}</td><td>${t.chg[i] || 0}</td><td>${f ? `${esc(RZ[f.reason] || f.reason || "")}${f.done ? (f.found ? ` · ✅ ${L("found it", "找到了")}${f.note ? `: “${esc(f.note)}”` : ""}` : ` · 📒 ${L("not found, go over it together", "没找到，一起看")}`) : ""}` : ""}</td><td>${ok ? "" : esc(x.s)}</td>` : ""}</tr>`; }).join("");
+  const tabs = PARENT && PAST.length > 1 ? `<div class="row">${PAST.map(x => `<button class="btn ${x.id === TID ? "go" : ""}" data-tt="${x.id}">${esc(new Date(x.start).toLocaleDateString([], { month: "short", day: "numeric" }))}</button>`).join("")}</div>` : "";
+  app.innerHTML = `<div class="top"><h1>📝 ${L("Practice test result", "模拟考试成绩")}</h1></div>${tabs}
   <div class="card"><div class="big">${t.score} / ${t.total}</div>
     <p>${L(`${wrong} wrong, ${blanks} blank. Time used: ${mmss(t.used)} of 40:00${t.reason === "time" ? " (time ran out)" : ""}.`, `答错 ${wrong} 题，空 ${blanks} 题。用时 ${mmss(t.used)} / 40:00${t.reason === "time" ? "（时间到自动交卷）" : ""}。`)}</p>
     <p>${weak.length ? L("Topics to work on: ", "要加强的题型：") + weak.map(([k, b]) => `<b>${esc(tName(k))}</b> (${b.r}/${b.n})`).join(", ") : L("No topic below half right. Nice work.", "没有哪类题低于一半。很好。")}</p>
-    ${PARENT ? `<p class="sub">${L(`Form ${t.form}. Started ${new Date(t.startedAt).toLocaleString()}. ${quick} answers came within 8 s of the choices opening.`, `试卷 ${t.form}。开始时间 ${new Date(t.startedAt).toLocaleString()}。有 ${quick} 题在选项打开后 8 秒内就作答。`)}</p>` : `<p>${L("Everything else in the hub is open again. Go back to Home.", "其他功能都打开了。回到首页吧。")}</p>`}</div>
-  <div class="card"><b>${L("Every question", "每一题")}</b><table><tr><th>#</th><th>${L("Topic", "题型")}</th><th>${L("Yours", "你的")}</th><th>${L("Answer", "答案")}</th>${PARENT ? `<th>${L("Time on it", "用时")}</th><th>${L("First answer at", "首次作答")}</th><th>${L("Changes", "改答案")}</th>` : ""}<th>${L("How to solve it", "解法")}</th></tr>${rows}</table></div>`;
+    ${PARENT ? `<p class="sub">${L(`Form ${t.form}. Started ${new Date(t.startedAt).toLocaleString()}. ${quick} answers came within 8 s of the choices opening.${TEST.fix ? ` Fixes: ${t.fixDone ? "done" : `${Object.values(F).filter(f => f.done).length} of ${fixes.length}`}.` : ""}`, `试卷 ${t.form}。开始时间 ${new Date(t.startedAt).toLocaleString()}。有 ${quick} 题在选项打开后 8 秒内就作答。`)}</p>` : `<p>${L("Everything else in the hub is open again. Go back to Home.", "其他功能都打开了。回到首页吧。")}</p>`}</div>
+  <div class="card"><b>${L("Every question", "每一题")}</b><table><tr><th>#</th><th>${L("Topic", "题型")}</th><th>${PARENT ? L("His answer", "他的") : L("Right?", "对吗")}</th>${PARENT ? `<th>${L("Key", "答案")}</th><th>${L("Time on it", "用时")}</th><th>${L("First answer at", "首次作答")}</th><th>${L("Changes", "改答案")}</th><th>${L("His fix", "改错")}</th><th>${L("Solution", "解法")}</th>` : ""}</tr>${rows}</table></div>`;
+  app.querySelectorAll("[data-tt]").forEach(b => b.onclick = () => { location.search = `?k=${KID}&p=1&t=${b.dataset.tt}`; });
+}
+function fixScreen() {
+  const t = T(); t.fix = t.fix || {};
+  app.innerHTML = `<div class="top"><h1>🔧 ${L("Fix your mistakes", "改错")}</h1><span class="pill">${t.score} / ${t.total}</span></div><p class="sub">${L("Work out each one yourself. You get a hint, never the answer. The hub opens when every one is done.", "每题自己想。有提示，没有答案。全部改完，其他功能才打开。")}</p><div id="fixBox"></div>`;
+  window.FixIt.run(document.getElementById("fixBox"), fixItems(t), t.fix, { zh, save, done: () => { t.fixDone = true; t.fixDoneAt = Date.now(); save(); render(); } });
 }
 function inProgressParent() {
   const t = T(), left = LIMIT - (Date.now() - t.startedAt);
