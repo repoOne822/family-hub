@@ -30,6 +30,8 @@ jobs:
         run: node tests/mock.mjs
       - name: Contest prep (daily set, fix-your-mistakes, no repeats)
         run: node tests/contest.mjs
+      - name: Parents' daily tracker (read-only charts)
+        run: node tests/daily.mjs
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'

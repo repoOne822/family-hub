@@ -17,13 +17,15 @@ const server = http.createServer((req, res) => {
 await new Promise(r => server.listen(0, r));
 const base = `http://127.0.0.1:${server.address().port}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// These checks are about the first test (Dec 23 morning), so the clock is pinned to that morning; the retake and the Monday tests are in contest.mjs.
+const _realNow = Date.now, _shift = _realNow() - Date.parse("2026-12-23T16:00:00Z"); Date.now = () => _realNow() - _shift;
 let bad = 0;
 const ok = (c, m) => { if (c) console.log(`✓ ${m}`); else { bad++; console.log(`✗ ${m}`); } };
 async function open(rel, seed = {}) {
   const errors = [], vc = new VirtualConsole();
   vc.on("jsdomError", e => { if (!/Could not load|not implemented|Failed to fetch/i.test(String(e.message))) errors.push(String(e.message)); });
   const dom = await JSDOM.fromURL(`${base}/${rel}`, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) { for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, JSON.stringify(v)); } });
+    beforeParse(w) { w.Date.now = () => Date.now(); for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, JSON.stringify(v)); } });
   await new Promise(r => dom.window.document.readyState === "complete" ? r() : dom.window.addEventListener("load", r));
   await sleep(300); return { w: dom.window, errors };
 }
