@@ -19,6 +19,7 @@ const app = document.getElementById("app");
 if (!QN) { app.innerHTML = `<div class="card"><h2>📝 AMC 8 practice test</h2><p>This test is set up for Eric and Ellis.</p></div>`; return; }
 const zh = (() => { try { return (localStorage.getItem("fh_lang") || "").includes("zh"); } catch (e) { return false; } })();
 const L = (en, z) => zh ? z : en;
+const FULL = (TEST.full || []).includes(KID); // ⏳ Bobby Dec 23: Ellis uses the whole 40 minutes on the Jan 4/11/18 tests
 const LS = `${KID}_mock`, TID = TEST.id, LIMIT = (M.minutes || 40) * 60000, MINQ = 20000, LET = "ABCDE";
 const TOPIC = { equations: ["Equations and arithmetic", "方程与计算"], ratios: ["Ratios, rates and percents", "比例、速度与百分比"], polygons: ["Polygons and angles", "多边形与角"], stats: ["Mean, median and mode", "平均数、中位数与众数"], factors: ["Factors and multiples", "因数与倍数"], parity: ["Odd and even", "奇偶"], logic: ["Logic", "逻辑推理"], probability: ["Probability", "概率"], counting: ["Counting", "计数"], sequences: ["Patterns and sequences", "规律与数列"], triangles: ["Triangles", "三角形"], volumes: ["3D shapes and volume", "立体与体积"], circles: ["Circles", "圆"], bases: ["Number bases", "进位制"] };
 const tName = t => (TOPIC[t] || [t, t])[zh ? 1 : 0];
@@ -55,7 +56,8 @@ function tick() {
   const left = LIMIT - (now - t.startedAt), el = document.getElementById("mClock"); if (el) { el.textContent = "⏱️ " + mmss(left); el.classList.toggle("low", left < 5 * 60000); }
   const w = document.getElementById("mWait"), v = t.view[cur] || 0;
   if (w) { if (v >= MINQ) { w.remove(); app.querySelectorAll(".opt").forEach(b => b.disabled = false); } else w.querySelector("b").textContent = Math.ceil((MINQ - v) / 1000); }
-  const fb = document.getElementById("mFinish"); if (fb) { const need = QN.filter((x, i) => (t.view[i] || 0) < MINQ).length; fb.disabled = need > 0; const n = document.getElementById("mNeed"); if (n) n.textContent = need ? L(`You can hand in early once every question has had at least 20 seconds. ${need} still to look at.`, `每道题都看过至少 20 秒后才能提前交卷。还有 ${need} 道没看。`) : ""; }
+  const fb = document.getElementById("mFinish"); if (fb && FULL) { fb.disabled = true; const n = document.getElementById("mNeed"); if (n) n.textContent = L("This test hands itself in when the 40 minutes are up. Use the extra time to check your answers on paper.", "这次测验 40 分钟到了才自动交卷。多出来的时间用来在纸上检查答案。"); }
+  else if (fb) { const need = QN.filter((x, i) => (t.view[i] || 0) < MINQ).length; fb.disabled = need > 0; const n = document.getElementById("mNeed"); if (n) n.textContent = need ? L(`You can hand in early once every question has had at least 20 seconds. ${need} still to look at.`, `每道题都看过至少 20 秒后才能提前交卷。还有 ${need} 道没看。`) : ""; }
 }
 function go() { stop(); lastTick = Date.now(); ticker = setInterval(tick, 250); }
 function stop() { if (ticker) clearInterval(ticker); ticker = null; }
@@ -72,6 +74,7 @@ function intro() {
     <li>${L("Each right answer is 1 point. A wrong or blank answer is 0, so it's fine to skip and come back.", "答对 1 题得 1 分。答错或不答都是 0 分，所以可以先跳过再回来。")}</li>
     <li>${L("The answer choices open after you've read a question for 20 seconds. Work it out on paper first.", "每道题读 20 秒后才能选答案。先在纸上算。")}</li>
     <li>${L("The clock doesn't stop. Leaving the app doesn't pause it, and at 40:00 the test hands itself in.", "时间不会停。离开也不会暂停，40 分钟到了会自动交卷。")}</li>
+    ${FULL ? `<li><b>${L("You can't hand this one in early. Use every minute: finish, then check your work on paper.", "这次不能提前交卷。用好每一分钟：做完后在纸上检查。")}</b></li>` : ""}
     <li>${L("Everything else in the hub opens when you finish.", "做完以后，其他功能就都打开了。")}</li>
   </ul>
   ${PARENT ? `<p class="warnp">${L("Not taken yet. Parents can't start the test for him.", "还没考。家长不能替他开始。")}</p>` : `<button class="btn go" id="mStart">▶ ${L("I'm ready: start the 40 minutes", "准备好了：开始 40 分钟")}</button>`}</div>`;
@@ -94,8 +97,8 @@ function qScreen() {
   on("mPrev", () => { cur--; confirmOpen = false; save(); qScreen(); });
   on("mNext", () => { cur++; confirmOpen = false; save(); qScreen(); });
   on("mClear", () => { delete t.ans[cur]; t.chg[cur] = (t.chg[cur] || 0) + 1; save(); qScreen(); });
-  on("mFinish", () => { confirmOpen = true; qScreen(); });
-  on("mYes", () => { confirmOpen = false; finish("handed-in"); });
+  on("mFinish", () => { if (FULL) return; confirmOpen = true; qScreen(); });
+  on("mYes", () => { if (FULL) return; confirmOpen = false; finish("handed-in"); });
   on("mNo", () => { confirmOpen = false; qScreen(); });
   app.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { cur = +b.dataset.g; confirmOpen = false; save(); qScreen(); });
   tick();

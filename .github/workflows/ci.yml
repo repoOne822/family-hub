@@ -32,6 +32,8 @@ jobs:
         run: node tests/contest.mjs
       - name: Parents' daily tracker (read-only charts)
         run: node tests/daily.mjs
+      - name: Ellis daily plan and full-time practice tests
+        run: node tests/plan.mjs
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'

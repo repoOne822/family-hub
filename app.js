@@ -1,7 +1,7 @@
 // Family Hub — static front end. All family data lives in a private Supabase
 // database behind sign-in + row-level security. Nothing personal is in this repo.
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { STR } from "./i18n.js?v=20261223dt1";
+import { STR } from "./i18n.js?v=20261223pl1";
 import * as Pix from "./pixel.js?v=20261121r1";
 
 const SUPABASE_URL = "https://iiplawparuxicjyflhzu.supabase.co";
@@ -319,7 +319,10 @@ function glanceKid(k) {
   if (CT_KIDS.includes(k.id) && ctOnDay(d)) { const sp = sprintDay(k.id, d);
     const sLn = !sp ? L("⏳ Contest set not done yet (required before his other AMC work)", "⏳ 还没做比赛练习（做完才能做其他 AMC）") : !sp.done ? L("🏁 Contest set in progress", "🏁 比赛练习进行中")
       : L(`🏁 Contest set: <b>${sp.score} / ${sp.of}</b> in ${Math.round(sp.used / 60000)} of 15 min · screen away ${Math.round((sp.away || 0) / 60000)} min${sp.fixDone ? " · mistakes fixed" : " · <b>fixing his mistakes</b>"}`, `🏁 比赛练习：<b>${sp.score} / ${sp.of}</b>，用时 ${Math.round(sp.used / 60000)} / 15 分钟 · 离开屏幕 ${Math.round((sp.away || 0) / 60000)} 分钟${sp.fixDone ? " · 已改错" : " · 正在改错"}`);
-    mLine = mLine ? mLine + `<div style="margin-top:8px">${sLn}</div>` : sLn; }
+    mLine = mLine ? mLine + `<div style="margin-top:8px">${sLn}</div>` : sLn;
+    const pl = k.id === "ellis" ? planDay(k.id, d) : null; // 📅 Ellis's daily plan (topic of the day + review)
+    if (pl) { const it = [].concat((pl.lad || {}).items || []), rv = [].concat((pl.rev || {}).items || []), r = a => a.filter(x => x.you === x.a).length;
+      mLine += `<div style="margin-top:4px">${L(`📅 Daily plan: ${it.length ? `climb ${r(it)}/${it.length}, top level ${(pl.lad || {}).top || 3} · ` : ""}review ${r(rv)}/${rv.length}${pl.fixDone ? " · mistakes fixed" : pl.revDone ? " · <b>fixing his mistakes</b>" : " · in progress"}`, `📅 每日计划：${it.length ? `进阶 ${r(it)}/${it.length}，最高 ${(pl.lad || {}).top || 3} 级 · ` : ""}复习 ${r(rv)}/${rv.length}${pl.fixDone ? " · 已改错" : ""}`)}</div>`; } }
   if (MOCK_KIDS.includes(k.id) && mLine) { const cur = mockCur(); // 🔁 earlier practice tests next to the current one (e.g. this morning's first try beside the retake)
     const prev = MOCK_TESTS.filter(x => cur && x.id !== cur.id && Date.parse(x.start) < Date.parse(cur.start)).map(x => [x, mockSave(k.id, x.id)]).filter(([, t]) => t && t.done);
     if (prev.length) mLine += `<div style="font-size:14px;color:#666">${L("Earlier", "之前")}: ${prev.map(([x, t]) => `${new Date(t.startedAt || x.start).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ${t.score}/${t.total}${t.used ? ` (${Math.round(t.used / 60000)} min)` : ""}`).join(" · ")}</div>`; }
@@ -2339,6 +2342,10 @@ function sprintDay(kid, d) { d = d || today(); let a = null, b = null;
   try { const P = JSON.parse(localStorage.getItem(`${kid}_amc_progress`) || "null"); a = P && P.sprint ? P.sprint[d] : null; } catch (e) {}
   const row = (S.app_saves || []).find(x => x.kid === kid && x.app === "amc"), Q = row && row.data ? row.data[`${kid}_amc_progress`] : null; b = Q && Q.sprint ? Q.sprint[d] : null;
   const pr = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length; return pr(a) >= pr(b) ? a : b; }
+function planDay(kid, d) { d = d || today(); let a = null, b = null;
+  try { const P = JSON.parse(localStorage.getItem(`${kid}_amc_progress`) || "null"); a = P && P.plan ? P.plan[d] : null; } catch (e) {}
+  const row = (S.app_saves || []).find(x => x.kid === kid && x.app === "amc"), Q = row && row.data ? row.data[`${kid}_amc_progress`] : null; b = Q && Q.plan ? Q.plan[d] : null;
+  const pr = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).length; return pr(a) >= pr(b) ? a : b; }
 function sprintCardHtml(k) {
   if (!CT_KIDS.includes(k.id) || !ctOnDay(today())) return ""; const zh = lang === "zh", s = sprintDay(k.id);
   if (s && s.done && s.fixDone) return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">🏁</div><div style="flex:1"><b>${zh ? "今天的比赛练习完成了！" : "Today's contest set is done!"}</b><div class="meta">${s.score} / ${s.of}</div></div></div></div>`;
@@ -2401,7 +2408,9 @@ function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with 
   for (const x of a.sessions || []) { if (!x || x.id == null) continue; const o = ss[x.id]; if (!o || (x.active || 0) >= (o.active || 0)) ss[x.id] = x; } // this copy wins ties (it keeps counting its own session)
   const prog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length + Object.values(x.fix || {}).filter(f => f.done).length, sp = Object.assign({}, a.sprint || {});
   for (const d of Object.keys(b.sprint || {})) if (prog(b.sprint[d]) > prog(sp[d])) sp[d] = b.sprint[d]; // 🏁 contest sets and 🚫 seen problems from both copies
-  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), sprint: sp });
+  const pprog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).filter(p => p.you != null).length + Object.values(x.fix || {}).filter(f => f.done).length, pl = Object.assign({}, a.plan || {});
+  for (const d of Object.keys(b.plan || {})) if (pprog(b.plan[d]) > pprog(pl[d])) pl[d] = b.plan[d]; // 📅 Ellis's daily plan from both copies
+  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), sprint: sp, plan: pl });
 }
 window.fhMergeAmcP = mergeAmcP;
 let appOpening = false;
@@ -2456,7 +2465,7 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223rt1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223pl1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);

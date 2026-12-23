@@ -177,7 +177,7 @@ button{font:inherit;cursor:pointer}
 <script src="../shared/adapt.js?v=20261121ad1"></script>
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
-<script src="../mock/data.js?v=20261223rt1"></script>
+<script src="../mock/data.js?v=20261223pl1"></script>
 <script src="../shared/fixit.js?v=20261223ct1"></script>
 <script>
 (() => {
@@ -324,6 +324,8 @@ const mergeP = (a, b) => { if (!b || typeof b !== "object") return a; const seen
   a.qseen = Object.assign({}, b.qseen || {}, a.qseen || {}); // 🚫 seen problems from both copies
   const prog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length + Object.values(x.fix || {}).filter(f => f.done).length;
   if (b.sprint) { a.sprint = a.sprint || {}; for (const d of Object.keys(b.sprint)) if (prog(b.sprint[d]) > prog(a.sprint[d])) a.sprint[d] = b.sprint[d]; }
+  const pprog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).filter(p => p.you != null).length + Object.values(x.fix || {}).filter(f => f.done).length;
+  if (b.plan) { a.plan = a.plan || {}; for (const d of Object.keys(b.plan)) if (pprog(b.plan[d]) > pprog(a.plan[d])) a.plan[d] = b.plan[d]; }
   return a; };
 const save = () => { try { let o = null; try { o = JSON.parse(localStorage.getItem(LS)); } catch (e) {} if (o) mergeP(P, o); localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
 const LES = window.AMC_LESSONS || [];
@@ -455,6 +457,7 @@ function calendar() {
 function home() {
   if (!PARENT && P.fixq && !P.fixq.done) return fixPending(); // 🔧 a test's misses get fixed before anything else
   if (!PARENT && ctOn() && !(P.sprint[today] && P.sprint[today].done && P.sprint[today].fixDone)) return P.sprint[today] ? sprintScreen() : sprintHome(); // 🏁 contest set first
+  if (plOn() && !plDone()) return planScreen(); // 📅 Ellis: topic of the day, review and fixes come next
   setCtx({ screen: "home" });
   window.scrollTo(0, 0);
   const lastMix = P.mixed[P.mixed.length - 1];
@@ -467,7 +470,7 @@ function home() {
     <div class="row"><button class="btn pink" id="mixBtn">🔀 Mixed review (10 problems)</button>${lastMix ? `<span class="sub">Last mixed review: ${lastMix.score}/${lastMix.of} on ${lastMix.date}</span>` : `<span class="sub">Mixing chapters is how the real test feels.</span>`}</div>
     ${CFG.checkpoints ? `<div class="card" style="padding:12px 16px"><b>🏁 Checkpoints: ${MYCH.filter(id => cpPassed(id)).length}/${MYCH.length} passed.</b> <span class="sub">Each chapter opens after you pass the one before it. Points come only from passing checkpoints.</span></div>` : ""}
     <div class="grid">${LES.map((l, i) => `<button class="tile ${COLORS[i % 6]}${unlocked(i) ? "" : " locked"}" data-l="${i}">${CFG.checkpoints ? (cpPassed(l.id) ? `<span class="wk" style="background:#2fbf71;color:#fff;left:auto;right:8px">🏁 Passed</span>` : unlocked(i) ? "" : `<span class="wk" style="background:#555;color:#fff;left:auto;right:8px">🔒</span>`) : ""}${thisWeek.includes(l.n) ? `<span class="wk">This week</span>` : !CFG.chapters.includes(l.n) ? `<span class="wk" style="background:#bbb">Bonus</span>` : ""}${coachBadge(l.id)}<div class="em">${l.emoji}</div><div class="n">Lesson ${l.n}</div><div class="t">${esc(l.title)}</div><div class="z">${esc(l.zh)}</div><div class="st">${starStr(starsOf(l.id))}</div><div class="pg">${(P.lessons[l.id] || {}).chBest != null ? `⬆️ ${(P.lessons[l.id]).chBest}/3 · ` : ""}${((P.lessons[l.id] || {}).gym || {}).done ? `♾️ ${(P.lessons[l.id]).gym.done} · ` : ""}Book p. ${esc(l.pages)}</div></button>`).join("")}</div>
-    ${PARENT ? `<div class="card parent"><div class="q">👨‍👩‍👦 Parent corner <span class="sub">(${CFG.name} doesn't see this section)</span></div>${CT_KIDS.includes(KID) ? `<div class="q" style="font-size:18px">🏁 Daily contest sets</div>${contestParentHtml()}` : ""}${parentHistory()}</div>` : ""}
+    ${PARENT ? `<div class="card parent"><div class="q">👨‍👩‍👦 Parent corner <span class="sub">(${CFG.name} doesn't see this section)</span></div>${CT_KIDS.includes(KID) ? `<div class="q" style="font-size:18px">🏁 Daily contest sets</div>${contestParentHtml()}` : ""}${KID === PL_KID ? `<div class="q" style="font-size:18px">📅 Daily plan (topic of the day + review)</div>${planParentHtml()}` : ""}${parentHistory()}</div>` : ""}
     ${!PARENT ? "" : `<div class="card parent"><div class="q">📝 Real AMC 8 tests (parents)</div><p class="sub">The truest practice: a real past test, timed at exactly 40 minutes, no calculator. Do it on AoPS (or print it), check the answer key, read the step-by-step solutions on Random Math for anything you missed, and type in your score. Start with the newer years; do one every week or two from mid-December. More years: <a href="https://www.randommath.com/past-contests/amc-8-tests-and-solutions" target="_blank" rel="noopener">Random Math archive ↗</a></p>
       ${focusHtml()}
       <div class="tests">${TESTS.map(y => { const t = P.tests[y]; return `<div class="test"><b>${y} AMC 8</b>${REAL[y] ? `<button class="btn sm go" data-take="${y}">▶ Take it here</button>` : ""}<a href="https://artofproblemsolving.com/wiki/index.php/${y}_AMC_8_Problems" target="_blank" rel="noopener">Problems ↗</a><a href="https://artofproblemsolving.com/wiki/index.php/${y}_AMC_8_Answer_Key" target="_blank" rel="noopener">Answer key ↗</a>${y <= 2024 ? `<a href="https://wiki.randommath.com/amc8/${y}" target="_blank" rel="noopener">Step-by-step solutions (Random Math) ↗</a>` : ""}
@@ -1200,6 +1203,120 @@ function contestParentHtml() {
   return `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Score</th><th align="left">Time</th><th align="left">Screen away</th><th align="left">Fixes</th></tr>${days.map(d => { const s = P.sprint[d], fx = s.done ? ctFixItems(s) : [], fv = Object.values(s.fix || {});
     return `<tr><td>${d}</td><td>${s.done ? `${s.score}/${s.of}` : "in progress"}</td><td>${s.done ? ctMMSS(s.used) : "—"}</td><td>${ctMMSS(s.away || 0)}</td><td>${s.done ? (fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found` : "none needed") : ""}</td></tr>`; }).join("")}</table>
     ${(() => { const s = P.sprint[days[0]]; return s && s.done ? `<details><summary>${days[0]}: every problem, his answer, the key and his fix</summary>${s.items.map((p, i) => { const f = (s.fix || {})[String(i)]; return `<div style="border-top:1px dashed #ccc;padding:6px 0"><b>${i + 1}.</b> ${esc(p.q)}<br><span class="sub">${esc(topicName(p.topic))} · L${p.lv} · ${Math.round((s.view[i] || 0) / 1000)} s${s.capped[i] ? " · moved on at 3 min" : ""} · his: ${s.ans[i] == null ? "blank" : LET[s.ans[i]]} · key: ${LET[p.a]}${f ? ` · fix: ${esc(f.reason || "")}${f.done ? (f.found ? " → found it: “" + esc(f.note || "") + "”" : " → not found") : ""}` : ""}</span></div>`; }).join("")}</details>` : ""; })()}`;
+}
+
+// 📅 Ellis's daily plan to Jan 23 (Bobby Dec 23: "build AMC 8 exercise for ellis based on the two baseline tests he took, build a learning plan for him everyday"; "Build it")
+// Built from forms B + J together: stats 0/3, triangles 0/2, circles 0/2, bases 0/1, factors 1/6, sequences 1/3, probability 1/3, parity 1/2, volumes 1/2.
+// Each day after the contest set: topic of the day (key ideas, then 12 problems that climb L3 → L5, 3 right in a row to climb), then review, then fix-your-mistakes. No answers shown, no repeats, no points.
+const PL_KID = "ellis", PL_TRIP = ["2026-12-26", "2027-01-03"], PL_N = 12, PL_REV = 5;
+const PL_TOPICS = { "2026-12-24": ["factors"], "2026-12-25": ["stats"], "2027-01-05": ["triangles"], "2027-01-06": ["circles"], "2027-01-07": ["factors"], "2027-01-08": ["probability"], "2027-01-09": ["sequences"], "2027-01-10": ["stats"],
+  "2027-01-12": ["counting"], "2027-01-13": ["parity", "bases"], "2027-01-14": ["volumes"], "2027-01-15": ["triangles"], "2027-01-16": ["probability"], "2027-01-17": ["venn"], "2027-01-19": ["@w0"], "2027-01-20": ["@w1"], "2027-01-21": ["@mix"] };
+P.plan = P.plan || {};
+const plDay = (d = today) => {
+  if (KID !== PL_KID) return null;
+  if (d >= PL_TRIP[0] && d <= PL_TRIP[1]) return { kind: "trip", topics: [], rev: PL_REV };
+  const t = PL_TOPICS[d]; if (!t) return null;
+  if (t[0] === "@mix") return { kind: "mix", topics: [], rev: 10 };
+  const w = ctWeak(); const topics = t.map(x => x === "@w0" ? (w[0] || "factors") : x === "@w1" ? (w[1] || w[0] || "stats") : x).filter(id => lessonOf(id) >= 0 && GYM.G && GYM.G[id]);
+  return topics.length ? { kind: "topic", topics, rev: PL_REV } : { kind: "mix", topics: [], rev: PL_REV };
+};
+const plOn = () => !PARENT && !!plDay();
+const plScale = () => window.__PLWAIT != null ? window.__PLWAIT : 1; // tests set 0
+const plWait = lv => (lv >= 4 ? 30000 : 20000) * plScale();
+const plRevTopics = () => { // 🔁 topics from earlier plan days: yesterday, 3 days ago, a week ago first; else his weak list
+  const back = n => { const x = new Date(today + "T12:00:00"); x.setDate(x.getDate() - n); return x.toLocaleDateString("en-CA"); };
+  const pick = []; [1, 3, 7].forEach(n => { const d = plDay(back(n)); if (d && d.topics) pick.push(...d.topics); });
+  Object.keys(PL_TOPICS).filter(d => d < today).forEach(d => { const x = plDay(d); if (x && x.topics) x.topics.forEach(t => pick.includes(t) || pick.push(t)); });
+  ctWeak().forEach(t => pick.includes(t) || pick.push(t));
+  return pick.filter(id => lessonOf(id) >= 0 && GYM.G && GYM.G[id]);
+};
+function plMake(s, id, lv) {
+  s.tids = s.tids || [];
+  for (let k = 0; k < 80; k++) {
+    let c = null; try { c = GYM.makeAt ? GYM.makeAt(id, lv) : GYM.make(id); } catch (e) {}
+    if (!c || !c.c || c.c.length < 4 || c.a < 0 || qSeen(c.q) || (c.tid && s.tids.includes(c.tid) && k < 50)) continue;
+    qMark(c.q); if (c.tid) s.tids.push(c.tid);
+    return { q: c.q, c: c.c, a: c.a, steps: c.steps || [], topic: id, lv, tid: c.tid || "" };
+  }
+  return null;
+}
+const plItems = s => [].concat((s.lad || {}).items || [], (s.rev || {}).items || []);
+const plFixItems = s => plItems(s).map((p, i) => ({ p, i })).filter(({ p }) => p.you != null && p.you !== p.a)
+  .map(({ p, i }) => ({ key: String(i), num: i + 1, q: p.q, c: p.c, you: p.you, a: p.a, hint: (p.steps || [])[0] || "" }));
+const plDone = () => { const s = P.plan[today]; return !!(s && s.ladDone && s.revDone && s.fixDone); };
+let plTimer = null;
+function planScreen() {
+  const day = plDay(); if (!day) return home();
+  let s = P.plan[today];
+  if (!s) { s = P.plan[today] = { kind: day.kind, topics: day.topics, start: Date.now(), ladDone: !day.topics.length, revDone: false, fix: {}, fixDone: false }; save(); }
+  setCtx({ screen: "daily plan", test: true }); window.scrollTo(0, 0); clearInterval(plTimer);
+  const head = `<div class="top"><h1>🎯 Today's contest training</h1><span class="pill">${Math.max(0, Math.ceil((new Date("2027-01-23T12:00:00") - new Date(today + "T12:00:00")) / 864e5))} days to the AMC 8</span></div>`;
+  if (!s.ladDone && !s.read) {
+    const ideas = s.topics.map(id => { const l = LES[lessonOf(id)]; return `<div class="card"><div class="q">${l.emoji} ${esc(l.title)}</div><ol>${(l.moves || []).map(m => `<li><b>${esc(m.m)}</b><br><span class="sub">${esc(m.why)}</span></li>`).join("")}</ol></div>`; }).join("");
+    app.innerHTML = `${head}<p class="sub">Topic of the day: ${s.topics.map(t => esc(topicName(t))).join(" + ")}. Read the key ideas, then ${PL_N} problems that get harder. Get 3 right in a row to move up a level. Level 5 is real AMC level.</p>${ideas}
+      <div class="card"><button class="btn go" id="plRead" disabled>I've read them: start the ${PL_N} problems</button> <span class="sub" id="plReadW">Read for 30 seconds first.</span></div>`;
+    const t0 = Date.now(), iv = setInterval(() => { const b = $("#plRead"); if (!b) return clearInterval(iv); const left = Math.ceil(30 * plScale()) - Math.floor((Date.now() - t0) / 1000); if (left <= 0) { b.disabled = false; $("#plReadW").textContent = ""; clearInterval(iv); } else $("#plReadW").textContent = `Read for ${left} more seconds.`; }, 500);
+    $("#plRead").onclick = () => { s.read = Date.now(); s.lad = { items: [], lv: 3, streak: 0, top: 3 }; save(); planScreen(); };
+    return;
+  }
+  if (!s.ladDone) return plRun(s, "lad", head);
+  if (!s.revDone) { if (!s.rev) { s.rev = { items: [], topics: day.kind === "topic" ? plRevTopics().filter(t => !s.topics.includes(t)) : plRevTopics() }; if (!s.rev.topics.length) s.rev.topics = plRevTopics(); save(); } return plRun(s, "rev", head); }
+  const fx = plFixItems(s);
+  if (!s.fixDone && fx.length) {
+    setCtx({ screen: "fix mistakes", test: true });
+    app.innerHTML = `${head}<h2>🔧 Fix your mistakes</h2><p class="sub">Work out each miss from today's plan yourself: one hint, never the answer. AMC opens when every one is done.</p><div id="fixBox"></div>`;
+    window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); planScreen(); } });
+    return;
+  }
+  if (!s.fixDone) { s.fixDone = true; save(); }
+  if (!s.doneAt) { s.doneAt = Date.now(); save(); }
+  const L = s.lad || { items: [] }, R = s.rev || { items: [] };
+  app.innerHTML = `${head}<div class="card"><p class="q">Plan done for today 🎉</p><p>${L.items.length ? `Topic of the day: ${L.items.filter(p => p.you === p.a).length} of ${L.items.length} right, up to level ${L.top}. ` : ""}Review: ${R.items.filter(p => p.you === p.a).length} of ${R.items.length} right.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.` : ""}</p>
+    <button class="btn go" id="plHome">Go to my AMC lessons →</button></div>`;
+  $("#plHome").onclick = home;
+}
+function plRun(s, part, head) {
+  const st = s[part], n = part === "lad" ? PL_N : (plDay() || {}).rev || PL_REV;
+  if (st.items.length >= n && st.items.every(p => p.you != null)) { s[part + "Done"] = true; save(); return planScreen(); }
+  let cur = st.items.length - 1;
+  if (cur < 0 || st.items[cur].you != null) {
+    const lv = part === "lad" ? st.lv : ctLevels()[1], tp = part === "lad" ? s.topics[st.items.length % s.topics.length] : st.topics[st.items.length % st.topics.length];
+    const p = plMake(s, tp, lv);
+    if (!p) { app.innerHTML = `${head}<p class="sub">No new problems could be made right now. Try again in a minute.</p>`; return; }
+    p.view = 0; st.items.push(p); cur = st.items.length - 1; save();
+  }
+  const p = st.items[cur], wait = plWait(p.lv); let last = Date.now(), msg = st.msg || "";
+  const draw = () => {
+    const open = p.view >= wait;
+    app.innerHTML = `${head}${msg ? `<div class="fb ${msg.startsWith("✓") || msg.startsWith("⬆") ? "ok" : "hint"}">${esc(msg)}</div>` : ""}
+      <div class="card"><div class="sub">${part === "lad" ? `Topic of the day · problem ${cur + 1} of ${n} · level ${p.lv}${st.streak ? ` · ${st.streak} in a row` : ""}` : `Review · problem ${cur + 1} of ${n} · ${esc(topicName(p.topic))}`}</div>
+        <p class="q" style="margin-top:10px;white-space:pre-line">${esc(p.q)}</p>
+        ${open ? "" : `<div class="fb hint" id="plWait">✏️ Work it out on paper. The choices open in <b>${Math.ceil((wait - p.view) / 1000)}</b> s</div>`}
+        <div class="ch">${p.c.map((c, j) => `<button data-j="${j}" ${open ? "" : "disabled"}><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div></div>`;
+    app.querySelectorAll("[data-j]").forEach(b => b.onclick = () => {
+      if (p.view < wait || p.you != null) return; p.you = +b.dataset.j; p.at = Date.now(); const ok = p.you === p.a;
+      track({ ts: Date.now(), d: today, m: "plan", t: p.topic, lv: p.lv, s: Math.round(p.view / 1000), total: Math.round(p.view / 1000), ok, tr: 1, h: 0, q: qKey(p.q) });
+      if (part === "lad") { if (ok) { st.streak++; if (st.streak >= 3 && st.lv < 5) { st.lv++; st.streak = 0; st.top = Math.max(st.top, st.lv); st.msg = `⬆️ 3 in a row! Up to level ${st.lv}.`; } else st.msg = "✓ Right."; } else { st.streak = 0; st.msg = "✗ Not this time. It goes on your fix list for later."; } }
+      else st.msg = ok ? "✓ Right." : "✗ Not this time. It goes on your fix list for later.";
+      clearInterval(plTimer); save(); plRun(s, part, head);
+    });
+  };
+  clearInterval(plTimer);
+  plTimer = setInterval(() => {
+    if (!document.getElementById("plWait") && p.view >= wait) { const now = Date.now(); if (!document.hidden) p.view += Math.min(1000, now - last); last = now; if (now % 10000 < 260) save(); return; }
+    const now = Date.now(), dt = Math.min(1000, now - last); last = now; if (!document.hidden) p.view += dt;
+    const w = document.getElementById("plWait"); if (!w) { if (!app.querySelector("[data-j]")) clearInterval(plTimer); return; }
+    if (p.view >= wait) { w.remove(); app.querySelectorAll("[data-j]").forEach(b => b.disabled = false); } else w.querySelector("b").textContent = Math.ceil((wait - p.view) / 1000);
+  }, 250);
+  draw(); st.msg = "";
+}
+function planParentHtml() {
+  const days = Object.keys(P.plan || {}).sort().slice(-14).reverse();
+  const next = Object.keys(PL_TOPICS).filter(d => d >= today).slice(0, 3).map(d => { const x = plDay(d); return `${d}: ${x ? (x.kind === "mix" ? "mixed review" : x.topics.map(t => esc(topicName(t))).join(" + ")) : ""}`; }).join(" · ");
+  const rows = days.map(d => { const s = P.plan[d], L = s.lad || { items: [] }, R = s.rev || { items: [] }, fx = plFixItems(s), fv = Object.values(s.fix || {});
+    const avg = a => a.length ? Math.round(a.reduce((x, p) => x + (p.view || 0), 0) / a.length / 1000) + " s" : "—";
+    return `<tr><td>${d}</td><td>${s.kind === "trip" ? "trip day" : s.kind === "mix" ? "mixed" : s.topics.map(t => esc(topicName(t))).join(" + ")}</td><td>${L.items.length ? `${L.items.filter(p => p.you === p.a).length}/${L.items.length} · top L${L.top} · ${avg(L.items)}` : "—"}</td><td>${R.items.length ? `${R.items.filter(p => p.you === p.a).length}/${R.items.length}` : "—"}</td><td>${fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found` : s.revDone ? "none needed" : ""}</td></tr>`; }).join("");
+  return `<p class="sub">Next: ${next || "contest day"}. Trip days Dec 26 to Jan 3 are review only. Test days have no plan.</p>${rows ? `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Topic</th><th align="left">Climb (right · top level · avg time)</th><th align="left">Review</th><th align="left">Fixes</th></tr>${rows}</table>` : `<p class="sub">No plan days yet. The first is Dec 24.</p>`}`;
 }
 
 home();
