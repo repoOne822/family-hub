@@ -1801,7 +1801,7 @@ function dtMock(kid) { const row = (S.mock || []).find(x => x.kid === kid), Q = 
 function dtChart(dates, o) { // bars (stacked) + optional line on its own 0..lineMax scale; o = { bars:[{label,color,vals}], line:{label,color,vals,max,fmt}, fmt, h, neg:[{label,color,vals}] }
   const W = 720, H = o.h || 190, x0 = 34, x1 = W - (o.line ? 38 : 8), yTop = 18, hasNeg = !!(o.neg && o.neg.some(v => v.vals.some(x => x))), yBase = hasNeg ? H - 58 : H - 22, n = dates.length, bw = (x1 - x0) / n;
   const tot = dates.map((_, i) => o.bars.reduce((a, b) => a + (b.vals[i] || 0), 0)), negTot = hasNeg ? dates.map((_, i) => o.neg.reduce((a, b) => a + (b.vals[i] || 0), 0)) : [];
-  const max = Math.max(1, ...tot), negMax = hasNeg ? Math.max(1, ...negTot) : 1, sc = (yBase - yTop) / max, negSc = hasNeg ? 30 / negMax : 0;
+  const max = o.max || Math.max(1, ...tot), negMax = hasNeg ? Math.max(1, ...negTot) : 1, sc = (yBase - yTop) / max, negSc = hasNeg ? 30 / negMax : 0;
   const fmt = o.fmt || (v => String(Math.round(v)));
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" style="display:block" aria-label="${esc(o.aria || "")}"><line x1="${x0}" x2="${x1}" y1="${yBase}" y2="${yBase}" stroke="var(--line2)"/>`;
   s += `<text x="${x0 - 6}" y="${yTop + 4}" font-size="10" text-anchor="end" fill="var(--muted)">${esc(fmt(max))}</text><line x1="${x0}" x2="${x1}" y1="${yTop}" y2="${yTop}" stroke="var(--line)" stroke-dasharray="3 4"/>`;
@@ -1812,6 +1812,7 @@ function dtChart(dates, o) { // bars (stacked) + optional line on its own 0..lin
     if (o.barLbl && tot[i]) s += `<text x="${bx + bwid / 2}" y="${y - 3}" font-size="10" text-anchor="middle" fill="var(--muted)">${esc(o.barLbl(i))}</text>`;
     if (n <= 16 || i % 2 === 0 || i === n - 1) s += `<text x="${bx + bwid / 2}" y="${H - 6}" font-size="10" text-anchor="middle" fill="${d === today() ? "var(--ink)" : "var(--muted)"}">${esc(d.slice(5).replace("-", "/"))}</text>`;
   });
+  if (o.goal != null && !o.line) { const gy = yBase - o.goal * sc; if (gy > yTop) s += `<line x1="${x0}" x2="${x1}" y1="${gy}" y2="${gy}" stroke="var(--muted)" stroke-dasharray="6 5"/><text x="${x1 - 2}" y="${gy - 4}" font-size="10" text-anchor="end" fill="var(--muted)">${esc(o.goalLbl || "")}</text>`; }
   if (o.line) { const L = o.line, ly = v => yBase - v / L.max * (yBase - yTop), pts = L.vals.map((v, i) => v == null ? null : [x0 + i * bw + bw / 2, ly(v)]);
     s += `<text x="${x1 + 6}" y="${yTop + 4}" font-size="10" fill="${L.color}">${esc(L.fmt(L.max))}</text><text x="${x1 + 6}" y="${yBase}" font-size="10" fill="${L.color}">${esc(L.fmt(0))}</text>`;
     if (L.goal != null) s += `<line x1="${x0}" x2="${x1}" y1="${ly(L.goal)}" y2="${ly(L.goal)}" stroke="${L.color}" stroke-opacity=".45" stroke-dasharray="6 5"/><text x="${x1 - 2}" y="${ly(L.goal) - 4}" font-size="10" text-anchor="end" fill="${L.color}">${esc(L.goalLbl || "")}</text>`;
@@ -1862,7 +1863,11 @@ function viewDaily() {
   const idle = (S.app_idle || []).filter(x => x.kid === kid && x.kind === "idle"), idleFrom = addDays(td, -13);
   const idleV = dates.map(d => d < idleFrom ? null : idle.filter(x => x.date === d).reduce((a, x) => a + (+x.secs || 0), 0) / 60);
   const fl = (S.integrity_flags || []).filter(f => f.kid === kid && dates.includes(f.date)), flagCnt = sev => dates.map(d => fl.filter(f => f.date === d && f.severity === sev).length);
-  const rows = [...dates].reverse();
+  const fenV = dates.map(d => at.filter(x => x.date === d && x.app === "fencing").reduce((a, x) => a + (+x.secs || 0), 0) / 60);
+  const gV = dates.map(d => gD[d] && gD[d].done ? (gD[d].first ?? null) : null), rV = dates.map(d => rD[d] && rD[d].stage === "done" ? (rD[d].first ?? null) : null);
+  const tmN = (D, key, w) => Object.entries(D).filter(([d, x]) => dates.includes(d) && x[key]).map(([d, x]) => `${d.slice(5).replace("-", "/")}: ${x[key] > 3600 ? L("time not reliable (old timer)", "时间不准（旧计时器）") : `${mins(x[key])} ${w}`}${x.fast ? `, ⚡${x.fast} ${L("too-fast taps", "次太快")}` : ""}`).join(" · ");
+  const gNote = tmN(gD, "secs", L("min", "分")), rNote = tmN(rD, "readSecs", L("min reading", "分钟阅读"));
+  const jW = dates.map(d => jD[d] ? +jD[d].words || 0 : 0), jQ = dates.map(d => jD[d] && jD[d].quality != null ? +jD[d].quality : null);
   $("#view").innerHTML = `<div class="section-h"><h3>📊 ${L("Daily tracker", "每日追踪")}</h3><div class="tabs" id="dtTabs">${S.kids.map(x => `<button class="${x.id === kid ? "on" : ""}" data-dk="${esc(x.id)}">${esc(kidName(x.id))}</button>`).join("")}</div></div>
   <div class="tabs" id="dtRange" style="margin:6px 0 12px">${[14, 30].map(n => `<button class="${n === dtDays ? "on" : ""}" data-dn="${n}">${L(`Last ${n} days`, `最近 ${n} 天`)}</button>`).join("")}</div>
   <div style="--kc:${KC[ki % 3]}">
@@ -1884,7 +1889,7 @@ function viewDaily() {
     ${dtLegend([[L("Typical (median) seconds per problem. Under ~10 s on contest-level problems usually means guessing.", "每题用时中位数。比赛难度的题少于约 10 秒通常是在猜。"), "#f5c542", 1]])}</div>
 
   <div class="coach"><h4>⏱️ ${L("Daily contest set (10 problems, 15 minutes)", "每日比赛小卷（10 题，15 分钟）")}</h4>
-    ${anySprint ? dtChart(dates, { aria: "contest set", h: 150, bars: [{ label: L("Score", "得分"), color: "var(--k1)", vals: spDays.map(s => s ? s.score : 0) }], barLbl: i => spDays[i] ? `${spDays[i].score}/${spDays[i].of}` : "", fmt: v => String(Math.round(v)) })
+    ${anySprint ? dtChart(dates, { aria: "contest set", h: 150, max: 10, bars: [{ label: L("Score", "得分"), color: "var(--k1)", vals: spDays.map(s => s ? s.score : 0) }], barLbl: i => spDays[i] ? `${spDays[i].score}/${spDays[i].of}` : "", fmt: v => String(Math.round(v)) })
       + `<p class="meta">${spDays.filter(Boolean).slice(-1).map(s => `${L("Latest", "最近")}: ${s.score}/${s.of} ${L("in", "用时")} ${Math.round(s.used / 60000)} ${L("min", "分钟")}, ${L("screen away", "离开屏幕")} ${Math.round((s.away || 0) / 1000)} s`).join("")}</p>`
       : `<p class="meta">${L(`No contest sets yet. They started Dec 23, and ${name} does the first one after his practice-test fixes are finished.`, `还没有比赛小卷。12月23日开始，${name} 做完模拟考订正后做第一份。`)}</p>`}</div>
 
@@ -1898,24 +1903,32 @@ function viewDaily() {
     ${timeBars.length ? dtChart(dates, { aria: "minutes", bars: timeBars, barLbl: i => String(Math.round(timeBars.reduce((a, b) => a + (b.vals[i] || 0), 0))), fmt: v => Math.round(v) + "m" }) + dtLegend(timeBars.map(b => [b.label, b.color])) : `<p class="meta">${L("No app time in this period.", "这段时间没有应用时间。")}</p>`}
     <p class="meta">${L("Counted only while the app is on screen and he touched or typed in the last 90 seconds. Fencing includes the 15-minute Piste Duel.", "只计算应用在屏幕上、且 90 秒内有操作的时间。击剑包括每天 15 分钟的 Piste Duel。")}</p></div>
 
-  <div class="coach"><h4>📐 📖 📓 ${L("Grammar, reading and journal", "语法、阅读和日记")}</h4>
-    <div style="overflow-x:auto"><table class="pft"><tr><th>${L("Day", "日期")}</th><th>📐 ${L("Grammar Gym", "语法")}</th><th>📖 ${L("Daily Reading", "每日阅读")}</th><th>📓 ${L("Journal", "日记")}</th></tr>
-    ${rows.map(d => { const g = gD[d], r = rD[d], j = jD[d];
-      const tm = (sec, w) => sec > 3600 ? L("time not reliable", "时间不准") : `${mins(sec)} ${w}`; // the old timers counted idle time (fixed Dec 22 night)
-      const gs = g ? (g.done ? `✅ ${g.first ?? "?"}/10 ${L("first try", "首答对")} · ${tm(g.secs, L("min", "分"))}${g.fast ? ` · ⚡${g.fast} ${L("too-fast taps", "次太快")}` : ""}` : `⏳ ${L("started", "已开始")}`) : "";
-      const rs = r ? (r.stage === "done" ? `✅ ${r.first ?? "?"}/5 ${L("first try", "首答对")} · ${tm(r.readSecs, L("min reading", "分钟阅读"))}` : `⏳ ${L("started", "已开始")}`) : "";
-      const js = j ? `${j.words || 0} ${L("words", "字")}${j.quality != null ? ` · ${L("score", "分数")} ${j.quality}` : ""}` : "";
-      return gs || rs || js ? `<tr><td>${esc(d.slice(5).replace("-", "/"))}</td><td>${gs || "—"}</td><td>${rs || "—"}</td><td>${js || "—"}</td></tr>` : ""; }).join("") || `<tr><td colspan="4" class="meta">${L("Nothing yet in this period.", "这段时间还没有记录。")}</td></tr>`}</table></div>
-    <p class="meta">${L("Grammar Gym and Daily Reading started Dec 22.", "语法练习和每日阅读从 12 月 22 日开始。")}</p></div>
+  <div class="coach"><h4>🤺 ${L("Fencing minutes", "击剑分钟")}</h4>
+    ${fenV.some(v => v) ? dtChart(dates, { aria: "fencing", h: 140, bars: [{ label: L("Fencing", "击剑"), color: "var(--pink)", vals: fenV }], barLbl: i => fenV[i] ? String(Math.round(fenV[i])) : "", fmt: v => Math.round(v) + "m", goal: 15, goalLbl: L("15-min daily limit", "每天上限 15 分钟") }) : `<p class="meta">${L("No fencing app time in this period.", "这段时间没有击剑应用时间。")}</p>`}
+    <p class="meta">${L("Active minutes in the fencing app, including the 15-minute Piste Duel.", "击剑应用里的专注分钟，包括每天 15 分钟的 Piste Duel。")}</p></div>
+
+  <div class="coach"><h4>📐 ${L("Grammar Gym (10 questions a day)", "语法练习（每天 10 题）")}</h4>
+    ${gV.some(v => v != null) ? dtChart(dates, { aria: "grammar", h: 140, max: 10, bars: [{ label: L("Right first try", "首答对"), color: "var(--lime)", vals: gV.map(v => v || 0) }], barLbl: i => gV[i] != null ? `${gV[i]}/10` : "", fmt: v => String(Math.round(v)) }) : `<p class="meta">${L("No Grammar Gym days in this period.", "这段时间没有语法练习。")}</p>`}
+    <p class="meta">${L("Right on the first try, out of 10. Started Dec 22.", "10 题中首次答对的题数。12 月 22 日开始。")} ${gNote}</p></div>
+
+  <div class="coach"><h4>📖 ${L("Daily Reading (5 questions a story)", "每日阅读（每篇 5 题）")}</h4>
+    ${rV.some(v => v != null) ? dtChart(dates, { aria: "reading", h: 140, max: 5, bars: [{ label: L("Right first try", "首答对"), color: "#f5c542", vals: rV.map(v => v || 0) }], barLbl: i => rV[i] != null ? `${rV[i]}/5` : "", fmt: v => String(Math.round(v)) }) : `<p class="meta">${L("No Daily Reading days in this period.", "这段时间没有每日阅读。")}</p>`}
+    <p class="meta">${L("Questions right on the first try after the story, out of 5. Started Dec 22.", "读完故事后 5 题中首次答对的题数。12 月 22 日开始。")} ${rNote}</p></div>
+
+  <div class="coach"><h4>📓 ${L("Journal", "日记")}</h4>
+    ${jW.some(v => v) ? dtChart(dates, { aria: "journal", h: 150, bars: [{ label: L("Words", "字数"), color: "var(--k1)", vals: jW }], line: { label: L("Journal score", "日记分数"), color: "var(--sky)", vals: jQ, max: 100, fmt: v => String(Math.round(v)) } }) + dtLegend([[L("Words written", "字数"), "var(--k1)"], [L("Journal score (0–100)", "日记分数（0–100）"), "var(--sky)", 1]]) : `<p class="meta">${L("No journal entries in this period.", "这段时间没有日记。")}</p>`}</div>
 
   <div class="coach"><h4>⭐ ${L("Points earned and taken off", "得到和扣掉的积分")}</h4>
     ${dtChart(dates, { aria: "points", bars: [{ label: L("Earned", "得到"), color: "var(--pos)", vals: ptsUp }], neg: [{ label: L("Taken off", "扣掉"), color: "var(--neg)", vals: ptsDn }], barLbl: i => String(ptsUp[i]) })}
     ${dtLegend([[L("Earned", "得到"), "var(--pos)"], [L("Taken off (below the line)", "扣掉（线下方）"), "var(--neg)"]])}</div>
 
-  <div class="coach"><h4>😴 ${L("Idle time and fair-play flags", "发呆时间和公平提醒")}</h4>
-    ${dtChart(dates, { aria: "idle", h: 150, bars: [{ label: L("Idle minutes", "发呆分钟"), color: "#6b6b66", vals: idleV.map(v => v || 0) }, { label: L("Flags", "提醒"), color: "transparent", vals: dates.map(() => 0) }], barLbl: i => idleV[i] ? String(Math.round(idleV[i])) : "", fmt: v => Math.round(v) + "m" })}
-    <div class="dtflags">${dates.map((d, i) => { const h = flagCnt("high")[i], m = flagCnt("med")[i], lo = flagCnt("low")[i]; return `<span title="${esc(d)}: ${h} ${L("high", "高")}, ${m} ${L("medium", "中")}, ${lo} ${L("low", "低")}">${h ? "🔴".repeat(Math.min(h, 3)) : ""}${m ? "🟠".repeat(Math.min(m, 3)) : ""}${lo ? "⚪".repeat(Math.min(lo, 3)) : ""}</span>`; }).join("")}</div>
-    <p class="meta">${L("Bars: minutes an app sat on screen with no touch for over 90 seconds (kept for 14 days). Dots under each day: fair-play flags (🔴 high, 🟠 medium, ⚪ low), including ones you already cleared.", "柱子：应用在屏幕上但超过 90 秒没有操作的分钟（保留 14 天）。每天下方的点：公平提醒（🔴 高、🟠 中、⚪ 低），包括已清除的。")}</p></div>
+  <div class="coach"><h4>😴 ${L("Idle minutes", "发呆分钟")}</h4>
+    ${dtChart(dates, { aria: "idle", h: 150, bars: [{ label: L("Idle minutes", "发呆分钟"), color: "#9a9a94", vals: idleV.map(v => v || 0) }], barLbl: i => idleV[i] ? String(Math.round(idleV[i])) : "", fmt: v => Math.round(v) + "m" })}
+    <p class="meta">${L("Minutes an app sat on screen with no touch for over 90 seconds. Kept for 14 days. Long stretches usually mean an app was left open.", "应用在屏幕上但超过 90 秒没有操作的分钟。保留 14 天。很长通常是应用开着没人用。")}</p></div>
+
+  <div class="coach"><h4>🛡️ ${L("Fair-play flags", "公平提醒")}</h4>
+    ${fl.length ? dtChart(dates, { aria: "flags", h: 140, bars: [{ label: L("High", "高"), color: "#ef4444", vals: flagCnt("high") }, { label: L("Medium", "中"), color: "#f59e0b", vals: flagCnt("med") }, { label: L("Low", "低"), color: "#9a9a94", vals: flagCnt("low") }], barLbl: i => String(fl.filter(f => f.date === dates[i]).length) }) + dtLegend([[L("High", "高"), "#ef4444"], [L("Medium", "中"), "#f59e0b"], [L("Low", "低"), "#9a9a94"]]) : `<p class="meta">${L("No flags in this period.", "这段时间没有提醒。")}</p>`}
+    <p class="meta">${L("Includes flags you already cleared.", "包括已清除的提醒。")}</p></div>
 
   <div class="coach"><h4>ℹ️ ${L("What the numbers can't show", "数据的局限")}</h4><ul class="meta" style="margin:0;padding-left:18px">
     <li>${L(`His AMC answer log keeps the newest 1,500 answers (from ${A.logFrom ? A.logFrom.slice(5).replace("-", "/") : "—"}). Older days come from the nightly copy, which has totals but no topics.`, `AMC 答题记录只保留最新的 1500 条（从 ${A.logFrom ? A.logFrom.slice(5).replace("-", "/") : "—"} 起）。更早的日子来自每晚的汇总，有总数但没有专题。`)}</li>

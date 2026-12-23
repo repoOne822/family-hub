@@ -60,11 +60,13 @@ function dtDaysCheck() { w.dtSet("ellis", 30); w.viewDaily(); const t = [...w.do
 ok(titles.includes(`${td} · Score: 6`) && /Latest: 6\/10 in 12 min, screen away 4 s/.test(txt()), "today's contest set 6/10");
 ok(/Factors &amp; Primes/.test(html()) && w.document.querySelectorAll(".dtheat tr").length >= 5, "topic heat map has his topics");
 ok(titles.includes(`${day(-1)} · AMC: 171m`) && titles.includes(`${day(-1)} · Fencing: 18m`) && titles.includes(`${day(-1)} · Other: 1m`), "minutes per app (AMC 171, fencing 18, other 1)");
-ok(/9\/10 first try · 9 min · ⚡3 too-fast taps/.test(txt()) && /3\/5 first try · 14 min reading/.test(txt()), "grammar and reading rows");
-ok(/289 words · score 95/.test(txt()), "journal uses the latest entry of the day");
+ok(titles.includes(`${day(-1)} · Right first try: 9`) && /9 min, ⚡3 too-fast taps/.test(txt()) && /14 min reading/.test(txt()), "grammar and reading each have a chart (9/10, 3/5)");
+ok(titles.includes(`${day(-1)} · Fencing: 18m`) && /15-min daily limit/.test(html()), "fencing has its own chart with the 15-minute line");
+ok(titles.includes(`${day(-1)} · High: 1`) && titles.includes(`${day(-1)} · Low: 1`), "flags have their own chart by severity");
+ok(w.document.querySelectorAll("#view svg").length >= 11, "a chart per category (" + w.document.querySelectorAll("#view svg").length + ")");
+ok(titles.includes(`${td} · Words: 289`) && titles.includes(`${td} · Journal score: 95`), "journal chart uses the latest entry of the day");
 ok(titles.includes(`${day(-1)} · Earned: 61`) && titles.includes(`${day(-1)} · Taken off: −15`), "points earned and taken off; spending left out");
 ok(titles.includes(`${day(-1)} · Idle minutes: 138m`), "idle minutes only (hidden time left out)");
-ok(/🔴/.test($(".dtflags").innerHTML) && /⚪/.test($(".dtflags").innerHTML), "flags shown by severity");
 ok(!/onclick|<button[^>]*data-(?!dk|dn)/.test(html()), "read-only: no buttons other than the boy and range switches");
 w.dtSet("eric"); w.viewDaily();
 ok($("#dtTabs .on").textContent === "Eric" && [...w.document.querySelectorAll(".dttest b")].slice(0, 2).map(b => b.textContent).join() === "7/25,15/25", "Eric: 7/25 then 15/25");
