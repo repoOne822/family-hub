@@ -319,6 +319,9 @@ function glanceKid(k) {
     const sLn = !sp ? L("⏳ Contest set not done yet (required before his other AMC work)", "⏳ 还没做比赛练习（做完才能做其他 AMC）") : !sp.done ? L("🏁 Contest set in progress", "🏁 比赛练习进行中")
       : L(`🏁 Contest set: <b>${sp.score} / ${sp.of}</b> in ${Math.round(sp.used / 60000)} of 15 min · screen away ${Math.round((sp.away || 0) / 60000)} min${sp.fixDone ? " · mistakes fixed" : " · <b>fixing his mistakes</b>"}`, `🏁 比赛练习：<b>${sp.score} / ${sp.of}</b>，用时 ${Math.round(sp.used / 60000)} / 15 分钟 · 离开屏幕 ${Math.round((sp.away || 0) / 60000)} 分钟${sp.fixDone ? " · 已改错" : " · 正在改错"}`);
     mLine = mLine ? mLine + `<div style="margin-top:8px">${sLn}</div>` : sLn; }
+  if (MOCK_KIDS.includes(k.id) && mLine) { const cur = mockCur(); // 🔁 earlier practice tests next to the current one (e.g. this morning's first try beside the retake)
+    const prev = MOCK_TESTS.filter(x => cur && x.id !== cur.id && Date.parse(x.start) < Date.parse(cur.start)).map(x => [x, mockSave(k.id, x.id)]).filter(([, t]) => t && t.done);
+    if (prev.length) mLine += `<div style="font-size:14px;color:#666">${L("Earlier", "之前")}: ${prev.map(([x, t]) => `${new Date(t.startedAt || x.start).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ${t.score}/${t.total}${t.used ? ` (${Math.round(t.used / 60000)} min)` : ""}`).join(" · ")}</div>`; }
   const mRow = mLine ? `${mLine}<div style="margin-top:6px"><button class="btn sm" data-app="mock/" data-appkid="${k.id}">${L(mockDone(k.id) ? "See every answer and time" : "Open the test page", mockDone(k.id) ? "查看每题答案和用时" : "打开考试页面")}</button></div>` : "";
   // study line
   const studyOk = goal ? amcMin >= goal : minNow >= GL_MIN_JONAH;
@@ -2112,9 +2115,10 @@ let appOpen = null;
    Wed Dec 23, 2026, Eric's and Ellis's pages show only the practice-test card and every app (regular AMC included, Brain Games too)
    opens only after tests.base.done in `${kid}_mock`. The test itself skips the journal, grammar and AMC-minute gates: it comes first.
    One-time for now (a second test after the trip is a proposal, not built). Parents and previews are never blocked. ---- */
+// 🔁 Bobby 2026-12-23 10:42 AM: "i want them to retake the test today" (retake, new forms I/J, same lock, fixes after).
 // 📅 Bobby 2026-12-23 "Build all of it": the same lock again on Mondays Jan 4, 11 and 18 (3 AM PT), and from Jan 4 the hub also
 // waits until he has fixed his mistakes on the test (no answer keys shown). Must match mock/data.js schedule.
-const MOCK_KIDS = ["eric", "ellis"], MOCK_TESTS = [{ id: "base", start: "2026-12-23T11:00:00Z", fix: false }, { id: "jan4", start: "2027-01-04T11:00:00Z", fix: true }, { id: "jan11", start: "2027-01-11T11:00:00Z", fix: true }, { id: "jan18", start: "2027-01-18T11:00:00Z", fix: true }];
+const MOCK_KIDS = ["eric", "ellis"], MOCK_TESTS = [{ id: "base", start: "2026-12-23T11:00:00Z", fix: false }, { id: "retake", start: "2026-12-23T18:54:00Z", fix: true }, { id: "jan4", start: "2027-01-04T11:00:00Z", fix: true }, { id: "jan11", start: "2027-01-11T11:00:00Z", fix: true }, { id: "jan18", start: "2027-01-18T11:00:00Z", fix: true }];
 const MOCK_START = Date.parse(MOCK_TESTS[0].start);
 const mockCur = () => MOCK_TESTS.filter(x => Date.parse(x.start) <= Date.now()).pop() || null;
 const mockNextStart = () => { const n = MOCK_TESTS.find(x => Date.parse(x.start) > Date.now()); return n ? Date.parse(n.start) : null; };
@@ -2298,7 +2302,7 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223ct1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223rt1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);

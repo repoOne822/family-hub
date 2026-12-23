@@ -29,12 +29,12 @@ async function open(rel, seed = {}) {
 }
 // data: both forms, 25 questions, five choices, a key that is one of A-E, no repeated choices
 { const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, "mock/data.js"), "utf8"), ctx); const M = ctx.window.AMC_MOCK;
-  for (const f of "ABCDEFGH") { const F = M.forms[f]; ok(F.length === 25 && F.every(x => x.c.length === 5 && new Set(x.c).size === 5 && "ABCDE".includes(x.a) && x.q && x.s && x.t), `form ${f}: 25 well-formed questions`); }
+  for (const f of "ABCDEFGHIJ") { const F = M.forms[f]; ok(F.length === 25 && F.every(x => x.c.length === 5 && new Set(x.c).size === 5 && "ABCDE".includes(x.a) && x.q && x.s && x.t), `form ${f}: 25 well-formed questions`); }
   const base = M.schedule[0]; ok(base.id === "base" && base.eric === "A" && base.ellis === "B" && M.minutes === 40, "Dec 23: Eric form A, Ellis form B, 40 minutes");
-  ok(M.schedule.map(x => x.eric + x.ellis).join() === "AB,CD,EF,GH" && M.schedule.slice(1).every(x => x.fix), "Jan 4, 11, 18: forms C-H, with fix-your-mistakes");
+  ok(M.schedule.map(x => x.eric + x.ellis).join() === "AB,IJ,CD,EF,GH" && M.schedule.slice(1).every(x => x.fix), "Dec 23 retake (I/J), then Jan 4, 11, 18 (C-H), each with fix-your-mistakes");
   const norm = q => q.replace(/\s+/g, " ").trim().toLowerCase();
   for (const kid of ["eric", "ellis"]) { const qs = M.schedule.flatMap(x => M.forms[x[kid]].map(y => norm(y.q))); ok(new Set(qs).size === qs.length, `${kid}: no question repeats across his 4 tests`); }
-  ok("CDEFGH".split("").every(f => M.forms[f].every(x => x.h && x.h.length > 10)), "every Monday question has a hint (checked by the reviewers not to give the answer)"); }
+  ok("CDEFGHIJ".split("").every(f => M.forms[f].every(x => x.h && x.h.length > 10)), "every Monday question has a hint (checked by the reviewers not to give the answer)"); }
 // fresh: intro, start, choices locked for the first 20 s
 { const { w, errors } = await open("mock/index.html?k=eric");
   ok(w.document.getElementById("mStart"), "intro shows a start button");
@@ -63,7 +63,7 @@ async function open(rel, seed = {}) {
 // hub: the test gate runs first in openApp0, and the test skips the other gates
 { const src = fs.readFileSync(path.join(ROOT, "app.js"), "utf8"), a = src.indexOf("async function openApp0("), body = src.slice(a, a + 600);
   ok(body.indexOf("mockGateOk") > 0 && body.indexOf("mockGateOk") < body.indexOf("journalGateOk"), "hub: practice-test gate comes before every other gate");
-  ok(/\{ id: "base", start: "2026-12-23T11:00:00Z", fix: false \}, \{ id: "jan4", start: "2027-01-04T11:00:00Z", fix: true \}/.test(src), "hub: locks start 3:00 AM Pacific on Dec 23 and Jan 4 (then Jan 11, 18)");
+  ok(/\{ id: "base", start: "2026-12-23T11:00:00Z", fix: false \}, \{ id: "retake", start: "2026-12-23T[0-9:]+Z", fix: true \}, \{ id: "jan4", start: "2027-01-04T11:00:00Z", fix: true \}/.test(src), "hub: locks start 3:00 AM Pacific on Dec 23 and Jan 4 (then Jan 11, 18)");
   ok(/"mock\/": \{ id: "mock", prefix: kid => `\$\{kid\}_mock`/.test(src), "hub: mock app syncs its save"); }
 server.close();
 console.log(bad ? `${bad} failed` : "all mock checks passed"); process.exit(bad ? 1 : 0);

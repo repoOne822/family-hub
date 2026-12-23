@@ -55,7 +55,7 @@ const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, "
   const { w } = await open("mock/index.html?k=ellis&p=1", { ellis_mock: { v: 1, tests: { jan4: { form: "D", startedAt: jan4 - 41 * 60000, ans: { 0: "A" }, view: { 0: 30000 }, first: {}, chg: {}, done: false } } } }, jan4);
   ok(/Key/.test(w.document.body.textContent) && /His fix/.test(w.document.body.textContent), "parents see the key and his fixes"); w.close(); }
 // kid view of the Dec 23 test no longer shows keys
-{ const { w } = await open("mock/index.html?k=eric", { eric_mock: { v: 1, tests: { base: { form: "A", startedAt: Date.parse("2026-12-23T16:45:00Z"), ans: { 0: "B" }, view: {}, first: {}, chg: {}, done: false } } } }, Date.parse("2026-12-23T20:00:00Z"));
+{ const { w } = await open("mock/index.html?k=eric", { eric_mock: { v: 1, tests: { base: { form: "A", startedAt: Date.parse("2026-12-23T16:45:00Z"), ans: { 0: "B" }, view: {}, first: {}, chg: {}, done: false } } } }, Date.parse("2026-12-23T18:00:00Z"));
   const b = w.document.body.textContent; ok(/1 \/ 25|0 \/ 25/.test(b) && !b.includes(M.forms.A[0].s) && !/How to solve/.test(b), "Dec 23 result: score only, no answers or solutions for him"); w.close(); }
 
 // ---------- AMC app: daily contest set first ----------
