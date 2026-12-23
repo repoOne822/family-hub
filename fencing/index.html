@@ -2544,9 +2544,10 @@ function pdEnd(){
     ${close?`<div style="margin-top:4px">🎯 So close: ${PD.score[0]}–${PD.score[1]}! Close scores are where a calm plan wins. <a href="#" id="pdClose">Open the "It's close" Worry Buster</a></div>`:''}
     <div style="margin-top:6px"><a href="#" id="pdBrave">💪 Open Brave Mind</a></div></div></div>`;
   const comeback=rematch?`<div class="hoot" style="text-align:left;margin:8px 0"><div class="owl">🦉</div><div class="say"><b>You lost to ${o.n}, then came back and won!</b> You didn't give up. What did you change? Remember it and use it again. That's how real fencers improve. 🧠</div></div>`:'';
+  const smart=won?pdWinCard(frz):'';
   const nx=won?pdNextOpp(o.id):null;
   $('pdOver').style.display='block';
-  $('pdOver').innerHTML=`<h2>${won?(o.final?'🏆 '+PTIERS[o.tier].n+' CHAMPION! You beat '+o.n+'!':'🏆 You beat '+o.n+'!'):'💪 '+o.n+' won this time'}</h2><p>${PD.score[0]} : ${PD.score[1]} · <b>+${PD.gained} fencer XP</b></p>${brave}${comeback}
+  $('pdOver').innerHTML=`<h2>${won?(o.final?'🏆 '+PTIERS[o.tier].n+' CHAMPION! You beat '+o.n+'!':'🏆 You beat '+o.n+'!'):'💪 '+o.n+' won this time'}</h2><p>${PD.score[0]} : ${PD.score[1]} · <b>+${PD.gained} fencer XP</b></p>${brave}${comeback}${smart}
     ${pdInsights(3).length?`<div class="pbox" style="text-align:left;margin:8px 0"><b>🧠 What ${o.n} figured out about you:</b><ul>${pdInsights(3).map(x=>`<li>${x.txt}</li>`).join('')}</ul><div class="small">Change these habits and he can't predict you!</div></div>`:''}
     ${fav?`<p class="small">Your most-used move: ${PD_ACTS[fav].i} ${PD_ACTS[fav].n} (${favPct}%). ${favPct>=40?'Opponents can predict that. Mix it up!':'Nice variety!'}</p>`:''}
     <div class="row" style="justify-content:center"><button class="btn" id="pdNext">${nx?'Next: '+nx.e+' '+nx.n+' ➜':'Play again'}</button><button class="btn ghost" id="pdMenuB">Menu</button></div>`;
@@ -2555,6 +2556,16 @@ function pdEnd(){
   if($('pdClose'))$('pdClose').onclick=ev=>{ev.preventDefault();pdMenu();const k=[...document.querySelectorAll('#bvWorries [data-wq]')].findIndex(b=>/close/i.test(b.textContent));window.bvOpenWorry?window.bvOpenWorry(k<0?0:k):goTo('brave')};
   if(pdLeft()<=0){$('pdNext').textContent='🌙 Done for today';$('pdNext').onclick=pdMenu}
 }
+// (12/22) win card: praise his DECISIONS (ideas picked and kept, no freezes), then name ONE habit the opponent still scored from
+// (he beat Shadow v2 5–2; both of Shadow's touches came when he stepped forward at 4 into the lunge, and the win screen said nothing about it)
+function pdWinCard(frz){if(!PD)return '';const o=PD.L,I=PD.ideas||[],kept=I.filter(x=>x.followed),keptW=kept.filter(x=>x.won).length,out=[];
+  if(I.length>=3)out.push(`💡 You picked an idea before <b>${I.length}</b> touches and stuck to it on <b>${kept.length}</b>.${kept.length?` ${keptW} of those became touches for you.`:''} That's thinking like a fencer!`);
+  if(!frz&&PD.raw&&PD.raw.length>=8)out.push(`⚡ <b>0 freezes</b>: you made a choice every time.`);
+  const top=Object.entries(PD.oh||{}).sort((a,b)=>b[1]-a[1])[0],ta=top&&top[1]>=2?PD_ACTS[top[0]]:null;
+  if(ta){const k=top[0],habit=k==='lunge'?pdLungeHabit():k==='fleche'?pdFlecheHabit():'';
+    out.push(`🎯 <b>One thing to sharpen:</b> ${top[1]} of ${esc(o.n)}'s touches came from his ${ta.i} <b>${ta.n}${k==='lunge'?' (lunge)':''}</b>.${habit||(k==='lunge'||k==='fleche'||k==='counter'?' '+pdPatAdvice(k,false):'')}`)}
+  if(!out.length)return '';
+  return `<div class="hoot pdwin" style="text-align:left;margin:8px 0"><div class="owl">🦉</div><div class="say"><b>You finished the bout. Great choices!</b>${out.map(x=>`<div style="margin-top:4px">${x}</div>`).join('')}</div></div>`}
 function pdMenu(){const quitNote=PD&&!PD.over&&PD.raw&&PD.raw.length>=3&&PD.score[1]>PD.score[0]?pdQuitNote():'';if($('pdQuitNote'))$('pdQuitNote').innerHTML=quitNote;
   if(PD&&!PD.over&&PD.raw&&PD.raw.length>=3)perfDuel(false);document.body.classList.remove('duelfocus');clearInterval(pdTimerI);clearTimeout(pdLaterT);if(PD)PD.over=true;$('pdGame').style.display='none';$('pdPick').style.display='block';pdLevels()}
 // 🚪 Leaving a bout while behind (nightly polish 11/25): he often quits tough bouts before the loss screen, so he missed its Brave Mind reset
