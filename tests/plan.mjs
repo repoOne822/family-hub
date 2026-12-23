@@ -61,9 +61,12 @@ async function answer(w, right) { // pick a choice on the current plan problem
   const ev = JSON.parse(w.localStorage.getItem("ellis_amc_progress")).events.filter(e => e.m === "plan"); ok(ev.length === 17, `17 plan answers logged for the nightly audit (${ev.length})`);
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 // ---------- Eric has no plan; trip days are review only; test days have none ----------
-{ const d = "2026-12-24", { w } = await open("amc/index.html?k=eric", { eric_amc_progress: doneSet(d) }, d); ok(w.document.querySelector("[data-l]") && !/Today.s contest training/.test(appText(w)), "Eric: no daily plan (not approved for him)" + (w.document.querySelector("[data-l]") ? "" : ": " + appText(w).slice(0, 200))); w.close(); }
-{ const d = "2026-12-28", { w, errors } = await open("amc/index.html?k=ellis", { ellis_amc_progress: doneSet(d) }, d); w.__d = d;
-  ok(/Review · problem 1 of 5/.test(appText(w)) && !w.document.querySelector("#plRead"), "trip day Dec 28: review only, 5 problems");
+{ const d = "2026-12-24", { w, errors } = await open("amc/index.html?k=eric", { eric_amc_progress: doneSet(d) }, d);
+  ok(/Today's contest training/.test(appText(w)) && /Factors/.test(appText(w)), "Eric Dec 24: his daily plan starts with factors");
+  ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
+{ const d = "2027-01-03", { w } = await open("amc/index.html?k=eric", { eric_amc_progress: doneSet(d) }, d); ok(/Odd|Parity/i.test(appText(w)) && /Base/i.test(appText(w)), "Eric Jan 3 (trip): parity + number bases"); w.close(); }
+{ const d = "2026-12-28", { w, errors } = await open("amc/index.html?k=ellis", { ellis_amc_progress: doneSet(d) }, d);
+  ok(/Today's contest training/.test(appText(w)) && /Sequence|Pattern/i.test(appText(w)) && w.document.querySelector("#plRead"), "trip day Dec 28: a full topic day (sequences) with key ideas");
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 { const d = "2027-01-04", { w } = await open("amc/index.html?k=ellis", { ellis_amc_progress: doneSet(d) }, d); ok(w.document.querySelector("[data-l]") && !/Today's contest training/.test(appText(w)), "Jan 4 test day: no plan"); w.close(); }
 { const d = "2027-01-13", { w } = await open("amc/index.html?k=ellis", { ellis_amc_progress: doneSet(d) }, d); ok(/Odd|Parity/i.test(appText(w)) && /Base/i.test(appText(w)), "Jan 13: parity + number bases"); w.close(); }
@@ -76,4 +79,18 @@ for (const kid of ["ellis", "eric"]) { const t0 = Date.parse("2027-01-04T18:00:0
   if (kid === "ellis") ok(fb && fb.disabled && /hands itself in when the 40 minutes are up/.test(w.document.body.textContent), "Ellis Jan 4: hand-in stays off until 40:00");
   else ok(fb && !fb.disabled, "Eric Jan 4: early hand-in still opens once every question had 20 s");
   w.close(); }
+// ---------- 2 minutes left: fill every blank (contest set and practice test) ----------
+{ const d = "2026-12-24", items = []; for (let i = 0; i < 10; i++) items.push({ q: `Blank check ${i} with ${i * 3 + 1} marbles?`, c: ["1", "2", "3", "4", "5"], a: 1, steps: ["Look"], topic: "counting", lv: 3, tid: "" });
+  const t0 = new Date(d + "T12:00:00").getTime(), { w } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: t0 - (15 * 60000 - 90000), items, ans: { 0: 1 }, view: {}, first: {}, capped: {}, away: 0, done: false } } } }, t0);
+  await sleep(500); ok(/2 minutes left: fill in every blank \(9 left\)/.test(appText(w)), "contest set: 2-minute warning to fill every blank"); w.close(); }
+{ const t0 = Date.parse("2027-01-04T18:00:00Z"), view = {}; for (let i = 0; i < 25; i++) view[i] = 25000;
+  const { w } = await open("mock/index.html?k=eric", { eric_mock: { v: 1, tests: { jan4: { form: "C", startedAt: t0 - (40 * 60000 - 90000), ans: { 0: "A" }, view, first: {}, chg: {}, done: false } } } }, t0);
+  await sleep(500); ok(/2 minutes left: fill in every blank \(24 left\)/.test(w.document.body.textContent), "practice test: 2-minute warning to fill every blank"); w.close(); }
+// ---------- targets beside the score in the parent view ----------
+{ const t0 = Date.parse("2027-01-04T18:00:00Z");
+  const { w } = await open("mock/index.html?k=eric&p=1", { eric_mock: { v: 1, tests: { jan4: { form: "C", startedAt: t0 - 41 * 60000, ans: {}, view: {}, first: {}, chg: {}, done: false } } } }, t0);
+  ok(/Target for this test: 17/.test(w.document.body.textContent) && /17 short/.test(w.document.body.textContent), "Jan 4 parent view: Eric's target 17 beside his score"); w.close(); }
+{ const src = fs.readFileSync(path.join(ROOT, "app.js"), "utf8"), ctx = {}; const m = src.match(/const MOCK_TARGET = (\{[^\n;]*\});/);
+  const T = Function("return " + m[1])(), D = {}; ({ window: D.w = {} }); const c = { window: {} }; (await import("node:vm")).runInNewContext(fs.readFileSync(path.join(ROOT, "mock/data.js"), "utf8"), c);
+  ok(c.window.AMC_MOCK.schedule.filter(x => x.target).every(x => T[x.id] && T[x.id].eric === x.target.eric && T[x.id].ellis === x.target.ellis), "hub targets match the test schedule (Eric 17/19/21, Ellis 11/13/15)"); }
 server.close(); console.log(bad ? `${bad} failed` : "all plan checks passed"); process.exit(bad ? 1 : 0);

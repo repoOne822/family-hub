@@ -1,7 +1,7 @@
 // Family Hub — static front end. All family data lives in a private Supabase
 // database behind sign-in + row-level security. Nothing personal is in this repo.
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { STR } from "./i18n.js?v=20261223pl1";
+import { STR } from "./i18n.js?v=20261223hr1";
 import * as Pix from "./pixel.js?v=20261121r1";
 
 const SUPABASE_URL = "https://iiplawparuxicjyflhzu.supabase.co";
@@ -313,14 +313,15 @@ function glanceKid(k) {
   if (MOCK_KIDS.includes(k.id)) { const mt = mockSave(k.id);
     if (mt && mt.done) { const weak = Object.entries(mt.byTopic || {}).filter(([, b]) => b.r / b.n < 0.5).map(([t]) => t);
       const cur = mockCur(), nx = mockNextStart(), fx = cur && cur.fix ? (mt.fixDone ? " · mistakes fixed" : " · <b>fixing his mistakes now (hub locked)</b>") : "", nxt = nx ? ` · next test ${new Date(nx).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}` : "";
-      mLine = L(`📝 AMC 8 practice test: <b>${mt.score} / ${mt.total}</b> in ${Math.round(mt.used / 60000)} of 40 min${weak.length ? ` · weak: ${esc(weak.join(", "))}` : ""}${fx}${nxt}`, `📝 AMC 8 模拟考试：<b>${mt.score} / ${mt.total}</b>，用时 ${Math.round(mt.used / 60000)} / 40 分钟${weak.length ? ` · 弱项：${esc(weak.join("、"))}` : ""}`); }
+      const tg = cur && (MOCK_TARGET[cur.id] || {})[k.id], tgs = tg ? (mt.score >= tg ? ` · target ${tg} ✅` : ` · target ${tg} (${tg - mt.score} short)`) : "";
+      mLine = L(`📝 AMC 8 practice test: <b>${mt.score} / ${mt.total}</b> in ${Math.round(mt.used / 60000)} of 40 min${tgs}${weak.length ? ` · weak: ${esc(weak.join(", "))}` : ""}${fx}${nxt}`, `📝 AMC 8 模拟考试：<b>${mt.score} / ${mt.total}</b>，用时 ${Math.round(mt.used / 60000)} / 40 分钟${weak.length ? ` · 弱项：${esc(weak.join("、"))}` : ""}`); }
     else if (mt && mt.startedAt) mLine = L(`📝 AMC 8 practice test in progress (started ${new Date(mt.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`, `📝 AMC 8 模拟考试进行中（${new Date(mt.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} 开始）`);
     else mLine = Date.now() >= MOCK_START ? L("⏳ AMC 8 practice test not taken yet. Everything else on his page is locked until he finishes it.", "⏳ 还没做 AMC 8 模拟考试。做完之前，他页面上的其他功能都锁着。") : L("⏳ AMC 8 practice test: required from 3 AM Wed Dec 23. Everything else locks until he takes it.", "⏳ AMC 8 模拟考试：12 月 23 日周三凌晨 3 点起必做，做完前其他功能都锁着。"); }
   if (CT_KIDS.includes(k.id) && ctOnDay(d)) { const sp = sprintDay(k.id, d);
     const sLn = !sp ? L("⏳ Contest set not done yet (required before his other AMC work)", "⏳ 还没做比赛练习（做完才能做其他 AMC）") : !sp.done ? L("🏁 Contest set in progress", "🏁 比赛练习进行中")
       : L(`🏁 Contest set: <b>${sp.score} / ${sp.of}</b> in ${Math.round(sp.used / 60000)} of 15 min · screen away ${Math.round((sp.away || 0) / 60000)} min${sp.fixDone ? " · mistakes fixed" : " · <b>fixing his mistakes</b>"}`, `🏁 比赛练习：<b>${sp.score} / ${sp.of}</b>，用时 ${Math.round(sp.used / 60000)} / 15 分钟 · 离开屏幕 ${Math.round((sp.away || 0) / 60000)} 分钟${sp.fixDone ? " · 已改错" : " · 正在改错"}`);
     mLine = mLine ? mLine + `<div style="margin-top:8px">${sLn}</div>` : sLn;
-    const pl = k.id === "ellis" ? planDay(k.id, d) : null; // 📅 Ellis's daily plan (topic of the day + review)
+    const pl = ["ellis", "eric"].includes(k.id) ? planDay(k.id, d) : null; // 📅 Ellis's daily plan (topic of the day + review)
     if (pl) { const it = [].concat((pl.lad || {}).items || []), rv = [].concat((pl.rev || {}).items || []), r = a => a.filter(x => x.you === x.a).length;
       mLine += `<div style="margin-top:4px">${L(`📅 Daily plan: ${it.length ? `climb ${r(it)}/${it.length}, top level ${(pl.lad || {}).top || 3} · ` : ""}review ${r(rv)}/${rv.length}${pl.fixDone ? " · mistakes fixed" : pl.revDone ? " · <b>fixing his mistakes</b>" : " · in progress"}`, `📅 每日计划：${it.length ? `进阶 ${r(it)}/${it.length}，最高 ${(pl.lad || {}).top || 3} 级 · ` : ""}复习 ${r(rv)}/${rv.length}${pl.fixDone ? " · 已改错" : ""}`)}</div>`; } }
   if (MOCK_KIDS.includes(k.id) && mLine) { const cur = mockCur(); // 🔁 earlier practice tests next to the current one (e.g. this morning's first try beside the retake)
@@ -2290,6 +2291,7 @@ let appOpen = null;
 // waits until he has fixed his mistakes on the test (no answer keys shown). Must match mock/data.js schedule.
 const MOCK_KIDS = ["eric", "ellis"], MOCK_TESTS = [{ id: "base", start: "2026-12-23T11:00:00Z", fix: false }, { id: "retake", start: "2026-12-23T18:54:00Z", fix: true }, { id: "jan4", start: "2027-01-04T11:00:00Z", fix: true }, { id: "jan11", start: "2027-01-11T11:00:00Z", fix: true }, { id: "jan18", start: "2027-01-18T11:00:00Z", fix: true }];
 const MOCK_START = Date.parse(MOCK_TESTS[0].start);
+const MOCK_TARGET = { jan4: { eric: 17, ellis: 11 }, jan11: { eric: 19, ellis: 13 }, jan18: { eric: 21, ellis: 15 } }; // 🎯 Bobby Dec 23 "Make all of it": Honor Roll plan targets (must match mock/data.js)
 const mockCur = () => MOCK_TESTS.filter(x => Date.parse(x.start) <= Date.now()).pop() || null;
 const mockNextStart = () => { const n = MOCK_TESTS.find(x => Date.parse(x.start) > Date.now()); return n ? Date.parse(n.start) : null; };
 function mockSave(kid, tid) { tid = tid || (mockCur() || MOCK_TESTS[0]).id; let P = null; try { P = JSON.parse(localStorage.getItem(`${kid}_mock`) || "null"); } catch (e) {}
@@ -2478,7 +2480,7 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223pl1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223hr1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);

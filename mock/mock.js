@@ -52,6 +52,7 @@ function tick() {
   const now = Date.now(), dt = Math.min(1000, now - (lastTick || now)); lastTick = now;
   if (!document.hidden) t.view[cur] = (t.view[cur] || 0) + dt;
   if (now - t.startedAt >= LIMIT) return finish("time");
+  if (LIMIT - (now - t.startedAt) <= 120000 && !t.warn2) { t.warn2 = 1; save(); qScreen(); return; } // ⏰ 2 minutes left: fill every blank
   if (now - lastSave > 10000) { lastSave = now; save(); }
   const left = LIMIT - (now - t.startedAt), el = document.getElementById("mClock"); if (el) { el.textContent = "⏱️ " + mmss(left); el.classList.toggle("low", left < 5 * 60000); }
   const w = document.getElementById("mWait"), v = t.view[cur] || 0;
@@ -88,6 +89,7 @@ function qScreen() {
     <div class="opts">${x.c.map((c, j) => `<button class="opt ${t.ans[cur] === LET[j] ? "on" : ""}" data-l="${LET[j]}" ${open ? "" : "disabled"}><b>${LET[j]}</b><span>${esc(c)}</span></button>`).join("")}</div>
     <div class="row">${cur > 0 ? `<button class="btn" id="mPrev">← ${L("Back", "上一题")}</button>` : ""}${t.ans[cur] ? `<button class="btn" id="mClear">${L("Clear my answer", "清除答案")}</button>` : ""}<span style="flex:1"></span>${cur < QN.length - 1 ? `<button class="btn go" id="mNext">${t.ans[cur] ? L("Next →", "下一题 →") : L("Skip for now →", "先跳过 →")}</button>` : ""}</div></div>
   <div class="card"><b>${L("Jump to a question", "跳到某一题")}</b><div class="grid">${QN.map((_, i) => `<button class="gq ${t.ans[i] ? "ans" : ""} ${i === cur ? "cur" : ""}" data-g="${i}">${i + 1}</button>`).join("")}</div>
+    ${left <= 120000 && answered < QN.length ? `<div class="warnp" id="mBlank">⏰ ${L(`2 minutes left: fill in every blank (${QN.length - answered} left). A guess can score; a blank can't.`, `还剩 2 分钟：把空着的题都填上（还有 ${QN.length - answered} 题）。猜也可能得分，空着一定没分。`)}</div>` : ""}
     <div class="row"><button class="btn" id="mFinish" disabled>✅ ${L("Hand in my test", "交卷")}</button><span class="sub" id="mNeed"></span></div>
     ${confirmOpen ? `<div class="conf"><b>${L(`Hand in now? ${QN.length - answered} left blank, ${mmss(left)} still on the clock.`, `现在交卷？还有 ${QN.length - answered} 题没答，还剩 ${mmss(left)}。`)}</b><div class="row"><button class="btn go" id="mYes">${L("Yes, hand it in", "确定交卷")}</button><button class="btn" id="mNo">${L("Keep working", "继续做")}</button></div></div>` : ""}</div>`;
   app.querySelectorAll(".opt").forEach(b => b.onclick = () => { if ((t.view[cur] || 0) < MINQ) return; const l = b.dataset.l;
@@ -114,7 +116,7 @@ function results() {
     return `<tr><td>${i + 1}</td><td>${esc(tName(x.t))}</td><td class="${!a ? "blank" : ok ? "right" : "wrong"}">${!a ? "—" : PARENT ? a : ""} ${!a ? "" : ok ? "✓" : "✗"}</td>${PARENT ? `<td>${x.a}</td><td>${Math.round((t.view[i] || 0) / 1000)} s</td><td>${t.first[i] != null ? mmss(t.first[i]) : "—"}</td><td>${t.chg[i] || 0}</td><td>${f ? `${esc(RZ[f.reason] || f.reason || "")}${f.done ? (f.found ? ` · ✅ ${L("found it", "找到了")}${f.note ? `: “${esc(f.note)}”` : ""}` : ` · 📒 ${L("not found, go over it together", "没找到，一起看")}`) : ""}` : ""}</td><td>${ok ? "" : esc(x.s)}</td>` : ""}</tr>`; }).join("");
   const tabs = PARENT && PAST.length > 1 ? `<div class="row">${PAST.map(x => `<button class="btn ${x.id === TID ? "go" : ""}" data-tt="${x.id}">${esc(new Date(x.start).toLocaleDateString([], { month: "short", day: "numeric" }))}</button>`).join("")}</div>` : "";
   app.innerHTML = `<div class="top"><h1>📝 ${L("Practice test result", "模拟考试成绩")}</h1></div>${tabs}
-  <div class="card"><div class="big">${t.score} / ${t.total}</div>
+  <div class="card"><div class="big">${t.score} / ${t.total}</div>${PARENT && TEST.target && TEST.target[KID] ? `<p><b>${L(`Target for this test: ${TEST.target[KID]}`, `这次目标：${TEST.target[KID]}`)}</b> ${t.score >= TEST.target[KID] ? "✅" : L(`(${TEST.target[KID] - t.score} short)`, `（差 ${TEST.target[KID] - t.score} 题）`)}</p>` : ""}
     <p>${L(`${wrong} wrong, ${blanks} blank. Time used: ${mmss(t.used)} of 40:00${t.reason === "time" ? " (time ran out)" : ""}.`, `答错 ${wrong} 题，空 ${blanks} 题。用时 ${mmss(t.used)} / 40:00${t.reason === "time" ? "（时间到自动交卷）" : ""}。`)}</p>
     <p>${weak.length ? L("Topics to work on: ", "要加强的题型：") + weak.map(([k, b]) => `<b>${esc(tName(k))}</b> (${b.r}/${b.n})`).join(", ") : L("No topic below half right. Nice work.", "没有哪类题低于一半。很好。")}</p>
     ${PARENT ? `<p class="sub">${L(`Form ${t.form}. Started ${new Date(t.startedAt).toLocaleString()}. ${quick} answers came within 8 s of the choices opening.${TEST.fix ? ` Fixes: ${t.fixDone ? "done" : `${Object.values(F).filter(f => f.done).length} of ${fixes.length}`}.` : ""}`, `试卷 ${t.form}。开始时间 ${new Date(t.startedAt).toLocaleString()}。有 ${quick} 题在选项打开后 8 秒内就作答。`)}</p>` : `<p>${L("Everything else in the hub is open again. Go back to Home.", "其他功能都打开了。回到首页吧。")}</p>`}</div>
