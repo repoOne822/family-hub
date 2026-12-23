@@ -22,6 +22,7 @@ pg_cron jobs. Three edge functions (`amc-tutor`, `journal-buddy`, `abby-coach`) 
 - `npm install && npx playwright install chromium` once, then `npm test`:
   - `tests/check.mjs`: every JS file and inline script parses; no secret keys committed.
   - `tests/smoke.mjs`: opens the hub and all 16 apps (inside a frame, like the hub does) in headless Chrome; fails on any JavaScript error.
+  - `tests/audit.mjs` (jsdom): the Dec 23 learning-audit fixes: AMC checkpoints avoid kinds seen today, a kind pauses after 3 misses, two AMC copies keep each other's answers, Grammar Gym pace check, Daily Reading idle clock.
   - Offline sandbox: `SMOKE_OFFLINE=1 CHROME_PATH=/usr/bin/google-chrome node tests/smoke.mjs`.
 - GitHub Actions **CI** runs both on every push.
 - **Gate deploys on tests (one-time switch, recommended):** Settings → Pages → Source → *GitHub Actions*, then Settings → Variables → `PAGES_VIA_ACTIONS` = `true`. After that a push only goes live if the tests pass. Until then, Pages publishes every push directly.

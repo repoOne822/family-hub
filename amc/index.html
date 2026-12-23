@@ -289,12 +289,37 @@ const gymNextAdaptive = l => { const lv = AD.level(l.id);
   if (lv <= 1 && l.pr && l.pr.length && Math.random() < 0.3) { const fresh = l.pr.filter(x => !AD.state().seen.includes(x.q)); if (fresh.length) return { ...fresh[Math.floor(Math.random() * fresh.length)], glv: 1 }; }
   return AD.next(l.id, (lvl, item) => GYM.makeAt ? GYM.makeAt(l.id, lvl, item) : GYM.make(l.id), p => p.q); };
 // gym: an easier chapter mixes in starter problems, a harder one mixes in challenge problems
-const gymNext = l => { if (AD) return gymNextAdaptive(l); const t = TUNE[l.id], d = t && t.d; if (d >= 3 && l.ch && l.ch.length && Math.random() < 0.4) return { ...l.ch[Math.floor(Math.random() * l.ch.length)], lvl: "challenge" };
+const gymNext0 = l => { if (AD) return gymNextAdaptive(l); const t = TUNE[l.id], d = t && t.d; if (d >= 3 && l.ch && l.ch.length && Math.random() < 0.4) return { ...l.ch[Math.floor(Math.random() * l.ch.length)], lvl: "challenge" };
   if (d === 1 && t && COACH_FOCUS.includes(t.s) && l.pr && l.pr.length && Math.random() < 0.4) return l.pr[Math.floor(Math.random() * l.pr.length)]; return GYM.make(l.id); };
+// ⏸️ Audit fix 2026-12-23 (Bobby "All 5"): after 3 first-try misses on the same kind of problem in one day (numbers ignored), that kind
+// pauses: he reads the worked solution (Next waits 15 s), and it comes back as a fresh version only after 10 other problems.
+// Before this, a missed problem came back every 3-6 problems all day (one spinner problem came back 15 times on Dec 22).
+const PAUSE_MISSES = 3, PAUSE_GAP = 10, PAUSE_READ = 15;
+P.pause = P.pause || {}; Object.keys(P.pause).forEach(k => { if ((P.pause[k] || {}).d !== today0()) delete P.pause[k]; });
+function today0() { return new Date().toLocaleDateString("en-CA"); }
+const answeredToday = () => P.events.filter(e => e.d === today0() && e.q && "ok" in e).length;
+const missesToday = kk => P.events.filter(e => e.d === today0() && e.q && e.ok === false && !e.left && e.m !== "read" && e.m !== "scratch" && e.m !== "checkpoint" && kindOf(e.q) === kk).length;
+const pausedKind = q => { if (PARENT) return false; const r = P.pause[kindOf(q)]; return !!(r && r.d === today0() && answeredToday() < r.back); };
+function pauseAfterMiss(p) { // call right after a first-try miss was logged; returns true when this kind just paused
+  if (PARENT || !p || !p.q) return false; const kk = kindOf(p.q), n = missesToday(kk), r = P.pause[kk], since = r && r.d === today0() ? n - r.at : n;
+  if (since < PAUSE_MISSES) return false;
+  P.pause[kk] = { d: today0(), at: n, back: answeredToday() + PAUSE_GAP };
+  if (AD) { try { const st = AD.state(); (st.miss || []).forEach(m => { if (m.key === p.q || (p.tid && m.mkey === p.tid)) m.due = st.n + PAUSE_GAP; }); AD.save(); } catch (e) {} }
+  save(); return true; }
+const pauseHtml = () => `<div class="fb hint" style="margin-top:6px;border-color:#7c5cff">⏸️ <b>Paused: you missed this kind of problem ${PAUSE_MISSES} times today.</b> Read the worked solution below, step by step. This kind comes back as a fresh problem after ${PAUSE_GAP} other problems.</div>`;
+const gymNext = l => { let p = null; for (let t = 0; t < 14; t++) { p = gymNext0(l); if (p && !pausedKind(p.q)) return p; } return null; }; // null = every kind he can get here is paused
 const probURL = (y, n) => `https://artofproblemsolving.com/wiki/index.php/${y}_AMC_8_Problems/Problem_${n}`;
 const lessonOf = topic => LES.findIndex(l => l.id === topic);
 const topicName = t => { const l = LES[lessonOf(t)]; return l ? `${l.emoji} ${l.title}` : "🧩 Logic & puzzles"; };
-const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
+// 🧩 2026-12-23: if another copy of this app (second tab, second tap) saved meanwhile, keep its answers too instead of overwriting them
+const evKey = e => e && e.ts ? `${e.ts}|${e.m || ""}|${e.t || ""}|${e.q || ""}` : JSON.stringify(e);
+const mergeP = (a, b) => { if (!b || typeof b !== "object") return a; const seen = new Set(), ev = [];
+  for (const e of [].concat(b.events || [], a.events || [])) { const k = evKey(e); if (seen.has(k)) continue; seen.add(k); ev.push(e); }
+  ev.sort((x, y) => (x.ts || 0) - (y.ts || 0));
+  const ss = {}; for (const x of b.sessions || []) if (x && x.id != null) ss[x.id] = x;
+  for (const x of a.sessions || []) { if (!x || x.id == null) continue; const o = ss[x.id]; if (!o || (x.active || 0) >= (o.active || 0)) ss[x.id] = x; } // this copy wins ties (it keeps counting its own session)
+  a.events = ev.slice(-1500); a.sessions = Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300); return a; };
+const save = () => { try { let o = null; try { o = JSON.parse(localStorage.getItem(LS)); } catch (e) {} if (o) mergeP(P, o); localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
 const LES = window.AMC_LESSONS || [];
 const SCR = window.AMC_SCRATCH || {};
 P.scratch = P.scratch || {};
@@ -518,7 +543,7 @@ function lesson(i, step, mode) {
     app.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => lesson(i, 4, b.dataset.mode));
     if ($("#cpGo")) $("#cpGo").onclick = () => { if ($("#cpWhy")) { const why = $("#cpWhy").value.trim(); if (why.split(/\s+/).filter(Boolean).length < 4) { $("#cpWhyMsg").textContent = " Write at least 4 words about what went wrong."; $("#cpWhy").focus(); return; } const c = P.cp[l.id], t = c.tries[c.tries.length - 1]; t.why = why.slice(0, 200); save(); } checkpoint(i); };
     if (mode === "real") { realList(l); return; }
-    if (mode === "gym") practice([gymNext(l)].map(p => ({ ...p, from: l })), i, "gym");
+    if (mode === "gym") { const g = gymNext(l); if (!g) { $("#pr").innerHTML = `<div class="card">⏸️ <b>Every kind of problem here is paused for now.</b> You missed each one ${PAUSE_MISSES} times today. Read their solutions in your error log, then practise another chapter or the 🔀 mixed review. They come back after ${PAUSE_GAP} other problems.</div>`; return; } practice([g].map(p => ({ ...p, from: l })), i, "gym"); }
     else practice((mode === "challenge" ? l.ch : l.pr).map(p => ({ ...p, from: l })), i, mode);
   }
 }
@@ -545,17 +570,20 @@ function cpBanner(i) {
   const l = LES[i], c = P.cp[l.id] || {}, w = cpWait(l.id), read = readOf(l.id) >= 3 || PARENT;
   const best = c.best != null ? ` · best ${c.best}/${CPC.n}` : "";
   if (cpPassed(l.id)) return `<div class="card" style="background:#e3fbe9;padding:12px 16px">🏁 <b>Checkpoint passed</b> on ${c.passed} (${c.score}/${c.of || CPC.n}). ${i < LES.length - 1 ? `Lesson ${LES[i + 1].n} is open.` : ""}</div>`;
-  return `<div class="card" style="padding:12px 16px;border-color:#ff5aa5"><b>🏁 Checkpoint</b>: ${CPC.n} new problems, no hints. Pass with ${CPC.pass}/${CPC.n}${CPC.deep ? " (and 1 of the 2 deep problems)" : ""} to unlock the next chapter and earn <b>${CPC.pts} points</b>${best}.<br>
+  return `<div class="card" style="padding:12px 16px;border-color:#ff5aa5"><b>🏁 Checkpoint</b>: ${CPC.n} new problems, no hints. Pass with ${CPC.pass}/${CPC.n}${CPC.deep ? " (and 1 of the 2 deep problems)" : ""} to unlock the next chapter and earn <b>${CPC.pts} points</b>${best}. <span class="sub">It uses only kinds of problems you haven't seen today, so take it before you practise this chapter, or tomorrow.</span><br>
     ${!read ? `<span class="sub">Finish steps 1–4 of the lesson first.</span>` : w ? `<span class="sub">⏳ Review your mistakes, then try again in ${Math.ceil(w / 60000)} min (with new problems).</span>` : cpNeedsWhy(l.id) ? `<div style="margin-top:8px"><b>✍️ Before you retake it:</b> what went wrong last time? <span class="sub">(one line, e.g. "I rushed the sequence questions")</span><br><input id="cpWhy" maxlength="200" style="width:100%;padding:8px;margin-top:6px;border-radius:10px;border:2px solid #ddd;font:inherit" placeholder="Last time I..."><button class="btn go" id="cpGo" style="margin-top:8px">🏁 Take the checkpoint</button><span class="sub" id="cpWhyMsg"></span></div>` : `<button class="btn go" id="cpGo" style="margin-top:8px">🏁 Take the checkpoint</button>`}</div>`;
 }
 const seenQ = q => P.events.some(e => e.q === String(q).slice(0, 90));
 // 🚫 Never the same (Bobby 11/23): the 10 questions are all different (different wording AND, where possible, different problem types),
 // and nothing asked in any earlier checkpoint, or already seen in practice, is ever reused.
 const keyQ = t => String(t).replace(/\s+/g, " ").trim().toLowerCase().slice(0, 140);
+// 🗓️ Audit fix 2026-12-23 (Bobby "All 5"): a checkpoint uses only problems he hasn't seen TODAY in any form. The same problem with new
+// numbers counts as seen (kindOf ignores numbers), so practising one kind 9 times and then meeting it in the checkpoint no longer happens.
+const kindsSeenToday = () => new Set(P.events.filter(e => e.q && e.d === today).map(e => kindOf(e.q)));
 function cpBuild(l) {
-  const items = [], used = new Set(), tids = new Set(), asked = new Set(P.cpAsked = P.cpAsked || []);
-  const ok = q => { const k = keyQ(q); return !used.has(k) && !asked.has(k) && !seenQ(q); };
-  const add = (p, extra) => { used.add(keyQ(p.q)); if (p.tid) tids.add(p.tid); items.push({ ...p, ...extra }); return true; };
+  const items = [], used = new Set(), tids = new Set(), asked = new Set(P.cpAsked = P.cpAsked || []), todayK = kindsSeenToday(), usedK = new Set();
+  const ok = q => { const k = keyQ(q), kk = kindOf(q); return !used.has(k) && !asked.has(k) && !seenQ(q) && !todayK.has(kk) && !usedK.has(kk); };
+  const add = (p, extra) => { used.add(keyQ(p.q)); usedK.add(kindOf(p.q)); if (p.tid) tids.add(p.tid); items.push({ ...p, ...extra }); return true; };
   const fresh = (lv, extra) => { for (let pass = 0; pass < 2; pass++) for (let t = 0; t < 40; t++) { const p = GYM.makeAt ? GYM.makeAt(l.id, lv) : GYM.make(l.id);
       if (p && p.c && ok(p.q) && (pass || !p.tid || !tids.has(p.tid))) return add(p, extra); } return false; };
   const allWords = LES.flatMap(x => x.words), allMoves = LES.flatMap(x => x.moves);
@@ -574,18 +602,22 @@ function cpBuild(l) {
   const base = (typeof AD !== "undefined" && AD && AD.level) ? AD.level(l.id) : 3, cl = v => Math.max(lo, Math.min(CPC.maxLv, v));
   (light ? [base - 1, base, base, base + 1] : [base - 1, base, base, base, base + 1, base + 1]).map(cl).forEach(lv => fresh(lv, { level: lv >= 4 ? "hard" : lv >= 3 ? "medium" : "easy", kind: "apply" }));
   if (light) { fresh(CPC.maxLv, { level: "medium", kind: "deep" }); for (let t = 0; items.length < CPC.n && t < 6; t++) fresh(cl(base), { level: "medium", kind: "apply" });
-    const o = items.filter(x => x && x.c && x.c.length).slice(0, CPC.n); P.cpAsked.push(...o.map(x => keyQ(x.q))); if (P.cpAsked.length > 4000) P.cpAsked = P.cpAsked.slice(-4000); save(); return o; }
+    const o = items.filter(x => x && x.c && x.c.length).slice(0, CPC.n); if (o.length < CPC.n) return o; P.cpAsked.push(...o.map(x => keyQ(x.q))); if (P.cpAsked.length > 4000) P.cpAsked = P.cpAsked.slice(-4000); save(); return o; }
   // deep: a challenge problem never seen + a top-level generated one
   const ch = shuffle((l.ch || []).filter(p => p.c && ok(p.q)))[0];
   if (ch) add(ch, { level: "hard", kind: "deep" }); else fresh(5, { level: "hard", kind: "deep" });
   fresh(5, { level: "hard", kind: "deep" });
   for (let t = 0; items.length < 10 && t < 6; t++) fresh(4, { level: "hard", kind: "apply" }); // top up if any slot came back empty
   const out = items.filter(x => x && x.c && x.c.length).slice(0, 10);
+  if (out.length < 10) return out; // not enough problems he hasn't met today: checkpoint() asks him to come back tomorrow, nothing is used up
   P.cpAsked.push(...out.map(x => keyQ(x.q))); if (P.cpAsked.length > 4000) P.cpAsked = P.cpAsked.slice(-4000); save();
   return out;
 }
 function checkpoint(i) {
   const l = LES[i], list = cpBuild(l), ans = []; let k = 0, fast = 0, left = 0, hidAt = 0, over = false; const t0 = Date.now();
+  if (list.length < CPC.n) { // 🗓️ every kind of problem in this chapter already came up today: no try is used, no wait starts
+    app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:54px">🗓️</div><h2>Checkpoint opens tomorrow</h2><p>You've already met every kind of problem in <b>${esc(l.title)}</b> today. A checkpoint only uses problems you haven't seen today, so it can show what you really know. Come back tomorrow and it will be ready.</p><div class="row" style="justify-content:center"><button class="btn go" id="cpBack">← Back to the lesson</button></div></div>`;
+    $("#cpBack").onclick = () => lesson(i, 4); return; }
   setCtx({ screen: "test", lesson: l.id, test: true });
   // 🔒 Bobby 11/25 "make sure there is no loopholes": (1) quitting halfway counts as a try (the cooldown starts now, cleared only by a pass);
   // (2) leaving the page during a checkpoint (another tab, app, calculator, AI) voids that question; leaving twice ends the checkpoint.
@@ -630,6 +662,7 @@ function checkpoint(i) {
 }
 
 window.__amcCP = { cpBuild, checkpoint, LES }; // for automated checks
+window.__amcAudit = { save, getP: () => P, kindOf, kindsSeenToday, pausedKind, pauseAfterMiss, gymNext, PAUSE_GAP }; // tests/audit.mjs
 // ---- 🌱 Start from zero: detailed building blocks before the lesson (Ellis is learning from scratch) ----
 // Each block: idea (+ key words, picture) → 2 worked examples revealed step by step → 2 quick checks.
 // A 💡 Hints panel sits on the side (a pull-up sheet on phones): key words, remember, watch out, peek at the example, and a 🆘 nudge per check.
@@ -762,13 +795,18 @@ function examples(l, i) {
 function practice(list, i, mode) {
   setCtx({ screen: "practice:" + (mode || ""), lesson: LES[i] && LES[i].id, lessonTitle: LES[i] && LES[i].title });
   mode = mode || (i < 0 ? "mixed" : "basic");
-  let k = 0, right = 0, tries = 0, hinted = false; const t0 = Date.now(); let timerI = null;
+  let k = 0, right = 0, tries = 0, hinted = false, allPaused = false; const t0 = Date.now(); let timerI = null;
   const box = $("#pr") || app;
   const draw = () => {
     const p = list[k]; tries = 0; hinted = false; let hints = 0; const shown = Date.now(); let firstSecs = null;
     const rep = !PARENT && recentlyRight(p.q);
     const log = ok => track({ ts: Date.now(), d: today, m: mode, t: p.topic || p.from.id, lv: levelOf(p, mode), s: Math.round(firstSecs), total: Math.round((Date.now() - shown) / 1000), ok, tr: tries, h: hints, q: p.q.slice(0, 90), ...(rep ? { rep: true } : {}) });
+    const holdNext = () => { const nx = $("#nx"); if (!nx) return; const lbl = nx.textContent; let left = PAUSE_READ; nx.disabled = true; // ⏸️ read the solution first
+      const iv = setInterval(() => { if (!nx.isConnected) return clearInterval(iv); if (document.visibilityState === "visible") left--; nx.textContent = left > 0 ? `📖 Read the solution (${left} s)` : lbl; if (left <= 0) { clearInterval(iv); nx.disabled = false; } }, 1000); nx.textContent = `📖 Read the solution (${left} s)`; };
     const solution = () => `<div class="sol"><div class="solh">📝 How to solve it</div>${p.steps.map((st, n) => `<div class="step s${n}"><span class="lb">${LABELS[n]}</span><div>${esc(st)}</div></div>`).join("")}<div class="trap">⚠️ <b>Trap:</b> ${esc(p.trap)}</div>${SCR[p.from.id] ? `<div class="row" style="margin-top:8px"><button class="btn alt" data-basics="${lessonOf(p.from.id)}">🌱 Explain the basics again</button></div>` : ""}</div>`;
+    if (mode !== "gym" && pausedKind(p.q)) { // ⏸️ a paused kind in a fixed list: show how it's solved instead of asking again
+      box.innerHTML = `<div class="card"><div class="sub">Problem ${k + 1} of ${list.length} · ⏸️ paused</div><p class="q" style="margin-top:14px">${esc(p.q)}</p><div class="fb hint">⏸️ <b>This kind is paused</b> after ${PAUSE_MISSES} misses today. Read how it's solved; it won't count. The answer is <b>${LET[p.a]}. ${esc(p.c[p.a])}</b>.</div>${solution()}<div class="row"><span class="spacer"></span><button class="btn go" id="nx">${k < list.length - 1 ? "Next →" : "Finish 🎉"}</button></div></div>`;
+      holdNext(); $("#nx").onclick = () => { if (k < list.length - 1) { k++; draw(); window.scrollTo(0, 0); } else finish(); }; return; }
     box.innerHTML = `<div class="card"><div class="row" style="margin-top:0"><span class="sub">${mode === "gym" ? `♾️ Gym problem ${k + 1}${AD ? ` · <b>Level ${AD.level(p.from.id)}/5 ${LVNAME[AD.level(p.from.id)]}</b>${p._review ? " · 🔁 one you missed earlier" : ""}` : ""}` : `Problem ${k + 1} of ${list.length}`}${p.lvl === "challenge" ? ` · <b style="color:#ff5a5a">⬆️ challenge</b>` : ""}${i < 0 ? ` · from <b>${esc(p.from.emoji + " " + p.from.title)}</b>` : ""}</span><span class="spacer"></span><span class="pill">⭐ ${right}</span>${i < 0 ? `<span class="pill timer" id="tm">0:00</span>` : ""}</div>
       ${mode === "gym" ? "" : `<div class="prog"><i style="width:${k / list.length * 100}%"></i></div>`}
       <p class="q" style="margin-top:14px">${esc(p.q)}</p>
@@ -786,19 +824,19 @@ function practice(list, i, mode) {
       if (b.disabled) return; const j = +b.dataset.j; tries++; if (firstSecs === null) firstSecs = (Date.now() - shown) / 1000;
       if (j === p.a) {
         b.classList.add("right"); box.querySelectorAll("[data-j]").forEach(x => x.disabled = true);
-        const star = tries === 1 && !rep; if (star) right++; log(tries === 1); const mv = rep ? null : adRecord(p, true, star, firstSecs);
-        $("#fb").innerHTML = `${rep ? `<div class="fb hint">🔁 You already solved this one in the last few days, so it's practice only: no points or stars. New problems earn points: try the ♾️ Practice gym.</div>` : ""}<div class="fb ok">${star ? "⭐ First try! " : "✅ Got it! "}${esc(p.why)}</div>${tries > 1 ? missNote(p.q) : ""}${mv && mv.moved > 0 ? `<div class="fb ok" style="margin-top:6px">⬆️ <b>Level up!</b> ${esc(p.from.title)} is now Level ${mv.lv}/5 (${LVNAME[mv.lv]}). Harder problems are coming.</div>` : ""}${solution()}`;
-        $("#nx").style.display = ""; $("#hint").style.display = "none";
+        const star = tries === 1 && !rep; if (star) right++; log(tries === 1); const mv = rep ? null : adRecord(p, true, star, firstSecs); const paused = tries > 1 && pauseAfterMiss(p);
+        $("#fb").innerHTML = `${rep ? `<div class="fb hint">🔁 You already solved this one in the last few days, so it's practice only: no points or stars. New problems earn points: try the ♾️ Practice gym.</div>` : ""}<div class="fb ok">${star ? "⭐ First try! " : "✅ Got it! "}${esc(p.why)}</div>${tries > 1 ? missNote(p.q) : ""}${paused ? pauseHtml() : ""}${mv && mv.moved > 0 ? `<div class="fb ok" style="margin-top:6px">⬆️ <b>Level up!</b> ${esc(p.from.title)} is now Level ${mv.lv}/5 (${LVNAME[mv.lv]}). Harder problems are coming.</div>` : ""}${solution()}`;
+        $("#nx").style.display = ""; $("#hint").style.display = "none"; if (paused) holdNext();
       } else {
         b.classList.add("wrong"); b.disabled = true;
-        if (tries >= 2) { log(false); const mv = rep ? null : adRecord(p, false, false, firstSecs);
+        if (tries >= 2) { log(false); const mv = rep ? null : adRecord(p, false, false, firstSecs); const paused = pauseAfterMiss(p);
           box.querySelectorAll("[data-j]").forEach(x => x.disabled = true); box.querySelector(`[data-j="${p.a}"]`).classList.add("right");
-          $("#fb").innerHTML = `<div class="fb no">The answer is <b>${LET[p.a]}</b>. Read the steps below, then write this one in your error log. 📒${AD ? " A fresh version of this one will come back soon." : ""}</div>${missNote(p.q)}${mv && mv.moved < 0 ? `<div class="fb hint" style="margin-top:6px">⬇️ Let's build it up: ${esc(p.from.title)} goes to Level ${mv.lv}/5 for a bit.</div>` : ""}${solution()}`;
-          $("#nx").style.display = ""; $("#hint").style.display = "none";
+          $("#fb").innerHTML = `<div class="fb no">The answer is <b>${LET[p.a]}</b>. Read the steps below, then write this one in your error log. 📒${AD ? " A fresh version of this one will come back soon." : ""}</div>${missNote(p.q)}${paused ? pauseHtml() : ""}${mv && mv.moved < 0 ? `<div class="fb hint" style="margin-top:6px">⬇️ Let's build it up: ${esc(p.from.title)} goes to Level ${mv.lv}/5 for a bit.</div>` : ""}${solution()}`;
+          $("#nx").style.display = ""; $("#hint").style.display = "none"; if (paused) holdNext();
         } else $("#fb").innerHTML = `<div class="fb no">Not quite. Try again! ${hints ? "" : "Tap 💡 for a hint."}</div>${hints ? `<div class="fb hint"><b>👀 What to notice:</b> ${esc(p.steps[0])}${hints > 1 ? `<div style="margin-top:6px"><b>🧠 The plan:</b> ${esc(p.steps[1])}</div>` : ""}</div>` : ""}`;
       }
     });
-    $("#nx").onclick = () => { if (mode === "gym") { list.push({ ...gymNext(LES[i]), from: LES[i] }); } if (k < list.length - 1) { k++; draw(); window.scrollTo(0, 0); } else finish(); };
+    $("#nx").onclick = () => { if (mode === "gym") { const g = gymNext(LES[i]); if (g) list.push({ ...g, from: LES[i] }); else allPaused = true; } if (k < list.length - 1) { k++; draw(); window.scrollTo(0, 0); } else finish(); };
   };
   const finish = () => {
     clearInterval(timerI); const secs = Math.round((Date.now() - t0) / 1000);
@@ -811,7 +849,7 @@ function practice(list, i, mode) {
     else { P.mixed.push({ date: today, score: right, of: list.length, secs }); P.mixed = P.mixed.slice(-30); }
     const of = mode === "gym" ? Math.max(answered, 1) : list.length;
     save(); if (right >= Math.ceil(of * .8) && answered) confetti();
-    const msg = mode === "gym" ? (answered ? `You did ${answered} gym problem${answered === 1 ? "" : "s"}. Every rep makes the move automatic! 💪` : "Come back any time for more reps.") : right === list.length ? "PERFECT! You're a problem-solving machine. 🤖" : right >= list.length * .6 ? "Great work! Redo your misses from the error log on Sunday." : "Every miss teaches you a trick. Look back at the power moves and try again!";
+    const msg = mode === "gym" && allPaused ? `You did ${answered} gym problem${answered === 1 ? "" : "s"}. ⏸️ Every kind of problem in this chapter is paused for now, so try another chapter or the 🔀 mixed review.` : mode === "gym" ? (answered ? `You did ${answered} gym problem${answered === 1 ? "" : "s"}. Every rep makes the move automatic! 💪` : "Come back any time for more reps.") : right === list.length ? "PERFECT! You're a problem-solving machine. 🤖" : right >= list.length * .6 ? "Great work! Redo your misses from the error log on Sunday." : "Every miss teaches you a trick. Look back at the power moves and try again!";
     box.innerHTML = `<div class="card done"><div class="big">${right === list.length ? "🏆" : right >= list.length * .6 ? "🎉" : "💪"}</div>
       ${mode === "gym" ? "" : `<div class="stars">${starStr(right, list.length)}</div>`}<p class="q">${right} / ${mode === "gym" ? answered : list.length} on the first try</p><p>${msg}</p>
       ${i < 0 ? `<p class="sub">Time: ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} · Contest pace is about 2 minutes per problem.</p>` : `<p class="sub">Best on this lesson: ${starStr(starsOf(LES[i].id))} · 📖 Tell Mom or Dad when you finish this chapter in the book!</p>`}

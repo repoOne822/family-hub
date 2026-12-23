@@ -28,6 +28,15 @@ const TYPES = BK.types, PIECES = BK.pieces, byId = Object.fromEntries(PIECES.map
 const tName = t => zh ? t.zh : t.t;
 const words = s => (String(s || "").match(/[A-Za-z0-9’']+/g) || []).length;
 const D = () => P.days[today];
+// ⏱️ Active-time clock (learning audit 2026-12-23, Bobby "All 5": the reading timer counted idle time, so readSecs ran into hours).
+// A second counts only while this page is on screen AND he touched, scrolled, clicked or typed in the last 90 s (the hub's own rule).
+// readSecs and secs are active seconds now; the old wall-clock numbers are kept as readWall and wall.
+const IDLE_MS = 90000; let lastIn = Date.now(), tickN = 0;
+["pointerdown", "keydown", "wheel", "touchstart", "scroll", "input"].forEach(e => window.addEventListener(e, () => { lastIn = Date.now(); }, { passive: true, capture: true }));
+window.addEventListener("pointermove", () => { if (Date.now() - lastIn > 3000) lastIn = Date.now(); }, { passive: true, capture: true });
+const activeNow = () => document.visibilityState === "visible" && Date.now() - lastIn < IDLE_MS;
+setInterval(() => { const d = D(); if (PARENT || !d || d.stage === "done" || !activeNow()) return;
+  d.act = (d.act || 0) + 1; if (d.stage === "read") d.ract = (d.ract || 0) + 1; if (++tickN % 5 === 0) save(); }, 1000);
 
 // ---------- voice (Jonah): natural voice when the hub has it, else the device voice ----------
 let HV = null;
@@ -89,10 +98,10 @@ function readView() {
     ${artHtml(p)}${p.intro ? `<p class="intro">${esc(p.intro)}</p>` : ""}${glossHtml(p)}<div style="margin-top:14px">${storyHtml(p)}</div>${srcHtml(p)}
     <button class="btn go" id="go" disabled>${L("I finished reading → questions", "读完了 → 去答题")}</button><div class="sub" id="wait"></div></div>`;
   const go = document.getElementById("go"), wait = document.getElementById("wait");
-  const tick = () => { const left = need - Math.floor((Date.now() - (d.rs || Date.now())) / 1000);
+  const tick = () => { const left = need - (d.ract || 0); // active reading seconds, so leaving the screen doesn't run it down
     if (left <= 0) { go.disabled = false; wait.textContent = ""; clearInterval(iv); } else wait.textContent = L(`Read carefully. The questions open in ${left} s.`, `认真读。${left} 秒后可以答题。`); };
   const iv = setInterval(tick, 1000); tick();
-  go.onclick = () => { clearInterval(iv); d.stage = "q"; d.readSecs = Math.round((Date.now() - d.rs) / 1000); save(); window.scrollTo(0, 0); quiz(); };
+  go.onclick = () => { clearInterval(iv); d.stage = "q"; d.readSecs = d.ract || 0; d.readWall = Math.round((Date.now() - d.rs) / 1000); save(); window.scrollTo(0, 0); quiz(); };
 }
 function jonahPage() {
   const d = D(), p = byId[d.id], n = p.paras.length, i = Math.min(d.page || 0, n - 1);
@@ -103,7 +112,7 @@ function jonahPage() {
     <div class="sub" style="text-align:center">${L(`Page ${i + 1} of ${n}. Point to each word as you read.`, `第 ${i + 1} / ${n} 页。读的时候指着每个字。`)}</div></div>`;
   document.getElementById("hear").onclick = () => say(p.paras[i]);
   const b = document.getElementById("back"); if (b) b.onclick = () => { d.page = i - 1; save(); jonahPage(); };
-  document.getElementById("next").onclick = () => { if (i < n - 1) { d.page = i + 1; save(); jonahPage(); } else { d.stage = "q"; save(); quiz(); } };
+  document.getElementById("next").onclick = () => { if (i < n - 1) { d.page = i + 1; save(); jonahPage(); } else { d.stage = "q"; d.readSecs = d.ract || 0; d.readWall = Math.round((Date.now() - (d.rs || d.t0)) / 1000); save(); quiz(); } };
 }
 function quiz() {
   const d = D(), p = byId[d.id], n = p.questions.length, seq = p.questions.map((q, k) => k).concat(d.again || []);
@@ -154,7 +163,7 @@ function writeView() {
 }
 function finish() {
   const d = D(), p = byId[d.id]; if (d.stage === "done") return doneView();
-  d.stage = "done"; d.at = new Date().toISOString(); d.secs = Math.round((Date.now() - d.t0) / 1000); P.read[p.id] = today; save();
+  d.stage = "done"; d.at = new Date().toISOString(); d.secs = d.act || 0; d.wall = Math.round((Date.now() - d.t0) / 1000); P.read[p.id] = today; save();
   const n = p.questions.length, most = d.first >= Math.ceil(n * 0.6);
   award(`day:${today}`, most ? 10 : 5, `📖 Read "${p.title}" (${d.first}/${n} first try)`, `📖 读完《${p.title}》（一次答对 ${d.first}/${n}）`);
   if (p.write && d.wwords >= (p.write.min_words || 15) && d.wmist === 0) { d.strong = true; save(); award(`write:${today}`, 5, "📖 Written answer with no mistakes", "📖 书面回答没有错误"); }
@@ -181,9 +190,10 @@ function parent() {
   app.innerHTML = `<div class="top"><h1>📖 ${L("Daily Reading", "每日阅读")} · ${esc(KID[0].toUpperCase() + KID.slice(1))}</h1><span class="pill">${esc(BK.grade)}</span></div>
     <div class="card parent"><b>${L("What he picks", "他选了什么")}</b><table><tr><th>${L("Type", "类型")}</th><th>${L("Days picked", "选了几天")}</th><th>${L("Pieces left", "剩余篇数")}</th></tr>
       ${picks.map(x => `<tr><td>${x.t.icon} ${esc(tName(x.t))}</td><td>${x.n}</td><td>${x.left}${x.left <= 1 ? ` ⚠️ ${L("needs more", "需要补充")}` : ""}</td></tr>`).join("")}</table></div>
-    <div class="card parent"><b>${L("Last 14 days", "最近 14 天")}</b><table><tr><th>${L("Day", "日期")}</th><th>${L("Piece", "文章")}</th><th>${L("First try", "一次答对")}</th><th>${L("Minutes", "分钟")}</th>${LITTLE ? "" : `<th>${L("His written answer", "他的书面回答")}</th>`}</tr>
+    <div class="card parent"><b>${L("Last 14 days", "最近 14 天")}</b><table><tr><th>${L("Day", "日期")}</th><th>${L("Piece", "文章")}</th><th>${L("First try", "一次答对")}</th><th>${L("Active min", "专注分钟")}</th>${LITTLE ? "" : `<th>${L("His written answer", "他的书面回答")}</th>`}</tr>
       ${days.length ? days.map(([k, v]) => { const p = byId[v.id] || { title: v.id, questions: [] };
         return `<tr><td>${k}</td><td>${(tById[v.type] || {}).icon || ""} ${esc(p.title)}${v.stage === "done" ? "" : ` (${L("not finished", "没做完")})`}</td><td>${v.stage === "done" ? `${v.first}/${p.questions.length}` : "—"}</td><td>${Math.round((v.secs || 0) / 60)}</td>${LITTLE ? "" : `<td>${v.write ? `<div class="wrote">${esc(v.write)}</div>${v.wmist ? `<small>${v.wmist} ${L("flagged", "处标记")}</small>` : v.strong ? "⭐" : ""}` : "—"}</td>`}</tr>`; }).join("") : `<tr><td colspan="5">${L("No reading yet.", "还没有阅读记录。")}</td></tr>`}</table></div>`;
 }
+window.__readAudit = { D: () => D() }; // tests/audit.mjs
 home();
 })();

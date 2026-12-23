@@ -2165,8 +2165,26 @@ async function amcGateOk(cfg, kid) {
 }
 // lets a game (e.g. the fencing app's Piste Duel lock) send him straight to his AMC lessons
 window.fhOpenApp = async (url, kid) => { if (appOpen) await appOpen(); openApp(url, kid); };
+// 🧩 2026-12-23: two copies of the AMC app (two taps, two tabs or two devices) each saved their own copy every 30 s, so the newer
+// answers kept disappearing and the fair-play check raised "history rewritten". Saves now merge the answer log instead of replacing it.
+const evKey = e => e && e.ts ? `${e.ts}|${e.m || ""}|${e.t || ""}|${e.q || ""}` : JSON.stringify(e);
+function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with both answer logs and sessions kept
+  if (!a || typeof a !== "object") return b; if (!b || typeof b !== "object") return a;
+  const seen = new Set(), ev = [];
+  for (const e of [].concat(b.events || [], a.events || [])) { const k = evKey(e); if (seen.has(k)) continue; seen.add(k); ev.push(e); }
+  ev.sort((x, y) => (x.ts || 0) - (y.ts || 0));
+  const ss = {}; for (const x of b.sessions || []) if (x && x.id != null) ss[x.id] = x;
+  for (const x of a.sessions || []) { if (!x || x.id == null) continue; const o = ss[x.id]; if (!o || (x.active || 0) >= (o.active || 0)) ss[x.id] = x; } // this copy wins ties (it keeps counting its own session)
+  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300) });
+}
+window.fhMergeAmcP = mergeAmcP;
+let appOpening = false;
 async function openApp(url, kid) {
   const cfg = APPS[url]; if (!cfg) return;
+  if (appOpening || document.getElementById("appFs")) return; // 🧩 one app at a time (a double tap used to open two copies)
+  appOpening = true; try { await openApp0(cfg, url, kid); } finally { appOpening = false; }
+}
+async function openApp0(cfg, url, kid) {
   if (!cfg.free) { // 🧠 Brain Check is never gated (it's a measurement, not a game)
     if (!(await journalGateOk(kid))) return;
     if (!(await amcGateOk(cfg, kid))) return;
@@ -2197,6 +2215,9 @@ async function openApp(url, kid) {
   const push = async () => {
     timer = null; if (preview) return;
     const out = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(pre) && !cfg.skip.includes(k) && !(cfg.skipPre || []).some(x => k.startsWith(x))) { try { out[k] = JSON.parse(localStorage.getItem(k)); } catch (e) {} } }
+    if (cfg.id === "amc") { const key = `${kid}_amc_progress`; // 🧩 keep answers another device saved meanwhile
+      try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "amc").maybeSingle(); const srv = data && data.data ? data.data[key] : null;
+        if (srv && out[key]) { const m = mergeAmcP(out[key], srv); if ((m.events || []).length !== (out[key].events || []).length || (m.sessions || []).length !== (out[key].sessions || []).length) { out[key] = m; try { localStorage.setItem(key, JSON.stringify(m)); } catch (e) {} } } } catch (e) {} }
     const at = new Date().toISOString();
     const { error } = await sb.from("app_saves").upsert({ kid, app: cfg.id, data: out, updated_at: at });
     const st = document.querySelector("#appFs .appst"); if (st) st.textContent = error ? "⚠️ " + t.appSaveErr : "☁️ " + t.appSaved;
@@ -2205,13 +2226,13 @@ async function openApp(url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261222fp1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261223au1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = bedRead ? () => {} : gameMixTrack(kid, cfg, fs);
   const stopTime = appTimeTrack(kid, cfg, fs), stopJr = bedRead ? () => {} : jrTrack(kid, fs);
   appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } };
-  fs.querySelector(".appclose").onclick = () => appOpen();
+  fs.querySelector(".appclose").onclick = () => { if (appOpen) appOpen(); }; // 🐞 a second tap while closing called null
 }
 /* ---- ⏱️ Time per subject (Bobby 2026-11-23): the hub measures every app the same way. A second counts when the app is open,
    the page is visible, and he touched, typed or scrolled in the last 90 s. Kid sessions only (not parent previews). Saved via log_app_time → app_time. ---- */
@@ -3545,15 +3566,6 @@ function kidTapIn() {
   ms.forEach(m => { const r = S.readings.find(r => r.metric === m.id && r.date === d); kidTap.counts[m.id] = r ? +r.value : 0; });
   $("#kidMode").classList.add("open");
   const el = $("#kidStage");
-  const hvP = hvLoad().catch(() => {});
-  const face = () => { el.innerHTML = `<h2>${t.howWasToday(esc(kidName(k.id)))}</h2><div class="bigfaces">${FACES.map((f, i) => `<button data-n="${i + 1}" class="${kidTap.mood === i + 1 ? "on" : ""}" aria-label="${t.faces[i]}">${f}</button>`).join("")}</div>`;
-    el.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { kidTap.mood = +b.dataset.n; b.classList.add("on"); setTimeout(kt ? rate : ms.length ? did : save, 180); }); };
-  // rate myself: honest answers are the point, so there are no points for picking 😀
-  const rate = () => { const zh = lang === "zh"; el.innerHTML = `<h2>${zh ? "今天你做得怎么样？" : "How did you do today?"}</h2><div class="meta" style="text-align:center;margin-top:-10px;margin-bottom:12px">${zh ? "说实话就好，没有对错。" : "Be honest. There's no wrong answer."}</div>
-    ${kt.map(([key, en, z]) => `<div style="margin:10px 0"><div style="font-weight:600;margin-bottom:6px">${zh ? z : en}</div><div class="chips">${[[2, "😀", zh ? "做到了" : "Yes"], [1, "😐", zh ? "有一点" : "Sort of"], [0, "😕", zh ? "今天没有" : "Not today"]].map(([n, f, l]) => `<button class="chipbtn ${kidTap.traits[key] === n ? "on" : ""}" data-tr="${key}" data-n="${n}"><span>${f}</span> ${l}</button>`).join("")}</div></div>`).join("")}
-    <div style="text-align:center;margin-top:14px"><button class="btn primary" id="kidRateNext">${zh ? "下一步" : "Next"} →</button></div>`;
-    el.querySelectorAll("[data-tr]").forEach(b => b.onclick = () => { const key = b.dataset.tr, n = +b.dataset.n; if (kidTap.traits[key] === n) delete kidTap.traits[key]; else kidTap.traits[key] = n; rate(); });
-    $("#kidRateNext").onclick = () => (ms.length ? did() : save()); };
   // ✅ Bobby 11/25: habits the apps can see are checked from the app data (no tapping them on trust); the rest open after 5 PM
   const hv = {}; // metric id -> { ok, why }
   const hvLoad = async () => { const R = HABIT_VERIFY[k.id]; if (!R || preview) return;
@@ -3562,6 +3574,15 @@ function kidTapIn() {
       if (po && (r.kind === "after" || r.kind === "week")) { hv[m.id] = { ok: false, kind: "parent", why: lang === "zh" ? "这周由爸爸妈妈来打卡" : "A parent marks this one this week" }; kidTap.counts[m.id] = 0; continue; }
       try { hv[m.id] = await habitCheck(k.id, Object.assign({ id: m.id }, r), R); } catch (e) { hv[m.id] = { ok: true }; }
       if (r.kind !== "after") { if (hv[m.id].ok) kidTap.counts[m.id] = Math.max(1, kidTap.counts[m.id] || 0); else if (!(kidTap.counts[m.id] > 0)) kidTap.counts[m.id] = 0; } } };
+  const hvP = hvLoad().catch(() => {}); // 🐞 2026-12-23: hvLoad is defined above now (it was called before its definition, so "How was today?" crashed since Nov 25)
+  const face = () => { el.innerHTML = `<h2>${t.howWasToday(esc(kidName(k.id)))}</h2><div class="bigfaces">${FACES.map((f, i) => `<button data-n="${i + 1}" class="${kidTap.mood === i + 1 ? "on" : ""}" aria-label="${t.faces[i]}">${f}</button>`).join("")}</div>`;
+    el.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { kidTap.mood = +b.dataset.n; b.classList.add("on"); setTimeout(kt ? rate : ms.length ? did : save, 180); }); };
+  // rate myself: honest answers are the point, so there are no points for picking 😀
+  const rate = () => { const zh = lang === "zh"; el.innerHTML = `<h2>${zh ? "今天你做得怎么样？" : "How did you do today?"}</h2><div class="meta" style="text-align:center;margin-top:-10px;margin-bottom:12px">${zh ? "说实话就好，没有对错。" : "Be honest. There's no wrong answer."}</div>
+    ${kt.map(([key, en, z]) => `<div style="margin:10px 0"><div style="font-weight:600;margin-bottom:6px">${zh ? z : en}</div><div class="chips">${[[2, "😀", zh ? "做到了" : "Yes"], [1, "😐", zh ? "有一点" : "Sort of"], [0, "😕", zh ? "今天没有" : "Not today"]].map(([n, f, l]) => `<button class="chipbtn ${kidTap.traits[key] === n ? "on" : ""}" data-tr="${key}" data-n="${n}"><span>${f}</span> ${l}</button>`).join("")}</div></div>`).join("")}
+    <div style="text-align:center;margin-top:14px"><button class="btn primary" id="kidRateNext">${zh ? "下一步" : "Next"} →</button></div>`;
+    el.querySelectorAll("[data-tr]").forEach(b => b.onclick = () => { const key = b.dataset.tr, n = +b.dataset.n; if (kidTap.traits[key] === n) delete kidTap.traits[key]; else kidTap.traits[key] = n; rate(); });
+    $("#kidRateNext").onclick = () => (ms.length ? did() : save()); };
   const did = () => hvP.then(did0);
   const did0 = () => { const zh = lang === "zh"; el.innerHTML = `<h2>${t.whatDidYouDo}</h2><div class="meta" style="text-align:center;margin-top:-10px;margin-bottom:12px">${t.tapAll}</div><div class="chips">${ms.map(m => { const n = kidTap.counts[m.id] || 0, mx = m.kid_max || 1, v = hv[m.id], auto = v && v.kind !== "after", lock = v && !v.ok && !n; return `<button class="chipbtn ${n ? "on" : ""}" data-m="${esc(m.id)}" ${auto || lock ? "disabled" : ""} style="${lock ? "opacity:.55" : ""}"><span>${esc(mKidLabel(m))}${v && v.why ? `<small style="display:block;font-weight:400;font-size:12px;opacity:.85">${esc(v.why)}</small>` : ""}</span><span class="ct">${n ? (mx > 1 ? "✓".repeat(n) : "✓") : lock ? "🔒" : ""}</span></button>`; }).join("")}</div>${Object.values(hv).some(v => v.kind !== "after") ? `<div class="meta" style="text-align:center;margin:8px 0">${zh ? "🤖 有的习惯会根据应用里的记录自动打勾。" : "🤖 Some habits check themselves from what you did in the apps."}</div>` : ""}<button class="go" id="kidSave">${t.doneBtn}</button>`;
     el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const m = ms.find(x => x.id === b.dataset.m), v = hv[m.id]; if (v && (v.kind !== "after" || !v.ok)) return; const mx = m.kid_max || 1, n = kidTap.counts[m.id] || 0; kidTap.counts[m.id] = n >= mx ? 0 : n + 1; did(); });

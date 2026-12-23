@@ -25,6 +25,17 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const award = (ref, pts, label, lz) => { try { if (window.parent !== window && window.parent.fhAward) window.parent.fhAward("grammar", ref, pts, label, lz); } catch (e) {} };
 const WAIT = 2000, N_SKILL = 6, N_FIND = 2, N_REV = 2;
+// ⏱️ Pace check (learning audit 2026-12-23, Bobby "All 5"; Ellis logged 35 s for all 10 on Dec 22): an answer tapped sooner than he could
+// have read the sentence and its choices doesn't count. He gets "Read it again" and the choices lock for 2 s. Nothing is marked wrong and
+// no points are taken; the question just waits for a real answer. Time needed: 2 s + 0.3 s a word, at least 4 s and at most 10 s.
+const wc = s => (String(s || "").match(/[A-Za-z0-9’']+/g) || []).length;
+const paceSecs = it => Math.max(4, Math.min(10, Math.round(2 + 0.3 * (wc(it.q) + wc(it.c.join(" "))))));
+function tooFast(shown, it) { if (PARENT || Date.now() - shown >= paceSecs(it) * 1000) return false;
+  const d = D(); d.fast = (d.fast || 0) + 1; save();
+  let tip = document.getElementById("gFast"); if (!tip) { tip = document.createElement("div"); tip.id = "gFast"; tip.className = "fb bad"; const card = app.querySelector(".card"); if (card) card.appendChild(tip); }
+  tip.innerHTML = "👀 " + L("<b>Read it again.</b> That was too fast to count. Read the whole sentence and every choice, then tap.", "<b>再读一遍。</b>太快了，不算。把整句和每个选项都读完再点。");
+  const btns = app.querySelectorAll(".opt, .wd"); btns.forEach(b => b.disabled = true); setTimeout(() => btns.forEach(b => { if (!b.classList.contains("wrong") && !b.classList.contains("right")) b.disabled = false; }), WAIT);
+  return true; }
 
 const SK = TR.skills, skById = Object.fromEntries(SK.map(s => [s.id, s]));
 const ITEMS = {}; SK.forEach(s => s.items.forEach((it, i) => { ITEMS[`${s.id}:${i}`] = { id: `${s.id}:${i}`, sk: s.id, q: it[0], c: it[1], a: it[2], why: it[3], blank: it[0].includes("___") }; }));
@@ -96,7 +107,7 @@ function viewQ() {
     <div class="readme">👀 ${L("Read the whole sentence first…", "先把整句读完……")}</div><div id="fb"></div></div>`;
   const shown = Date.now();
   setTimeout(() => { app.querySelectorAll(".opt").forEach(b => b.disabled = false); const r = app.querySelector(".readme"); if (r) r.remove(); }, WAIT);
-  app.querySelectorAll(".opt").forEach(b => b.onclick = () => answer(step, it, +b.dataset.k === it.a, b, shown));
+  app.querySelectorAll(".opt").forEach(b => b.onclick = () => { if (tooFast(shown, it)) return; answer(step, it, +b.dataset.k === it.a, b, shown); });
 }
 function viewFind(step, it, bar) {
   // the sentence with one wrong option dropped in; he taps the wrong part, then picks the fix
@@ -109,6 +120,7 @@ function viewFind(step, it, bar) {
   const shown = Date.now();
   setTimeout(() => { app.querySelectorAll(".wd").forEach(b => b.disabled = false); const r = app.querySelector(".readme"); if (r) r.remove(); }, WAIT);
   app.querySelectorAll(".wd").forEach(b => b.onclick = () => {
+    if (tooFast(shown, it)) return;
     const k = +b.dataset.k, ok = !!parts[k].bad;
     app.querySelectorAll(".wd").forEach(x => x.disabled = true);
     if (!ok) { b.classList.add("wrong"); app.querySelector(`.wd[data-k="${parts.findIndex(p => p.bad)}"]`).classList.add("right");
@@ -127,7 +139,6 @@ function answer(step, it, ok, btn, shown) {
 }
 function showWhy(step, it, ok, html, shown) {
   const d = D(); d.tried = d.tried || {}; const firstTime = !d.tried[step.id];
-  if (Date.now() - shown < 3500) d.fast++;
   if (firstTime) { // first try on this question today: counts for the score and for the skill
     const s = P.seen[it.id] || (P.seen[it.id] = { n: 0, ok: 0, streak: 0 }); s.n++; if (ok) { s.ok++; s.streak++; } else s.streak = 0; s.last = today;
     const st = skSt(it.sk); st.n++; if (ok) st.ok++; st.last = st.last.concat([ok ? 1 : 0]).slice(-10);
@@ -157,7 +168,7 @@ function viewDone() {
     <p class="big">${L("First try", "一次答对")}: <b>${d.first}/${total}</b>${d.first >= 8 ? ` · ⭐ ${L("bonus points", "奖励分")}` : ""}</p>
     ${d.newPass ? `<p class="big">🏅 ${L("Skill passed", "技能通过")}: <b>${esc(skById[d.newPass].t)}</b>. ${allPassed() ? L("You passed every skill!", "所有技能都通过了！") : L(`Next up: ${nx.t}`, `下一个：${nx.zh || nx.t}`)}</p>`
       : st.passed ? "" : `<p>${L(`This skill: ${last10} of your last ${Math.min(10, st.last.length)} right first try. Pass it with 9 of 10 (after at least 10 questions).`, `这个技能：最近 ${Math.min(10, st.last.length)} 题一次答对 ${last10} 题。答够 10 题、最近 10 题对 9 题就通过。`)}</p>`}
-    ${d.fast >= 4 ? `<p class="warnp">⚡ ${L("You answered a lot of these very fast. Tomorrow, read each sentence all the way to the end before you tap.", "今天很多题答得太快了。明天每句话读到最后再点。")}</p>` : ""}
+    ${d.fast >= 4 ? `<p class="warnp">⚡ ${L("You tapped a lot of these before reading them. Tomorrow, read each sentence all the way to the end before you tap.", "今天很多题答得太快了。明天每句话读到最后再点。")}</p>` : ""}
     <p class="sub">${L("Come back tomorrow for the next 10.", "明天再来做下一组 10 题。")}</p></div>${pastHtml()}`;
 }
 function viewParent() {
@@ -167,7 +178,8 @@ function viewParent() {
       ${SK.map(s => { const st = P.sk[s.id]; return `<tr><td>${st && st.passed ? "🏅" : s === curSkill() ? "▶" : ""}</td><td>${esc(s.t)}</td><td>${st && st.n ? `${st.ok}/${st.n}` : "—"}</td><td>${st && st.last.length ? `${st.last.filter(Boolean).length}/${st.last.length}` : "—"}</td></tr>`; }).join("")}</table></div>
     <div class="card parent"><b>${L("Last 14 days", "最近 14 天")}</b><table><tr><th>${L("Day", "日期")}</th><th>${L("Done", "完成")}</th><th>${L("First try", "一次答对")}</th><th>${L("Skill", "技能")}</th><th>${L("Too fast", "太快")}</th><th>${L("Minutes", "分钟")}</th></tr>
       ${days.length ? days.map(([k, v]) => `<tr><td>${k}</td><td>${v.done ? "✅" : "❌"}</td><td>${v.first}/${v.q.length}</td><td>${esc((skById[v.skill] || {}).t || v.skill)}</td><td>${v.fast || 0}</td><td>${Math.round((v.secs || 0) / 60)}</td></tr>`).join("") : `<tr><td colspan="6">${L("No days yet.", "还没有记录。")}</td></tr>`}</table>
-      <p class="sub">${L("\"Too fast\" counts answers given within 3.5 seconds of the question showing.", "“太快”是题目出现 3.5 秒内就作答的次数。")}</p></div>`;
+      <p class="sub">${L("\"Too fast\" counts taps that came before he could have read the question (2 s + 0.3 s a word, 4 to 10 s). Those taps didn't count; he had to read it and answer again. Before Dec 23 it counted answers within 3.5 s.", "“太快”是还没读完题就点的次数（2 秒 + 每个词 0.3 秒，4 到 10 秒）。这些点击不算，要读完再答。12 月 23 日以前统计的是 3.5 秒内的作答。")}</p></div>`;
 }
+window.__gramAudit = { D: () => D(), ITEMS, paceSecs }; // tests/audit.mjs
 viewHome();
 })();
