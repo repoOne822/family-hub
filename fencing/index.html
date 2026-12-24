@@ -2566,13 +2566,15 @@ function pdWinCard(frz){if(!PD)return '';const o=PD.L,I=PD.ideas||[],kept=I.filt
     out.push(`🎯 <b>One thing to sharpen:</b> ${top[1]} of ${esc(o.n)}'s touches came from his ${ta.i} <b>${ta.n}${k==='lunge'?' (lunge)':''}</b>.${habit||(k==='lunge'||k==='fleche'||k==='counter'?' '+pdPatAdvice(k,false):'')}`)}
   if(!out.length)return '';
   return `<div class="hoot pdwin" style="text-align:left;margin:8px 0"><div class="owl">🦉</div><div class="say"><b>You finished the bout. Great choices!</b>${out.map(x=>`<div style="margin-top:4px">${x}</div>`).join('')}</div></div>`}
-function pdMenu(){const quitNote=PD&&!PD.over&&PD.raw&&PD.raw.length>=3&&PD.score[1]>PD.score[0]?pdQuitNote():'';if($('pdQuitNote'))$('pdQuitNote').innerHTML=quitNote;
+function pdMenu(){const quitNote=PD&&!PD.over&&PD.raw&&PD.raw.length>=3&&(PD.score[1]>PD.score[0]||pdLevelRepeat())?pdQuitNote():'';if($('pdQuitNote'))$('pdQuitNote').innerHTML=quitNote;
   if(PD&&!PD.over&&PD.raw&&PD.raw.length>=3)perfDuel(false);document.body.classList.remove('duelfocus');clearInterval(pdTimerI);clearTimeout(pdLaterT);if(PD)PD.over=true;$('pdGame').style.display='none';$('pdPick').style.display='block';pdLevels()}
 // 🚪 Leaving a bout while behind (nightly polish 11/25): he often quits tough bouts before the loss screen, so he missed its Brave Mind reset
 // (11/26) leave card now shows the concrete counter-plan for lunge/counter, since he left at 0–2 before the pattern tip appeared
-function pdQuitNote(){const o=PD.L,frz=PD.hist.filter(h=>h.e==='freeze').length,pw=(()=>{try{return store.get('powerWord','')||'Next touch'}catch(e){return 'Next touch'}})();
+// (12/23) he left Shadow v2 at 2–2 right after its lunge scored a 2nd time (both at distance 2), so the card (and its plan) never showed: also show it when level and one move scored 2+
+function pdLevelRepeat(){return !!PD&&PD.score[0]===PD.score[1]&&PD.score[0]>=1&&Object.values(PD.oh||{}).some(v=>v>=2)}
+function pdQuitNote(){const o=PD.L,lvl=PD.score[0]===PD.score[1],frz=PD.hist.filter(h=>h.e==='freeze').length,pw=(()=>{try{return store.get('powerWord','')||'Next touch'}catch(e){return 'Next touch'}})();
   const top=Object.entries(PD.oh||{}).sort((a,b)=>b[1]-a[1])[0],ta=top&&top[1]>=2?PD_ACTS[top[0]]:null;
-  return `<div class="hoot" style="text-align:left;margin:0 0 10px"><div class="owl">🦉</div><div class="say"><b>Leaving a tough bout is OK.</b> You scored ${PD.score[0]} touch${PD.score[0]===1?'':'es'} against ${esc(o.n)}, and every touch taught you how he fences.
+  return `<div class="hoot" style="text-align:left;margin:0 0 10px"><div class="owl">🦉</div><div class="say">${lvl?`<b>${PD.score[0]}–${PD.score[1]}: you were right in it!</b> Leaving is OK.`:'<b>Leaving a tough bout is OK.</b>'} You scored ${PD.score[0]} touch${PD.score[0]===1?'':'es'} against ${esc(o.n)}, and every touch taught you how he fences.
     ${ta?`<div style="margin-top:4px">🔎 His best move was the ${ta.i} <b>${ta.n}${top[0]==='lunge'?' (lunge)':''}</b>: ${top[1]} touches.${top[0]==='lunge'||top[0]==='counter'||top[0]==='fleche'?` <b>Your plan:</b> ${pdPatAdvice(top[0],true)}`:' Make a plan for it before you try again.'}</div>`:''}
     ${frz>=3?`<div style="margin-top:4px">❄️ You froze ${frz} times. Next time pick ANY move, even a small step back. A choice beats waiting.</div>`:''}
     ${PD.score[1]-PD.score[0]>=2?`<div style="margin-top:4px">📉 Behind ${PD.score[0]}–${PD.score[1]}? It's never "way behind". It's just the <b>next touch</b>, and comebacks happen one touch at a time. <a href="#" onclick="event.preventDefault();this.closest('#pdQuitNote').innerHTML='';pdOpenBehind()">Open the "I'm way behind" Worry Buster</a></div>`:''}
