@@ -3014,6 +3014,7 @@ async function kidBoot() {
 const FH_V = (((document.querySelector('script[src*="app.js?v="]') || {}).src || "").match(/[?&]v=(\w+)/) || [])[1] || "";
 let fhNewV = "";
 const unsavedText = () => [...document.querySelectorAll("#root textarea")].some(t => t.value.trim() && t.value !== t.defaultValue);
+window.fhUnsaved = unsavedText;
 async function fhCheckNew() {
   if (!FH_V || !S.user || !isKid() || preview || document.hidden) return;
   try { const r = await fetch(`index.html?chk=${Date.now()}`, { cache: "no-store" }); if (!r.ok) return;

@@ -354,7 +354,7 @@ const $ = s => document.querySelector(s), app = $("#app");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 // 🔄 New version waiting (Dec 24: three reshuffled problems came from a page opened before the fix and left open for two hours).
 // The hub checks for a new version every few minutes; between problems (never inside a timed set, exam or checkpoint) this page takes it.
-const newVersion = () => { try { return !PARENT && window.parent !== window && window.parent.fhStale === true && !!window.parent.fhUpdateNow; } catch (e) { return false; } };
+const newVersion = () => { try { return !PARENT && window.parent !== window && window.parent.fhStale === true && !!window.parent.fhUpdateNow && !(window.parent.fhUnsaved && window.parent.fhUnsaved()); } catch (e) { return false; } };
 function takeNewVersion() { if (!newVersion()) return false; save();
   app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:54px">🔄</div><h2>Getting the newest version</h2><p>One moment. Your work is saved.</p></div>`;
   Promise.resolve().then(() => window.parent.fhUpdateNow("amc/", KID)).catch(() => false).then(ok => { if (!ok) home(); }); return true; } // it can only say no once: the hub clears the flag first
@@ -1398,7 +1398,7 @@ function planScreen() {
     app.innerHTML = `${head}<p class="sub">Topic of the day: ${s.topics.map(t => esc(topicName(t))).join(" + ")}. Read the key ideas, then ${PL_N} problems that get harder. Get 3 right in a row to move up a level. Level 5 is real AMC level.</p>${ideas}
       <div class="card"><button class="btn go" id="plRead" disabled>I've read them: start the ${PL_N} problems</button> <span class="sub" id="plReadW">Read for 30 seconds first.</span></div>`;
     const t0 = Date.now(), iv = setInterval(() => { const b = $("#plRead"); if (!b) return clearInterval(iv); const left = Math.ceil(30 * plScale()) - Math.floor((Date.now() - t0) / 1000); if (left <= 0) { b.disabled = false; $("#plReadW").textContent = ""; clearInterval(iv); } else $("#plReadW").textContent = `Read for ${left} more seconds.`; }, 500);
-    $("#plRead").onclick = () => { s.read = Date.now(); s.lad = { items: [], lv: 3, streak: 0, top: 3 }; save(); planScreen(); };
+    $("#plRead").onclick = () => { if (dayOver()) return home(); s.read = Date.now(); s.lad = { items: [], lv: 3, streak: 0, top: 3 }; save(); planScreen(); };
     return;
   }
   if (!s.ladDone) return plRun(s, "lad", head);

@@ -21,37 +21,26 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Static checks (syntax, inline scripts, secrets)
-        if: always()
         run: node tests/check.mjs
       - name: Smoke test every page
-        if: always()
         run: node tests/smoke.mjs
       - name: Learning-audit fixes (checkpoint, pause, two copies, grammar pace, reading idle)
-        if: always()
         run: node tests/audit.mjs
       - name: AMC 8 practice test and its lock
-        if: always()
         run: node tests/mock.mjs
       - name: Contest prep (daily set, fix-your-mistakes, no repeats)
-        if: always()
         run: node tests/contest.mjs
       - name: Parents' daily tracker (read-only charts)
-        if: always()
         run: node tests/daily.mjs
       - name: Ellis daily plan and full-time practice tests
-        if: always()
         run: node tests/plan.mjs
       - name: No AMC problem is ever shown twice (both boys, many days, two devices)
-        if: always()
         run: node tests/norepeat.mjs
       - name: Round 2 problem kinds are all correct (every kind, thousands of draws)
-        if: always()
         run: node tests/gym3.mjs
       - name: Round 2 checkpoints (order, same points once, fixes, wait, no repeats)
-        if: always()
         run: node tests/round2.mjs
       - name: Day starts at 5 AM, Ellis's first 10 without hints, open pages take new versions
-        if: always()
         run: node tests/day.mjs
   deploy:
     needs: test
