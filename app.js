@@ -3021,7 +3021,7 @@ async function fhCheckNew() {
     fhNewV = v; window.fhStale = !!(v && v !== FH_V && v !== tried); } catch (e) {}
 }
 window.fhUpdateNow = async (url, kid) => {
-  if (!window.fhStale) return false; window.fhStale = false;
+  if (!window.fhStale) return false; window.fhStale = false; if (unsavedText()) return false; // never over unsaved writing; the next check offers it again
   try { sessionStorage.setItem("fh_upd", fhNewV); if (url) sessionStorage.setItem("fh_reopen", JSON.stringify({ url, kid, at: Date.now() })); } catch (e) { return false; }
   try { await new Promise(r => setTimeout(r, 400)); if (window.fhFlushTime) await window.fhFlushTime(); await awardQ; if (appOpen) await appOpen(); } catch (e) {}
   location.reload(); return true;

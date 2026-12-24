@@ -10,12 +10,12 @@
   const cut = q => String(q || "").slice(0, CUT);
   const nums = q => (String(q || "").match(/\d+(?:\.\d+)?/g) || []).sort();
   const near = q => { const t = String(q || "").toLowerCase().replace(/\s+/g, " ").trim(), n = nums(t), k = ["a" + qh(t.replace(/\d+(?:\.\d+)?/g, "#")) + ":" + n.join(",")]; if (n.length >= 2) k.push("b" + n.join(",")); return k; };
-  // Problems kept for paper only (the hub must never show them). Keys only, no text, because this file is public.
-  const PAPER = { eric: ["a1vzqhuz:1,1,1,2160,2160,2160,432,5","b1,1,1,2160,2160,2160,432,5","a17z8xoe:12,3600,5","b12,3600,5","avira5f:360,40","b360,40"] };
+  // Problems kept for paper only (the hub must never show them). Only hashes, because this file is public.
+  const PAPER = { eric: ["170psm1", "1f5kvkn", "e43h1b", "1sgd8e8", "hthehi", "1wdixg0"] };
   // seen(P, q): against everything saved in his AMC progress P
   const seen = (P, q) => { if (!q || !P) return false; const n = near(q);
     if ((P.qseen || {})[qh(q)] || (P.qk || {})[qh(cut(q))] || n.some(k => (P.qn || {})[k])) return true;
-    return String(q).length >= CUT && near(cut(q)).some(k => (P.qt || {})[k]); };
-  const paper = (kid, q) => { const L = PAPER[kid]; return !!(L && L.length && near(q).some(k => L.includes(k))); };
+    return String(q).length >= CUT && near(cut(q)).some(k => (P.qt || {})[k] || (P.qn || {})[k]); };
+  const paper = (kid, q) => { const L = PAPER[kid]; return !!(L && L.length && near(q).some(k => L.includes(qh(k)))); };
   g.QKEYS = { CUT, qh, cut, nums, near, seen, paper, PAPER };
 })(typeof window !== "undefined" ? window : globalThis);
