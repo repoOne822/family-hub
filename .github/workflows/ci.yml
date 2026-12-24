@@ -42,6 +42,8 @@ jobs:
         run: node tests/round2.mjs
       - name: Day starts at 5 AM, Ellis's first 10 without hints, open pages take new versions
         run: node tests/day.mjs
+      - name: Real fencing classes count as work time, and nothing else changes
+        run: node tests/fencing.mjs
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'

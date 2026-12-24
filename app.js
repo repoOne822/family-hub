@@ -88,6 +88,7 @@ async function loadAll() {
     try { const r = await sb.from("chore_cards").select("*").eq("active", true).order("sort"); S.chore_cards = r.error ? [] : r.data || []; } catch (e) { S.chore_cards = []; } // 🧽 done cards
     try { const r = await sb.from("screen_deductions").select("*").gte("date", daysAgo(14)); S.screen_deductions = r.data || []; } catch (e) { S.screen_deductions = []; } // 📵 screen time taken off
     try { const r = await sb.from("app_saves").select("kid,data").eq("app", "mock"); S.mock = r.data || []; } catch (e) { S.mock = []; } // 📝 AMC 8 practice test
+    try { const r = await sb.from("fencing_classes").select("*").gte("date", daysAgo(14)); S.fencing_classes = r.data || []; } catch (e) { S.fencing_classes = []; } // 🤺 his real classes, entered by a parent
     S.metrics.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); S.subjects.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); return;
   }
   const tables = ["kids", "entries", "goals", "metrics", "checkins", "readings", "docs", "journal", "subjects", "feedback", "insights", "assessments", "app_saves", "roadmap_items", "parent_checks", "fencing_lessons", "askfred_sync", "fencing_results", "calendar_events", "point_ledger", "rewards", "redemptions", "weekly_exams", "allowance_payouts"];
@@ -99,6 +100,7 @@ async function loadAll() {
   if (!coachKid || !S.kids.some(k => k.id === coachKid)) coachKid = S.kids[0]?.id || null;
   try { await lnLoad(); } catch (e) { S.skill_state = S.skill_state || []; S.learn_days = S.learn_days || []; } // 📚 nightly learning model
   try { const r = await sb.from("app_time").select("*").gte("date", daysAgo(60)); S.app_time = r.data || []; } catch (e) { S.app_time = []; } // ⏱️ time per app per day
+  try { const r = await sb.from("fencing_classes").select("*").gte("date", daysAgo(60)); S.fencing_classes = r.data || []; } catch (e) { S.fencing_classes = []; } // 🤺 real fencing classes (count as work time)
   try { const r = await sb.from("kid_warnings").select("*").gte("created_at", daysAgo(30)).order("created_at", { ascending: false }); S.kid_warnings = r.data || []; } catch (e) { S.kid_warnings = []; } // ⚠️ warnings on their screens
   try { const r = await sb.from("behavior_rules").select("*").order("sort"); S.behavior_rules = r.data || []; } catch (e) { S.behavior_rules = []; } // 🤝 behavior deal
   try { const r = await sb.from("chore_cards").select("*").order("sort"); S.chore_cards = r.error ? [] : r.data || []; } catch (e) { S.chore_cards = []; } // 🧽 done cards
@@ -278,6 +280,54 @@ function route() {
   ({ daily: viewDaily, glance: viewGlance, today: viewToday, calendar: viewCalendar, rewards: viewRewards, dashboard: viewDash, learning: viewLearning, brain: viewBrain, log: viewLog, plans: () => viewDocs("plan"), reports: () => viewDocs("report"), family: viewFamily, subjects: viewSubjects, feedback: viewFeedback, performance: viewPerformance, roadmap: viewRoadmap, doc: () => viewDoc(doc) })[h]();
 }
 
+/* ---- 🤺 Real fencing classes count as work (Bobby 2026-12-24: "Count fencing as work") ----
+   A parent enters each group class or private lesson (type + minutes) on At a glance; the minutes join his work time there, in
+   "Time by subject" and in the Daily tracker, and his own page says they counted. Kids can't write to the table (row-level security).
+   Kept apart from app_time on purpose: AMC minutes, points, game locks and the 15-minute Piste Duel limit don't use it. ---- */
+const FC_KIDS = ["ellis"], FC_KIND = { group: ["Group class", "集体课"], private: ["Private lesson", "私教课"] }, FC_MIN = 15, FC_MAX = 240, FC_BACK = 7;
+const fcKind = k => (FC_KIND[k] || [k, k])[lang === "zh" ? 1 : 0];
+const fcRows = (kid, d) => (S.fencing_classes || []).filter(x => x.kid === kid && (!d || x.date === d)).sort((a, b) => b.date.localeCompare(a.date) || a.kind.localeCompare(b.kind));
+const fcSecs = (kid, d) => fcRows(kid, d).reduce((a, x) => a + (+x.minutes || 0) * 60, 0);
+const fcLast = (kid, kind) => { const r = fcRows(kid).find(x => x.kind === kind); return r ? r.minutes : ""; }; // length of his last class of this type, to save typing
+const fcDraft = {}; // what a parent has picked or typed but not added yet, kept when the page redraws itself (same day only)
+const fcDate = d => d === today() ? (lang === "zh" ? "今天" : "Today") : fmtDate(d);
+function fcParentHtml(k) {
+  if (!FC_KIDS.includes(k.id)) return "";
+  const L = (en, z) => lang === "zh" ? z : en, d = today(), list = fcRows(k.id).filter(x => x.date >= daysAgo(FC_BACK)), dr = fcDraft[k.id] && fcDraft[k.id].on === d ? fcDraft[k.id] : { kind: "group", minutes: fcLast(k.id, "group"), date: d };
+  return `<div style="padding:12px 0;border-top:1px solid #0000000d;font-size:18px;line-height:1.4">🤺 <b>${L("Fencing class", "击剑课")}</b> <span style="font-size:14px;color:#666">${L("counts as work", "算学习时间")}</span>
+    ${list.map(x => `<div style="font-size:16px;margin-top:4px">✅ ${fcDate(x.date)} · ${esc(fcKind(x.kind))} · ${hm(x.minutes * 60)} <button class="x" data-fcdel="${esc(x.id)}" title="${T().del}" aria-label="${T().del}" style="opacity:.75;font-size:18px;padding:4px 10px">×</button></div>`).join("")}
+    <form class="fcform" data-fckid="${esc(k.id)}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:16px">
+      <select name="kind" aria-label="${L("Type", "类型")}" style="flex:1;min-width:130px">${Object.keys(FC_KIND).map(x => `<option value="${x}" ${x === dr.kind ? "selected" : ""}>${esc(fcKind(x))}</option>`).join("")}</select>
+      <input name="minutes" type="number" inputmode="numeric" min="${FC_MIN}" max="${FC_MAX}" step="1" required value="${esc(dr.minutes)}" placeholder="${L("min", "分钟")}" aria-label="${L("Minutes", "分钟")}" style="width:84px">
+      <input name="date" type="date" required value="${esc(dr.date)}" min="${daysAgo(FC_BACK)}" max="${d}" aria-label="${L("Date", "日期")}" style="flex:1;min-width:140px">
+      <button class="btn sm primary">${L("Add class", "添加")}</button></form></div>`;
+}
+function fcKidHtml(k) { // his own page: today's classes counted
+  const s = fcSecs(k.id, today()); if (!FC_KIDS.includes(k.id) || !s) return "";
+  const zh = lang === "zh";
+  return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">🤺</div><div style="flex:1"><b>${zh ? `今天的击剑课算学习时间：${hm(s)}` : `Fencing counted as work today: ${hm(s)}`}</b><div class="meta">${fcRows(k.id, today()).map(x => `${esc(fcKind(x.kind))} ${hm(x.minutes * 60)}`).join(" · ")}</div></div></div></div>`;
+}
+["input", "change"].forEach(ev => document.addEventListener(ev, e => {
+  const f = e.target.closest && e.target.closest(".fcform"); if (!f) return; const kid = f.dataset.fckid, el = f.elements, dr = fcDraft[kid] || {};
+  if (e.target.name === "minutes") dr.typed = true;
+  if (e.target.name === "kind" && !dr.typed) el.minutes.value = fcLast(kid, el.kind.value); // minutes a parent typed stay
+  fcDraft[kid] = Object.assign(dr, { on: today(), kind: el.kind.value, minutes: el.minutes.value, date: el.date.value });
+}));
+document.addEventListener("submit", async e => {
+  const f = e.target.closest(".fcform"); if (!f) return; e.preventDefault(); if (isKid() || preview || isLocked()) return;
+  const zh = lang === "zh", fd = new FormData(f), kid = f.dataset.fckid, kind = fd.get("kind"), date = String(fd.get("date") || ""), minutes = Math.round(+fd.get("minutes"));
+  if (!(minutes >= FC_MIN && minutes <= FC_MAX)) return setStatus(zh ? `请输入 ${FC_MIN} 到 ${FC_MAX} 分钟。` : `Enter ${FC_MIN} to ${FC_MAX} minutes.`, true);
+  if (!date || date > today() || date < daysAgo(FC_BACK)) return setStatus(zh ? `只能添加今天或过去 ${FC_BACK} 天的课。` : `Pick today or one of the last ${FC_BACK} days.`, true);
+  const b = f.querySelector("button"), was = +(fcRows(kid, date).find(x => x.kind === kind) || {}).minutes || 0; b.disabled = true; // same type on the same day: the new minutes replace the old ones
+  try { await upsert("fencing_classes", { kid, date, kind, minutes }, "kid,date,kind"); delete fcDraft[kid]; b.disabled = false; await refresh(); setStatus(zh ? `已计入：${fcDate(date)} ${fcKind(kind)} ${hm(minutes * 60)}${was ? `（原来是 ${hm(was * 60)}）` : ""}` : `Counted as work: ${fcDate(date)}, ${fcKind(kind).toLowerCase()}, ${hm(minutes * 60)}${was ? ` (it said ${hm(was * 60)} before)` : ""}.`); }
+  catch (err) { b.disabled = false; setStatus(err.message, true); }
+}, true);
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-fcdel]"); if (!b) return; e.stopPropagation(); if (isKid() || preview || isLocked()) return;
+  if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = T().confirm; return; }
+  try { await del("fencing_classes", { id: b.dataset.fcdel }); refresh(); } catch (err) { setStatus(err.message, true); }
+}, true);
+
 /* ---------------- 👀 AT A GLANCE (Bobby 2026-11-26) ----------------
    "A dashboard for my wife and I … user friendly. The daily email is a bit too complicated for Abby to read."
    One card per boy, plain sentences, big text, traffic-light status. Each boy only vs his own goals; no ranking. */
@@ -286,7 +336,7 @@ const GL_MIN_JONAH = 20;
 function glanceKid(k) {
   const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today(), hr = fhHour();
   const secsOn = (day, app) => (S.app_time || []).filter(x => x.kid === k.id && x.date === day && (!app || x.app === app)).reduce((a, x) => a + (+x.secs || 0), 0);
-  const tot = secsOn(d), amc = secsOn(d, "amc"), goal = GL_AMC[k.id], minNow = Math.round(tot / 60), amcMin = Math.round(amc / 60);
+  const fc = fcSecs(k.id, d), tot = secsOn(d) + fc, amc = secsOn(d, "amc"), goal = GL_AMC[k.id], minNow = Math.round(tot / 60), amcMin = Math.round(amc / 60);
   const top = Object.entries((S.app_time || []).filter(x => x.kid === k.id && x.date === d).reduce((o, x) => (o[x.app] = (o[x.app] || 0) + (+x.secs || 0), o), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const jt = jToday(k.id), bad = jBad(k), jReq = !!k.journal_required, minW = k.journal_min_words || 250;
   const flags = (S.integrity_flags || []).filter(f => f.kid === k.id && f.status === "open" && f.points > 0 && f.severity !== "low");
@@ -330,7 +380,7 @@ function glanceKid(k) {
   const mRow = mLine ? `${mLine}<div style="margin-top:6px"><button class="btn sm" data-app="mock/" data-appkid="${k.id}">${L(mockDone(k.id) ? "See every answer and time" : "Open the test page", mockDone(k.id) ? "查看每题答案和用时" : "打开考试页面")}</button></div>` : "";
   // study line
   const studyOk = goal ? amcMin >= goal : minNow >= GL_MIN_JONAH;
-  const sLine = goal ? L(`⏱️ Studied ${hm(tot) || "0m"} today · AMC ${amcMin} of ${goal} min`, `⏱️ 今天学习 ${hm(tot) || "0 分钟"} · AMC ${amcMin} / ${goal} 分钟`)
+  const sLine = goal ? L(`⏱️ Worked ${hm(tot) || "0m"} today${fc ? ` (fencing class ${hm(fc)})` : ""} · AMC ${amcMin} of ${goal} min`, `⏱️ 今天学习 ${hm(tot) || "0 分钟"}${fc ? `（击剑课 ${hm(fc)}）` : ""} · AMC ${amcMin} / ${goal} 分钟`)
                      : L(`⏱️ Learning games today: ${hm(tot) || "0m"}`, `⏱️ 今天学习游戏 ${hm(tot) || "0 分钟"}`);
   const sBar = goal ? Math.min(100, Math.round(100 * amcMin / goal)) : Math.min(100, Math.round(100 * minNow / 60));
   // status
@@ -352,7 +402,7 @@ function glanceKid(k) {
   const days = []; for (let i = 6; i >= 0; i--) days.push(daysAgo(i));
   const dots = days.map(day => { const m = Math.round((goal ? secsOn(day, "amc") : secsOn(day)) / 60), tgt = goal || GL_MIN_JONAH, col = m >= tgt ? "#22c55e" : m > 0 ? "#facc15" : "#e5e7eb";
     const lab = day === d ? L("Today", "今天") : new Date(day + "T12:00").toLocaleDateString(zh ? "zh-CN" : "en-US", { weekday: "short" });
-    return `<div style="text-align:center;flex:1"><div title="${m} min" style="height:30px;border-radius:9px;background:${col};display:grid;place-items:center;font-weight:800;font-size:13px;color:#333">${m || ""}</div><div style="font-size:12px;color:#666;margin-top:3px">${lab}</div></div>`; }).join("");
+    return `<div style="text-align:center;flex:1"><div title="${m} min" style="height:30px;border-radius:9px;background:${col};display:grid;place-items:center;font-weight:800;font-size:13px;color:#333">${m || ""}</div><div style="font-size:12px;color:#666;margin-top:3px">${lab}</div>${fcSecs(k.id, day) ? `<div style="font-size:11px;color:#666" title="${L("Fencing class", "击剑课")}">🤺 ${hm(fcSecs(k.id, day))}</div>` : ""}</div>`; }).join("");
   const bar = (v, col) => `<div style="height:12px;border-radius:9px;background:#0000000f;overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${v}%;background:${col};border-radius:9px"></i></div>`;
   const row = (html, extra = "") => `<div style="padding:12px 0;border-top:1px solid #0000000d;font-size:18px;line-height:1.4">${html}${extra}</div>`;
   return `<div class="card glk" style="border-top:6px solid ${KCOL[k.id] || "var(--k0)"};padding:18px 18px 12px">
@@ -361,6 +411,7 @@ function glanceKid(k) {
       <span style="background:${st[3]};color:${st[4]};font-weight:800;font-size:17px;padding:8px 14px;border-radius:999px;white-space:nowrap">${st[1]} ${st[2]}</span></div>
     ${mRow ? row(mRow) : ""}${jLine ? row(jLine) : ""}${gLine ? row(gLine) : ""}${rLine ? row(rLine) : ""}
     ${row(sLine + (top.length ? `<div style="font-size:14px;color:#666">${top.map(([a, v]) => `${esc(appSubjName(k.id, a))} ${hm(v)}`).join(" · ")}</div>` : ""), bar(sBar, studyOk ? "#22c55e" : "#facc15"))}
+    ${fcParentHtml(k)}
     ${row(L(`⭐ This week: ${stars} of ${wkGoal} stars${stars >= wkGoal ? " — goal reached! 🎉" : ` · +${tdPts} today`}`, `⭐ 本周星星 ${stars} / ${wkGoal}${stars >= wkGoal ? "，目标达成！🎉" : ` · 今天 +${tdPts}`}`) + `<div style="font-size:14px;color:#666">${L(stars >= wkGoal ? "He can take the weekly exam for his $20." : `Reach ${wkGoal} to unlock the weekly exam ($20).`, stars >= wkGoal ? "他可以参加每周考试赢 $20 零花钱。" : `到 ${wkGoal} 颗星就能考试赢 $20 零花钱。`)}</div>`, bar(pct, "#6d4aff"))}
     ${kwParentHtml(k)}
     ${dealParentHtml(k)}${choreParentHtml(k)}
@@ -1069,7 +1120,8 @@ function lnRender() {
   const last = SS.reduce((m, s) => s.computed_on > m ? s.computed_on : m, "");
   const w1 = daysAgo(6), w2 = daysAgo(13), w2e = daysAgo(7);
   const sumD = (f, t, k) => LD.filter(x => x.date >= f && x.date <= t).reduce((a, x) => a + (+x[k] || 0), 0);
-  const tNow = sumD(w1, today(), "active_secs"), tPrev = sumD(w2, w2e, "active_secs");
+  const fcSum = (f, t) => fcRows(kid).filter(x => x.date >= f && x.date <= t).reduce((a, x) => a + x.minutes * 60, 0), fcNow = fcSum(w1, today()); // 🤺 classes count as time here, never in efficiency
+  const tNow = sumD(w1, today(), "active_secs") + fcNow, tPrev = sumD(w2, w2e, "active_secs") + fcSum(w2, w2e);
   const qNow = sumD(w1, today(), "attempts"), qPrev = sumD(w2, w2e, "attempts"), cNow = sumD(w1, today(), "correct"), cPrev = sumD(w2, w2e, "correct");
   // efficiency only over apps that record time (so a game without a clock doesn't inflate it)
   const timed = (f, t) => LD.filter(x => x.date >= f && x.date <= t && +x.active_secs > 0), eff = (f, t) => { const r = timed(f, t), s = r.reduce((a, x) => a + +x.active_secs, 0), c = r.reduce((a, x) => a + +x.correct, 0); return s >= 300 ? c / (s / 600) : null; };
@@ -1080,7 +1132,7 @@ function lnRender() {
   const head = `<div class="section-h"><h3>📚 ${L.title}</h3>${tabs}</div><p class="meta">${L.sub} ${last ? L.last(fmtDate(last)) : L.never} <button class="btn sm" id="lnRef" ${lnBusy ? "disabled" : ""}>${lnBusy ? L.refreshing : L.refresh}</button></p>`;
   if (!SS.some(s => s.attempts_total > 0 || s.status !== "new")) { $("#view").innerHTML = head + `<div class="coach"><p>${L.noData(name)}</p></div>`; lnWire(); return; }
   const kpis = `<div class="pfkpis lnk" style="--kc:${KC[ki % 3]}">
-    <div class="pfk"><b>${mins(tNow)}<small> min</small></b><span>⏱ ${L.k.time} · ${L.wk}<br>${L.prev(mins(tPrev) + " min")}</span></div>
+    <div class="pfk"><b>${mins(tNow)}<small> min</small></b><span>⏱ ${L.k.time} · ${L.wk}<br>${L.prev(mins(tPrev) + " min")}${fcNow ? `<br>🤺 ${lang === "zh" ? `含击剑课 ${mins(fcNow)} 分钟` : `includes ${mins(fcNow)} min of fencing class`}` : ""}</span></div>
     <div class="pfk"><b>${qNow}</b><span>✏️ ${L.k.qs} · ${L.wk}<br>${L.prev(qPrev)}</span></div>
     <div class="pfk"><b>${pc(cNow, qNow)}</b><span>🎯 ${L.k.ft}<br>${L.prev(pc(cPrev, qPrev))}</span></div>
     <div class="pfk"><b>${f1(eNow)}</b><span>⚡ ${L.k.eff}: ${L.effSub}<br>${L.prev(f1(ePrev))}</span></div>
@@ -1853,7 +1905,9 @@ function viewDaily() {
     return `<td class="dtc" style="background:${col}" title="${c.ok}/${c.n} ${L("right first try", "首答对")} (${p}%)">${c.n < 3 ? `<small>${c.ok}/${c.n}</small>` : p}</td>`; };
   // time per app
   const at = (S.app_time || []).filter(x => x.kid === kid), known = DT_APPS.map(a => a[0]).filter(a => a !== "other");
-  const timeBars = DT_APPS.map(([id, lbl, c]) => ({ label: lbl, color: c, vals: dates.map(d => at.filter(x => x.date === d && (id === "other" ? !known.includes(x.app) : x.app === id)).reduce((a, x) => a + (+x.secs || 0), 0) / 60) })).filter(b => b.vals.some(v => v));
+  const timeBars = DT_APPS.map(([id, lbl, c]) => ({ label: id === "fencing" && FC_KIDS.includes(kid) ? L("Fencing app", "击剑应用") : lbl, color: c, vals: dates.map(d => at.filter(x => x.date === d && (id === "other" ? !known.includes(x.app) : x.app === id)).reduce((a, x) => a + (+x.secs || 0), 0) / 60) }));
+  const fcV = dates.map(d => fcSecs(kid, d) / 60); timeBars.push({ label: L("Fencing class", "击剑课"), color: "#ff9f1c", vals: fcV }); // 🤺 real classes, entered by a parent
+  for (let i = timeBars.length - 1; i >= 0; i--) if (!timeBars[i].vals.some(v => v)) timeBars.splice(i, 1);
   // grammar / reading / journal
   const gD = (() => { const r = (S.grammar || []).find(x => x.kid === kid); return (r && r.data && r.data[`${kid}_grammar`] && r.data[`${kid}_grammar`].days) || {}; })();
   const rD = (() => { const r = (S.reading || []).find(x => x.kid === kid); return (r && r.data && r.data[`${kid}_reading`] && r.data[`${kid}_reading`].days) || {}; })();
@@ -1900,13 +1954,13 @@ function viewDaily() {
       ${dtLegend([["80%+", "rgba(196,245,58,.55)"], ["60–79%", "rgba(245,197,66,.55)"], [L("under 60%", "低于 60%"), "rgba(255,106,31,.6)"], [L("fewer than 3 tries (count shown)", "少于 3 题（显示题数）"), "var(--card2)"]])}
       <p class="meta">${L("The 📝 column is his practice tests combined. Hover or tap a cell for the count.", "📝 一列是模拟考合计。悬停或点一下格子看题数。")}</p>` : `<p class="meta">${L("No AMC answers in this period.", "这段时间没有 AMC 答题记录。")}</p>`}</div>
 
-  <div class="coach"><h4>🕒 ${L("Active minutes per app", "每个应用的专注分钟")}</h4>
+  <div class="coach"><h4>🕒 ${FC_KIDS.includes(kid) ? L("Work minutes: apps and fencing class", "学习分钟：应用和击剑课") : L("Active minutes per app", "每个应用的专注分钟")}</h4>
     ${timeBars.length ? dtChart(dates, { aria: "minutes", bars: timeBars, barLbl: i => String(Math.round(timeBars.reduce((a, b) => a + (b.vals[i] || 0), 0))), fmt: v => Math.round(v) + "m" }) + dtLegend(timeBars.map(b => [b.label, b.color])) : `<p class="meta">${L("No app time in this period.", "这段时间没有应用时间。")}</p>`}
-    <p class="meta">${L("Counted only while the app is on screen and he touched or typed in the last 90 seconds. Fencing includes the 15-minute Piste Duel.", "只计算应用在屏幕上、且 90 秒内有操作的时间。击剑包括每天 15 分钟的 Piste Duel。")}</p></div>
+    <p class="meta">${L("Counted only while the app is on screen and he touched or typed in the last 90 seconds. Fencing includes the 15-minute Piste Duel.", "只计算应用在屏幕上、且 90 秒内有操作的时间。击剑包括每天 15 分钟的 Piste Duel。")}${FC_KIDS.includes(kid) ? L(" Fencing class is the time a parent added on At a glance.", " 击剑课是家长在“孩子们今天怎么样”页面添加的时间。") : ""}</p></div>
 
   <div class="coach"><h4>🤺 ${L("Fencing minutes", "击剑分钟")}</h4>
-    ${fenV.some(v => v) ? dtChart(dates, { aria: "fencing", h: 140, bars: [{ label: L("Fencing", "击剑"), color: "var(--pink)", vals: fenV }], barLbl: i => fenV[i] ? String(Math.round(fenV[i])) : "", fmt: v => Math.round(v) + "m", goal: 15, goalLbl: L("15-min daily limit", "每天上限 15 分钟") }) : `<p class="meta">${L("No fencing app time in this period.", "这段时间没有击剑应用时间。")}</p>`}
-    <p class="meta">${L("Active minutes in the fencing app, including the 15-minute Piste Duel.", "击剑应用里的专注分钟，包括每天 15 分钟的 Piste Duel。")}</p></div>
+    ${fenV.some(v => v) || fcV.some(v => v) ? dtChart(dates, { aria: "fencing", h: 140, bars: [{ label: L("Fencing app", "击剑应用"), color: "var(--pink)", vals: fenV }, { label: L("Fencing class", "击剑课"), color: "#ff9f1c", vals: fcV }], barLbl: i => fenV[i] || fcV[i] ? String(Math.round(fenV[i] + fcV[i])) : "", fmt: v => Math.round(v) + "m", goal: 15, goalLbl: L("15-min Piste Duel limit", "Piste Duel 每天上限 15 分钟") }) + (fcV.some(v => v) ? dtLegend([[L("Fencing app", "击剑应用"), "var(--pink)"], [L("Fencing class", "击剑课"), "#ff9f1c"]]) : "") : `<p class="meta">${L("No fencing app time in this period.", "这段时间没有击剑应用时间。")}</p>`}
+    <p class="meta">${L("Active minutes in the fencing app, including the 15-minute Piste Duel.", "击剑应用里的专注分钟，包括每天 15 分钟的 Piste Duel。")}${FC_KIDS.includes(kid) ? L(" Class minutes are the real lessons a parent added.", " 击剑课是家长添加的真实课程时间。") : ""}</p></div>
 
   <div class="coach"><h4>📐 ${L("Grammar Gym (10 questions a day)", "语法练习（每天 10 题）")}</h4>
     ${gV.some(v => v != null) ? dtChart(dates, { aria: "grammar", h: 140, max: 10, bars: [{ label: L("Right first try", "首答对"), color: "var(--lime)", vals: gV.map(v => v || 0) }], barLbl: i => gV[i] != null ? `${gV[i]}/10` : "", fmt: v => String(Math.round(v)) }) : `<p class="meta">${L("No Grammar Gym days in this period.", "这段时间没有语法练习。")}</p>`}
@@ -2846,15 +2900,16 @@ function timePanel(kid) {
   const cell = {}; // app -> date -> secs. app_time (hub-measured) wins; older days fall back to the apps' own logs (learn_days)
   (S.learn_days || []).filter(x => x.kid === kid && days.includes(x.date) && x.active_secs > 0).forEach(x => { (cell[x.app] = cell[x.app] || {})[x.date] = x.active_secs; });
   (S.app_time || []).filter(x => x.kid === kid && days.includes(x.date)).forEach(x => { (cell[x.app] = cell[x.app] || {})[x.date] = x.secs; });
+  days.forEach(d => { const s = fcSecs(kid, d); if (s) (cell["fencing-class"] = cell["fencing-class"] || {})[d] = s; }); // 🤺 real classes count too
   const apps = Object.keys(cell).sort((a, b) => Object.values(cell[b]).reduce((s, v) => s + v, 0) - Object.values(cell[a]).reduce((s, v) => s + v, 0));
   const dl = d => { const x = new Date(d + "T12:00"); return d === today() ? (zh ? "今天" : "Today") : x.toLocaleDateString(zh ? "zh-CN" : "en-US", { weekday: "short" }); };
   const tot = d => apps.reduce((s, a) => s + (cell[a][d] || 0), 0), wk = a => days.reduce((s, d) => s + (cell[a][d] || 0), 0);
   const th = `<th style="text-align:left;padding:4px 6px">${zh ? "科目" : "Subject"}</th>${days.map(d => `<th style="padding:4px 5px;${d === today() ? "background:var(--line);border-radius:6px" : ""}">${dl(d)}</th>`).join("")}<th style="padding:4px 6px">${zh ? "7天" : "7 days"}</th>`;
-  const rows = apps.map(a => `<tr><td style="padding:4px 6px;white-space:nowrap">${esc(appSubjName(kid, a))}</td>${days.map(d => `<td style="text-align:center;padding:4px 5px;${d === today() ? "font-weight:700" : ""}">${hm(cell[a][d] || 0)}</td>`).join("")}<td style="text-align:center;font-weight:700">${hm(wk(a))}</td></tr>`).join("");
+  const rows = apps.map(a => `<tr><td style="padding:4px 6px;white-space:nowrap">${a === "fencing-class" ? (zh ? "🤺 击剑课" : "🤺 Fencing class") : esc(appSubjName(kid, a))}</td>${days.map(d => `<td style="text-align:center;padding:4px 5px;${d === today() ? "font-weight:700" : ""}">${hm(cell[a][d] || 0)}</td>`).join("")}<td style="text-align:center;font-weight:700">${hm(wk(a))}</td></tr>`).join("");
   const foot = `<tr style="border-top:2px solid var(--line)"><td style="padding:4px 6px;font-weight:700">${zh ? "合计" : "Total"}</td>${days.map(d => `<td style="text-align:center;font-weight:700;padding:4px 5px">${hm(tot(d))}</td>`).join("")}<td style="text-align:center;font-weight:800">${hm(days.reduce((s, d) => s + tot(d), 0))}</td></tr>`;
   return `<div class="goals"><h4>⏱️ ${zh ? "每天各科学习时间" : "Time by subject, per day"}</h4>
     ${apps.length ? `<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13.5px;width:100%"><tr>${th}</tr>${rows}${foot}</table></div>
-    <div class="meta" style="margin-top:4px">${zh ? "只计算真正在用的时间（90秒内有点击或输入）。11/23 之前只有部分应用有记录。" : "Counts only active time (touched or typed in the last 90 s). Before 11/23 only some apps kept time."}</div>` : `<div class="meta">${zh ? "还没有记录。" : "No time recorded yet."}</div>`}${idlePanel(kid)}</div>`;
+    <div class="meta" style="margin-top:4px">${zh ? "只计算真正在用的时间（90秒内有点击或输入）。11/23 之前只有部分应用有记录。" : "Counts only active time (touched or typed in the last 90 s). Before 11/23 only some apps kept time."}${FC_KIDS.includes(kid) ? (zh ? " 击剑课的时间由家长添加。" : " Fencing class time is what a parent added.") : ""}</div>` : `<div class="meta">${zh ? "还没有记录。" : "No time recorded yet."}</div>`}${idlePanel(kid)}</div>`;
 }
 /* ---- 🔀 Game mix (Bobby 2026-11-21): don't spend all the time on one game. Once he has played 15+ min today,
    no single game may take more than 65% of today's game time; it rests until he plays his other games a bit. Kids only, not previews. ---- */
@@ -3590,7 +3645,7 @@ function kidRender() {
         <div class="kw-streak ${g.streak ? "" : "rest"}"><span class="fire">${KI("fire", 44)}</span><div>${g.streak ? t.streak(g.streak) : t.streakRest}<div class="kw-sub" style="opacity:.7">${g.best ? KI("trophy", 16) + " " + g.best : ""}</div></div></div>
       </div>
       <div class="kw-layout"><div class="kw-main"><section id="ks-home" class="kw-sec">
-      ${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${little ? "" : sprintCardHtml(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
+      ${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${fcKidHtml(k)}${little ? "" : sprintCardHtml(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
       <section id="ks-money" class="kw-sec">${kidChallengeHtml(k)}</section>
       ${morningKidHtml(k) ? `<section id="ks-ml" class="kw-sec">${morningKidHtml(k)}</section>` : ""}
       ${DW_KIDS.includes(k.id) ? `<section id="ks-dw" class="kw-sec">${doneWellKidHtml(k)}</section>` : ""}

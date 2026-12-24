@@ -16,6 +16,7 @@ const code = [
   line("const $ = s =>"), line("const esc = s =>"), line("const today = () =>"), line("const addDays = (s, n) =>"), line("const daysAgo = n =>"),
   line("const KC = ["), line("const kidName = id =>"), line("const AMC_T = {"), line("const amcTopic = id =>"), line("const median = a =>"),
   block("function amcRep(events) {", "\nfunction amcStats"), line("const MOCK_KIDS = "),
+  line("const fmtDate = s =>"), line("const hm = s =>"), "const isKid = () => false; let preview = null; const T = () => ({ del: 'Delete', confirm: 'Sure?' });", block("const FC_KIDS = ", '["input", "change"].forEach'),
   block("let dtKid = null", "\nfunction viewFeedback"),
   "window.viewDaily = viewDaily; window.setLang = l => { lang = l; }; window.dtSet = (k, n) => { dtKid = k; if (n) dtDays = n; };"
 ].join("\n");
@@ -44,6 +45,7 @@ w.S = {
   reading: [{ kid: "ellis", data: { ellis_reading: { days: { [day(-1)]: { stage: "done", first: 3, readSecs: 860 } } } } }],
   journal: [{ kid: "ellis", date: day(-1), body: "x", words: 265, quality: 95, created_at: "a" }, { kid: "ellis", date: td, body: "x", words: 200, quality: 60, created_at: "a" }, { kid: "ellis", date: td, body: "x", words: 289, quality: 95, created_at: "b" }],
   point_ledger: [{ kid: "ellis", date: day(-1), points: 61, source: "app" }, { kid: "ellis", date: day(-1), points: -15, source: "penalty" }, { kid: "ellis", date: day(-1), points: -500, source: "spend" }],
+  fencing_classes: [{ id: "c1", kid: "ellis", date: day(-1), kind: "group", minutes: 90 }, { id: "c2", kid: "ellis", date: day(-1), kind: "private", minutes: 30 }],
   app_idle: [{ kid: "ellis", date: day(-1), kind: "idle", secs: 8303 }, { kid: "ellis", date: day(-1), kind: "away", secs: 25883 }],
   integrity_flags: [{ kid: "ellis", date: day(-1), severity: "high", status: "cleared" }, { kid: "ellis", date: day(-1), severity: "low", status: "cleared" }]
 };
@@ -54,6 +56,7 @@ ok($("#dtTabs .on") && $("#dtTabs .on").textContent === "Ellis", "opens on Ellis
 ok(/AMC 8 practice tests/.test(txt()) && [...w.document.querySelectorAll(".dttest b")].slice(0, 2).every(b => b.textContent === "9/25"), "both Dec 23 practice tests show 9/25");
 ok(w.document.querySelectorAll(".dttest.fut").length === 4, "Jan 4, 11, 18 and the Jan 23 contest show as coming");
 ok(/20\/25 answered · 40 min/.test(txt()) && /25\/25 answered · 24 min/.test(txt()), "answered count and minutes used per test");
+const titlesNow = () => [...w.document.querySelectorAll("title")].map(t => t.textContent).join("\n");
 const titles = [...w.document.querySelectorAll("title")].map(t => t.textContent);
 ok(titles.includes(`${day(-2)} · Problems: 247`) && titles.includes(`${day(-2)} · Right first try: 67%`), "a full day comes from his answer log (247 problems, 166 right = 67%), not the 7:35 PM nightly copy (189)");
 ok(titles.includes(`${day(-1)} · Problems: 57`), "the repeat and the Buddy question are left out (57, not 59)");
@@ -61,9 +64,10 @@ ok(titles.includes(`${day(-14)} · Problems: 129`) || dtDaysCheck(), "the log's 
 function dtDaysCheck() { w.dtSet("ellis", 30); w.viewDaily(); const t = [...w.document.querySelectorAll("title")].map(t => t.textContent); w.dtSet("ellis", 14); w.viewDaily(); return t.includes(`${day(-14)} · Problems: 129`); }
 ok(titles.includes(`${td} · Score: 6`) && /Latest: 6\/10 in 12 min, screen away 4 s/.test(txt()), "today's contest set 6/10");
 ok(/Factors &amp; Primes/.test(html()) && w.document.querySelectorAll(".dtheat tr").length >= 5, "topic heat map has his topics");
-ok(titles.includes(`${day(-1)} · AMC: 171m`) && titles.includes(`${day(-1)} · Fencing: 18m`) && titles.includes(`${day(-1)} · Other: 1m`), "minutes per app (AMC 171, fencing 18, other 1)");
+ok(titles.includes(`${day(-1)} · AMC: 171m`) && titles.includes(`${day(-1)} · Fencing app: 18m`) && titles.includes(`${day(-1)} · Other: 1m`), "minutes per app (AMC 171, fencing 18, other 1)");
 ok(titles.includes(`${day(-1)} · Right first try: 9`) && /9 min, ⚡3 too-fast taps/.test(txt()) && /14 min reading/.test(txt()), "grammar and reading each have a chart (9/10, 3/5)");
-ok(titles.includes(`${day(-1)} · Fencing: 18m`) && /15-min daily limit/.test(html()), "fencing has its own chart with the 15-minute line");
+ok(titles.includes(`${day(-1)} · Fencing app: 18m`) && /15-min Piste Duel limit/.test(html()), "fencing has its own chart with the 15-minute line");
+ok(titles.filter(x => x === `${day(-1)} · Fencing class: 120m`).length === 2 && /Work minutes: apps and fencing class/.test(txt()), "his real classes (90 + 30 min) are in the work-minutes chart and the fencing chart");
 ok(titles.includes(`${day(-1)} · High: 1`) && titles.includes(`${day(-1)} · Low: 1`), "flags have their own chart by severity");
 ok(w.document.querySelectorAll("#view svg").length >= 11, "a chart per category (" + w.document.querySelectorAll("#view svg").length + ")");
 ok(titles.includes(`${td} · Words: 289`) && titles.includes(`${td} · Journal score: 95`), "journal chart uses the latest entry of the day");
@@ -73,6 +77,7 @@ ok(!/onclick|<button[^>]*data-(?!dk|dn)/.test(html()), "read-only: no buttons ot
 w.dtSet("eric"); w.viewDaily();
 ok($("#dtTabs .on").textContent === "Eric" && [...w.document.querySelectorAll(".dttest b")].slice(0, 2).map(b => b.textContent).join() === "7/25,15/25", "Eric: 7/25 then 15/25");
 ok(/time not reliable/.test(txt()), "Eric's Dec 22 grammar time (old timer, ~5 hours) is marked not reliable");
+ok(!/ass: \d+m/.test(titlesNow()) && /Active minutes per app/.test(txt()), "Eric's page is unchanged: no class minutes, same chart name");
 ok(/No contest sets yet/.test(txt()), "no contest set yet shows a note, not an empty chart");
 w.dtSet("jonah"); w.viewDaily(); ok(/No AMC answers/.test(txt()), "a boy with no data shows notes, no errors");
 w.setLang("zh"); w.dtSet("ellis"); w.viewDaily(); ok(/每日追踪/.test(txt()) && /模拟考/.test(txt()), "Chinese labels");
