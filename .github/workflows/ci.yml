@@ -3,7 +3,7 @@ name: CI
 # Deploy to GitHub Pages only after the tests pass — enable by setting the repo variable PAGES_VIA_ACTIONS=true
 # and switching Settings → Pages → Source to "GitHub Actions" (see RUNBOOK.md).
 on:
-  push: { branches: [main, audit-fixes-dec23] }
+  push: { branches: [main] }
   pull_request:
   workflow_dispatch:
 permissions: { contents: read }
