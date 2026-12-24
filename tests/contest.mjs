@@ -80,7 +80,7 @@ const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, "
   for (let k = 0; k < 2; k++) { click(w, "[data-r=rushed]"); await sleep(400); [...w.document.querySelectorAll(".fixopt")].find(b => b.dataset.j === "2").click(); await sleep(30);
     const ta = w.document.querySelector(".fixnote"); ta.value = "I will slow down and read every word first"; ta.dispatchEvent(new w.Event("input")); click(w, "#fixNext"); await sleep(50); }
   const s2 = JSON.parse(w.localStorage.getItem("ellis_amc_progress")).sprint[d]; ok(s2.fixDone, "after both fixes the set counts as done");
-  click(w, "#ctHome"); await sleep(100); ok(w.document.querySelector("[data-l]"), "then his AMC lessons open");
+  click(w, "#ctHome"); await sleep(100); ok(w.document.querySelector("[data-l]") || /Today's contest training/.test(w.document.getElementById("app").textContent), "then his AMC lessons open (or, Dec 24 to Jan 21, his daily plan: tests/plan.mjs)");
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 { // never the same problem twice: the gym never repeats a problem, and seen problems never come back
   const d = new Date().toLocaleDateString("en-CA");
