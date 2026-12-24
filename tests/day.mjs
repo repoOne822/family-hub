@@ -64,7 +64,7 @@ const openGym = async (kid, n, evDay) => { const d = "2026-12-24", { w } = await
   ok(T.P.lessons.counting.gym.done === n0 + 1 && w.AMC_CTX.screen === "contest set", "left open overnight: the gym score is saved and Next goes to the new day's contest set");
   T.practice([{ ...T.gymNext(T.LES[2]), from: T.LES[2] }], 2, "gym"); await sleep(20); ok(/Hints open after 10 more/.test(w.document.getElementById("noHint").textContent), "his 10 start over for the new day");
   const q = w.__lastGym; [...w.document.querySelectorAll("[data-j]")][q.a].click(); ok(T.P.events[T.P.events.length - 1].d === "2026-12-25", "and the answers are logged on the new day"); w.close(); }
-{ const d = "2026-12-24", x = dayDone(d); x.plan = {}; const { w } = await open("amc/index.html?k=ellis", { ellis_amc_progress: x }, d + "T21:00:00Z"); const b = w.document.getElementById("plRead"); ok(!!b, "Dec 24's plan waits, not begun"); w.__shift = 18 * 3600e3; if (b) b.click(); await sleep(50);
+{ const d = "2026-12-24", x = dayDone(d); x.plan = {}; const { w } = await open("amc/index.html?k=ellis", { ellis_amc_progress: x }, d + "T21:00:00Z"); await sleep(700); const b = w.document.getElementById("plRead"); ok(!!b, "Dec 24's plan waits, not begun"); w.__shift = 18 * 3600e3; if (b) b.click(); await sleep(50);
   ok(!(w.__amcT.P.plan[d] || {}).read && w.AMC_CTX.screen === "contest set", "a plan left unopened overnight doesn't start for the old day"); w.close(); }
 // 4c. two tabs on one device, taking turns in the same gym: never the same problem
 { const A = await openGym("eric", 0), B = await openGym("eric", 0), LSK = "eric_amc_progress", seen = new Set(); let rep = 0, none = 0;
