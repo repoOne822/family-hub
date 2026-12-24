@@ -60,7 +60,7 @@ async function open(rel, seed = {}) {
   console.log(`    (after 40 problems: ${list.length}/10 fresh; after 440: ${list2.length}/10 fresh)`);
 
   // 2. pause after 3 misses
-  P.events = P.events.filter(e => e.d !== today);
+  P.events = P.events.filter(e => e.d !== today); w.localStorage.removeItem("eric_amc_progress"); // also in the saved copy: the gym reads it before each pick
   const p0 = A.gymNext(L); ok(!!p0, "gym gives a problem");
   for (let i = 0; i < 2; i++) P.events.push({ ts: ts++, d: today, m: "gym", t: L.id, ok: false, tr: 2, q: String(p0.q).slice(0, 90) });
   ok(!A.pauseAfterMiss(p0) && !A.pausedKind(p0.q), "2 misses: not paused");
