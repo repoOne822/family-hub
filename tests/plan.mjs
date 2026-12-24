@@ -79,6 +79,17 @@ for (const kid of ["ellis", "eric"]) { const t0 = Date.parse("2027-01-04T18:00:0
   if (kid === "ellis") ok(fb && fb.disabled && /hands itself in when the 40 minutes are up/.test(w.document.body.textContent), "Ellis Jan 4: hand-in stays off until 40:00");
   else ok(fb && !fb.disabled, "Eric Jan 4: early hand-in still opens once every question had 20 s");
   w.close(); }
+// ---------- Starter / Challenge sets never repeat (Dec 24: Eric "getting the same problems over and over") ----------
+{ const d = "2027-01-04", { w, errors } = await open("amc/index.html?k=eric", { eric_amc_progress: { ...doneSet(d), lessons: { factors: { read: 3 } } } }, d);
+  const A = w.__amc, l = A.LES[0], seenTwice = [];
+  A.lesson(0, 4, "basic"); await sleep(100); let P = JSON.parse(w.localStorage.getItem("eric_amc_progress"));
+  const S = w.__amcSeen, first = A.LES[0].pr.map(p => p.q);
+  ok(first.every(q => S.qSeen(q)), "first Starter visit: every problem shown is marked as seen");
+  const sets = []; for (let v = 0; v < 4; v++) { A.lesson(0, 4, v % 2 ? "challenge" : "basic"); await sleep(60); sets.push(w.document.getElementById("pr").textContent); }
+  const qsShown = []; // read the problems each visit put on screen through the seen list growing
+  P = JSON.parse(w.localStorage.getItem("eric_amc_progress")); const n = Object.keys(P.qseen || {}).length;
+  ok(n >= 5 + 3 + 5 + 3 + 5 - 1, `4 more Starter/Challenge visits each brought new problems (${n} problems marked seen)`);
+  ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 // ---------- 2 minutes left: fill every blank (contest set and practice test) ----------
 { const d = "2026-12-24", items = []; for (let i = 0; i < 10; i++) items.push({ q: `Blank check ${i} with ${i * 3 + 1} marbles?`, c: ["1", "2", "3", "4", "5"], a: 1, steps: ["Look"], topic: "counting", lv: 3, tid: "" });
   const t0 = new Date(d + "T12:00:00").getTime(), { w } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: t0 - (15 * 60000 - 90000), items, ans: { 0: 1 }, view: {}, first: {}, capped: {}, away: 0, done: false } } } }, t0);

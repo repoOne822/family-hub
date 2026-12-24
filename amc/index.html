@@ -177,7 +177,7 @@ button{font:inherit;cursor:pointer}
 <script src="../shared/adapt.js?v=20261121ad1"></script>
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
-<script src="../mock/data.js?v=20261223hr1"></script>
+<script src="../mock/data.js?v=20261224nr1"></script>
 <script src="../shared/fixit.js?v=20261223ct1"></script>
 <script>
 (() => {
@@ -558,8 +558,21 @@ function lesson(i, step, mode) {
     if ($("#cpGo")) $("#cpGo").onclick = () => { if ($("#cpWhy")) { const why = $("#cpWhy").value.trim(); if (why.split(/\s+/).filter(Boolean).length < 4) { $("#cpWhyMsg").textContent = " Write at least 4 words about what went wrong."; $("#cpWhy").focus(); return; } const c = P.cp[l.id], t = c.tries[c.tries.length - 1]; t.why = why.slice(0, 200); save(); } checkpoint(i); };
     if (mode === "real") { realList(l); return; }
     if (mode === "gym") { const g = gymNext(l); if (!g) { $("#pr").innerHTML = `<div class="card">⏸️ <b>Every kind of problem here is paused for now.</b> You missed each one ${PAUSE_MISSES} times today. Read their solutions in your error log, then practise another chapter or the 🔀 mixed review. They come back after ${PAUSE_GAP} other problems.</div>`; return; } practice([g].map(p => ({ ...p, from: l })), i, "gym"); }
-    else practice((mode === "challenge" ? l.ch : l.pr).map(p => ({ ...p, from: l })), i, mode);
+    else { const set = freshSet(l, mode); if (!set.length) { $("#pr").innerHTML = `<div class="card">No new problems could be made right now. Try the ♾️ Practice gym.</div>`; return; } practice(set.map(p => ({ ...p, from: l })), i, mode); }
   }
+}
+// 🚫 Dec 24 fix (Eric: "getting the same problems over and over"; Bobby's rule Dec 23: "dont ever generate the same question twice"):
+// the Starter (5) and Challenge (3) sets were fixed lists, so every visit showed the same problems. Now a problem he has seen is
+// swapped for a newly made one of the same chapter (easy for Starter, hard for Challenge), and everything shown is marked as seen.
+function freshSet(l, mode) {
+  const base = (mode === "challenge" ? l.ch : l.pr) || []; if (PARENT) return base;
+  const out = base.filter(p => !qSeen(p.q)), texts = new Set(out.map(p => p.q)), tids = new Set(), lv = mode === "challenge" ? 5 : 2;
+  for (let k = 0; k < 120 && out.length < base.length; k++) {
+    let c = null; try { c = GYM.makeAt ? GYM.makeAt(l.id, lv) : GYM.make(l.id); } catch (e) {}
+    if (!c || !c.q || !c.c || c.c.length < 4 || c.a < 0 || qSeen(c.q) || texts.has(c.q) || (c.tid && tids.has(c.tid) && k < 80)) continue;
+    texts.add(c.q); if (c.tid) tids.add(c.tid); out.push(mode === "challenge" ? { ...c, lvl: "challenge" } : c);
+  }
+  out.forEach(p => qMark(p.q)); save(); return out;
 }
 
 // ---- 🏁 Checkpoints (Bobby 11/23): to prove a chapter, he must pass a fresh, no-hint test that checks it from every side ----
@@ -1091,7 +1104,7 @@ P.sprint = P.sprint || {}; P.qseen = P.qseen || {};
 const qh = q => { let h = 5381; const s = String(q || "").replace(/\s+/g, " ").trim().toLowerCase(); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const RESERVED = (() => { const r = new Set(); try { Object.values((window.AMC_MOCK || {}).forms || {}).forEach(f => f.forEach(x => r.add(qh(x.q)))); } catch (e) {} return r; })();
 let evSetN = -1, evSet = new Set();
-const evHas = q => { if (evSetN !== P.events.length) { evSet = new Set(P.events.map(e => e.q).filter(Boolean)); evSetN = P.events.length; } return evSet.has(qKey(q)); };
+const evHas = q => { const tag = P.events.length + ":" + ((P.events[P.events.length - 1] || {}).ts || 0); if (evSetN !== tag) { evSet = new Set(P.events.map(e => e.q).filter(Boolean)); evSetN = tag; } return evSet.has(qKey(q)); }; // the log is capped at 1500, so the length alone stops changing
 const qSeen = q => !!P.qseen[qh(q)] || RESERVED.has(qh(q)) || evHas(q);
 const qMark = q => { if (q) P.qseen[qh(q)] = 1; };
 window.__amcSeen = { qSeen, qMark, qh, RESERVED };
