@@ -1,7 +1,7 @@
 // Family Hub — static front end. All family data lives in a private Supabase
 // database behind sign-in + row-level security. Nothing personal is in this repo.
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { STR } from "./i18n.js?v=20261224nr2";
+import { STR } from "./i18n.js?v=20261224r2a";
 import * as Pix from "./pixel.js?v=20261121r1";
 
 const SUPABASE_URL = "https://iiplawparuxicjyflhzu.supabase.co";
@@ -2425,7 +2425,9 @@ function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with 
   for (const d of Object.keys(b.sprint || {})) if (prog(b.sprint[d]) > prog(sp[d])) sp[d] = b.sprint[d]; // 🏁 contest sets and 🚫 seen problems from both copies
   const pprog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).filter(p => p.you != null).length + Object.values(x.fix || {}).filter(f => f.done).length, pl = Object.assign({}, a.plan || {});
   for (const d of Object.keys(b.plan || {})) if (pprog(b.plan[d]) > pprog(pl[d])) pl[d] = b.plan[d]; // 📅 Ellis's daily plan from both copies
-  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), qk: Object.assign({}, b.qk || {}, a.qk || {}), qn: Object.assign({}, b.qn || {}, a.qn || {}), dayPts: Object.assign({}, b.dayPts || {}, a.dayPts || {}), sprint: sp, plan: pl });
+  const cprog = x => !x ? -1 : (x.passed ? 1e6 : 0) + (x.tries || []).length, cps = {}; // 🏁 checkpoints, round 1 and round 2: a pass on either device stays a pass
+  for (const f of ["cp", "cp2"]) { cps[f] = Object.assign({}, a[f] || {}); for (const id of Object.keys(b[f] || {})) if (cprog(b[f][id]) > cprog(cps[f][id])) cps[f][id] = b[f][id]; }
+  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), qk: Object.assign({}, b.qk || {}, a.qk || {}), qn: Object.assign({}, b.qn || {}, a.qn || {}), dayPts: Object.assign({}, b.dayPts || {}, a.dayPts || {}), sprint: sp, plan: pl, cp: cps.cp, cp2: cps.cp2 });
 }
 window.fhMergeAmcP = mergeAmcP;
 let appOpening = false;
@@ -2482,7 +2484,7 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261224nr2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261224r2a${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);

@@ -174,10 +174,11 @@ button{font:inherit;cursor:pointer}
 <script src="buddy.js?v=20261121b"></script>
 <script src="gym.js?v=20261120b"></script>
 <script src="gym2.js?v=20261121ad2"></script>
+<script src="gym3.js?v=20261224r2a"></script>
 <script src="../shared/adapt.js?v=20261121ad1"></script>
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
-<script src="../mock/data.js?v=20261224nr2"></script>
+<script src="../mock/data.js?v=20261224r2a"></script>
 <script src="../shared/fixit.js?v=20261223ct1"></script>
 <script>
 (() => {
@@ -333,6 +334,8 @@ const mergeP = (a, b) => { if (!b || typeof b !== "object") return a; const seen
   if (b.sprint) { a.sprint = a.sprint || {}; for (const d of Object.keys(b.sprint)) if (prog(b.sprint[d]) > prog(a.sprint[d])) a.sprint[d] = b.sprint[d]; }
   const pprog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).filter(p => p.you != null).length + Object.values(x.fix || {}).filter(f => f.done).length;
   if (b.plan) { a.plan = a.plan || {}; for (const d of Object.keys(b.plan)) if (pprog(b.plan[d]) > pprog(a.plan[d])) a.plan[d] = b.plan[d]; }
+  const cprog = x => !x ? -1 : (x.passed ? 1e6 : 0) + (x.tries || []).length; // 🏁 checkpoints (round 1 and round 2): a pass on either device stays a pass
+  for (const f of ["cp", "cp2"]) if (b[f]) { a[f] = a[f] || {}; for (const id of Object.keys(b[f])) if (cprog(b[f][id]) > cprog(a[f][id])) a[f][id] = b[f][id]; }
   return a; };
 const save = () => { try { let o = null; try { o = JSON.parse(localStorage.getItem(LS)); } catch (e) {} if (o) mergeP(P, o); localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
 const LES = window.AMC_LESSONS || [];
@@ -476,7 +479,7 @@ function home() {
     ${todayHtml()}
     ${examsHtml()}
     <div class="row"><button class="btn pink" id="mixBtn">🔀 Mixed review (10 problems)</button>${lastMix ? `<span class="sub">Last mixed review: ${lastMix.score}/${lastMix.of} on ${lastMix.date}</span>` : `<span class="sub">Mixing chapters is how the real test feels.</span>`}</div>
-    ${CFG.checkpoints ? `<div class="card" style="padding:12px 16px"><b>🏁 Checkpoints: ${MYCH.filter(id => cpPassed(id)).length}/${MYCH.length} passed.</b> <span class="sub">Each chapter opens after you pass the one before it. ${ctOn() && today >= DAY_FROM ? esc(DAY_LINE) : "Points come only from passing checkpoints."}</span></div>` : ""}
+    ${CFG.checkpoints ? `<div class="card" style="padding:12px 16px"><b>🏁 Checkpoints: ${MYCH.filter(id => cpPassed(id)).length}/${MYCH.length} passed.</b> <span class="sub">Each chapter opens after you pass the one before it. ${ctOn() && today >= DAY_FROM ? esc(DAY_LINE) : "Points come only from passing checkpoints."}</span></div>` : ""}${r2Card()}
     <div class="grid">${LES.map((l, i) => `<button class="tile ${COLORS[i % 6]}${unlocked(i) ? "" : " locked"}" data-l="${i}">${CFG.checkpoints ? (cpPassed(l.id) ? `<span class="wk" style="background:#2fbf71;color:#fff;left:auto;right:8px">🏁 Passed</span>` : unlocked(i) ? "" : `<span class="wk" style="background:#555;color:#fff;left:auto;right:8px">🔒</span>`) : ""}${thisWeek.includes(l.n) ? `<span class="wk">This week</span>` : !CFG.chapters.includes(l.n) ? `<span class="wk" style="background:#bbb">Bonus</span>` : ""}${coachBadge(l.id)}<div class="em">${l.emoji}</div><div class="n">Lesson ${l.n}</div><div class="t">${esc(l.title)}</div><div class="z">${esc(l.zh)}</div><div class="st">${starStr(starsOf(l.id))}</div><div class="pg">${(P.lessons[l.id] || {}).chBest != null ? `⬆️ ${(P.lessons[l.id]).chBest}/3 · ` : ""}${((P.lessons[l.id] || {}).gym || {}).done ? `♾️ ${(P.lessons[l.id]).gym.done} · ` : ""}Book p. ${esc(l.pages)}</div></button>`).join("")}</div>
     ${PARENT ? `<div class="card parent"><div class="q">👨‍👩‍👦 Parent corner <span class="sub">(${CFG.name} doesn't see this section)</span></div>${CT_KIDS.includes(KID) ? `<div class="q" style="font-size:18px">🏁 Daily contest sets</div>${contestParentHtml()}` : ""}${PL_KIDS.includes(KID) ? `<div class="q" style="font-size:18px">📅 Daily plan (topic of the day + review)</div>${planParentHtml()}` : ""}${parentHistory()}</div>` : ""}
     ${!PARENT ? "" : `<div class="card parent"><div class="q">📝 Real AMC 8 tests (parents)</div><p class="sub">The truest practice: a real past test, timed at exactly 40 minutes, no calculator. Do it on AoPS (or print it), check the answer key, read the step-by-step solutions on Random Math for anything you missed, and type in your score. Start with the newer years; do one every week or two from mid-December. More years: <a href="https://www.randommath.com/past-contests/amc-8-tests-and-solutions" target="_blank" rel="noopener">Random Math archive ↗</a></p>
@@ -485,6 +488,7 @@ function home() {
         <span class="score">${t ? `<b>${t.score}/25</b> <span class="sub">${t.date}</span>${t.marks ? ` <button class="btn sm" data-review="${y}">Review</button>` : ""}` : ""}</span></div>`; }).join("")}</div>
       <p class="sub" style="margin-top:8px">Score guide: 15+ = Achievement Roll (for 6th grade and below). Honor Roll (top 5%) has needed about 18–21. Keep the answer keys away from ${CFG.name} until done. ▶ Take it here gives a timed bubble sheet; you grade it with the key.</p></div>`}`;
   wireToday();
+  if ($("#r2Go")) $("#r2Go").onclick = r2Home;
   app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => lesson(+b.dataset.l, 0));
   app.querySelectorAll("[data-take]").forEach(b => b.onclick = () => realTest(+b.dataset.take));
   app.querySelectorAll("[data-review]").forEach(b => b.onclick = () => realResults(+b.dataset.review));
@@ -608,6 +612,61 @@ function cpBanner(i) {
   return `<div class="card" style="padding:12px 16px;border-color:#ff5aa5"><b>🏁 Checkpoint</b>: ${CPC.n} new problems, no hints. Pass with ${CPC.pass}/${CPC.n}${CPC.deep ? " (and 1 of the 2 deep problems)" : ""} to unlock the next chapter and earn <b>${CPC.pts} points</b>${best}. <span class="sub">It uses only kinds of problems you haven't seen today, so take it before you practise this chapter, or tomorrow.</span><br>
     ${!read ? `<span class="sub">Finish steps 1–4 of the lesson first.</span>` : w ? `<span class="sub">⏳ Review your mistakes, then try again in ${Math.ceil(w / 60000)} min (with new problems).</span>` : cpNeedsWhy(l.id) ? `<div style="margin-top:8px"><b>✍️ Before you retake it:</b> what went wrong last time? <span class="sub">(one line, e.g. "I rushed the sequence questions")</span><br><input id="cpWhy" maxlength="200" style="width:100%;padding:8px;margin-top:6px;border-radius:10px;border:2px solid #ddd;font:inherit" placeholder="Last time I..."><button class="btn go" id="cpGo" style="margin-top:8px">🏁 Take the checkpoint</button><span class="sub" id="cpWhyMsg"></span></div>` : `<button class="btn go" id="cpGo" style="margin-top:8px">🏁 Take the checkpoint</button>`}</div>`;
 }
+// 🏁🏁 Round 2 checkpoints (Bobby 2026-12-23 "Same points", "Build round 2"): once every round 1 checkpoint is passed, each of the 14 chapters
+// gets a second, contest-level checkpoint (like AMC 8 problems 9–25), his weakest topics first. Same rules as round 1 (10 problems he has never
+// seen, no hints, 8/10 with at least 1 of the 2 deep ones, 1-hour wait and one line on what went wrong before a retake, fix-your-mistakes after,
+// answers never shown) and the same points: Eric 40 +10 for 10/10, Ellis 25 +5. Refs cp:r2:<id> / cp10:r2:<id> pay once each.
+// One round 2 chapter is open at a time; passing it opens the next one in his order.
+const R2_FIRST = { eric: ["factors", "counting", "triangles", "parity"], ellis: ["stats", "triangles", "circles", "factors"] }; // from both baseline tests and retakes, Dec 23
+const R2 = (() => { const f = R2_FIRST[KID] || [], mine = MYCH.filter(id => !f.includes(id)), rest = LES.map(l => l.id).filter(id => !f.includes(id) && !mine.includes(id)); return [...f, ...mine, ...rest]; })();
+const R2_LV = { eric: [3, 3, 4, 4, 4, 4, 5, 5], ellis: [3, 3, 3, 4, 4, 4, 4, 5] }; // 8 apply problems; the 2 deep ones are level 5
+P.cp2 = P.cp2 || {};
+const cp2Passed = id => !!(P.cp2[id] && P.cp2[id].passed);
+const r2On = () => !!CFG.checkpoints && (PARENT || MYCH.every(id => cpPassed(id)));
+const r2Open = id => { if (PARENT) return true; const k = R2.indexOf(id); return k === 0 || (k > 0 && cp2Passed(R2[k - 1])); };
+const cp2Wait = id => { const c = P.cp2[id]; if (!c || c.passed || !c.failAt) return 0; return Math.max(0, c.failAt + CPC.cool * 60e3 - Date.now()); };
+const cp2NeedsWhy = id => { if (PARENT) return false; const c = P.cp2[id]; return !!(c && !c.passed && (c.tries || []).length && !(c.tries[c.tries.length - 1] || {}).why); };
+function cp2Build(l) {
+  const items = [], tids = new Set(), asked = new Set(P.cpAsked = P.cpAsked || []), todayK = kindsSeenToday(), usedK = new Set(), used = new Set();
+  const ok = q => { const k = keyQ(q), kk = kindOf(q); return !used.has(k) && !asked.has(k) && !seenQ(q) && !qSeen(q) && !todayK.has(kk) && !usedK.has(kk); };
+  const add = (p, extra) => { used.add(keyQ(p.q)); usedK.add(kindOf(p.q)); qMark(p.q); if (p.tid) tids.add(p.tid); items.push({ ...p, ...extra }); };
+  const kinds = lv => { const all = (GYM.NEW && GYM.NEW[l.id] || []).filter(t => lv >= t.lo && lv <= t.hi); return shuffle(all.filter(t => /:r\d+$/.test(t.tid))).concat(shuffle(all.filter(t => !/:r\d+$/.test(t.tid)))); }; // round 2 kinds first
+  const fresh = (lv, extra) => {
+    for (const t of kinds(lv).filter(t => !tids.has(t.tid))) for (let n = 0; n < 12; n++) { const p = GYM.makeAt(l.id, lv, { tid: t.tid }); if (p && p.c && p.tid === t.tid && ok(p.q)) { add(p, extra); return true; } }
+    for (let n = 0; n < 60; n++) { const p = GYM.makeAt(l.id, lv); if (p && p.c && ok(p.q)) { add(p, extra); return true; } } return false; };
+  (R2_LV[KID] || R2_LV.eric).forEach(lv => fresh(lv, { level: lv >= 4 ? "hard" : "medium", kind: "apply" }));
+  const ch = shuffle((l.ch || []).filter(p => p.c && ok(p.q)))[0]; if (ch) add(ch, { level: "hard", kind: "deep" }); else fresh(5, { level: "hard", kind: "deep" });
+  fresh(5, { level: "hard", kind: "deep" });
+  for (let t = 0; items.length < 10 && t < 6; t++) fresh(4, { level: "hard", kind: "apply" });
+  const out = items.filter(x => x && x.c && x.c.length).slice(0, 10);
+  if (out.length < 10) return out; // checkpoint() then says come back tomorrow; no try is used
+  P.cpAsked.push(...out.map(x => keyQ(x.q))); if (P.cpAsked.length > 4000) P.cpAsked = P.cpAsked.slice(-4000); save();
+  return out;
+}
+const r2Card = () => !r2On() ? "" : `<div class="card" style="padding:12px 16px;border-color:#7c4dff"><b>🏁🏁 Round 2 checkpoints: ${R2.filter(cp2Passed).length}/${R2.length} passed.</b> <span class="sub">Contest-level problems, your weakest topics first. Same points as round 1.</span> <button class="btn go" id="r2Go" style="margin-left:6px">Open round 2 →</button></div>`;
+function r2Home() {
+  setCtx({ screen: "round2" }); const at = R2.find(id => !cp2Passed(id));
+  app.innerHTML = `<div class="top"><button class="btn" id="back">← Home</button><h1 style="font-size:22px">🏁🏁 Round 2 checkpoints</h1></div>
+    <div class="card"><p>You passed every round 1 checkpoint. Round 2 checks each chapter again with <b>contest-level problems</b>, like problems 9–25 on the real AMC 8. Your weakest topics come first.</p>
+    <p class="sub">10 problems you've never seen, no hints. Pass with ${CPC.pass}/10 and at least 1 of the 2 🔥 deep problems to earn <b>${CPC.pts} points</b> (+${CPC.bonus} for 10/10) and open the next one. After a miss: fix your mistakes, wait 1 hour, then try new problems. Points come from passing, so careful beats fast.</p></div>
+    <div class="grid">${R2.map(id => { const l = LES.find(x => x.id === id), c = P.cp2[id] || {}, open = r2Open(id), w = cp2Wait(id);
+      return `<button class="tile ${COLORS[LES.indexOf(l) % 6]}${open || cp2Passed(id) ? "" : " locked"}" data-r2="${id}">${cp2Passed(id) ? `<span class="wk" style="background:#2fbf71;color:#fff;left:auto;right:8px">🏁 Passed</span>` : open ? (id === at ? `<span class="wk" style="background:#7c4dff;color:#fff;left:auto;right:8px">Next</span>` : "") : `<span class="wk" style="background:#555;color:#fff;left:auto;right:8px">🔒</span>`}<div class="em">${l.emoji}</div><div class="n">Lesson ${l.n}</div><div class="t">${esc(l.title)}</div><div class="pg">${c.best != null ? `best ${c.best}/10` : ""}${w ? ` · ⏳ ${Math.ceil(w / 60000)} min` : ""}</div></button>`; }).join("")}</div>`;
+  $("#back").onclick = home;
+  app.querySelectorAll("[data-r2]").forEach(b => b.onclick = () => r2Start(b.dataset.r2));
+}
+function r2Start(id) {
+  const i = LES.findIndex(x => x.id === id), l = LES[i], c = P.cp2[id] || {}, w = cp2Wait(id), k = R2.indexOf(id);
+  if (cp2Passed(id)) { app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:54px">🏁</div><h2>Round 2 · ${esc(l.title)}: passed</h2><p>Passed on ${c.passed} (${c.score}/${c.of || 10}).</p><button class="btn go" id="r2B">← Round 2 checkpoints</button></div>`; $("#r2B").onclick = r2Home; return; }
+  if (!r2Open(id)) { const prev = LES.find(x => x.id === R2[k - 1]); app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:54px">🔒</div><h2>Round 2 · ${esc(l.title)} is locked</h2><p>Pass round 2 of <b>${esc(prev.title)}</b> first. One round 2 checkpoint opens at a time.</p><button class="btn go" id="r2B">← Round 2 checkpoints</button></div>`; $("#r2B").onclick = r2Home; return; }
+  if (P.fixq && !P.fixq.done && !PARENT) { fixPending(); return; }
+  app.innerHTML = `<div class="top"><button class="btn" id="r2B">← Round 2</button></div><div class="card" style="border-color:#7c4dff"><h2>🏁🏁 Round 2 · Lesson ${l.n}: ${esc(l.title)}</h2>
+    <p>10 contest-level problems you've never seen, no hints. Pass with ${CPC.pass}/10 and at least 1 of the 2 🔥 deep problems to earn <b>${CPC.pts} points</b>${c.best != null ? ` · best ${c.best}/10` : ""}.</p>
+    <p class="sub">Each one takes real thinking. Read the whole problem, work it on paper, check, then choose. It uses only kinds of problems you haven't met today.</p>
+    ${w ? `<p><b>⏳ Try again in ${Math.ceil(w / 60000)} min</b> (or tomorrow, if every kind of problem in this chapter already came up today), with new problems. Use the time to practise this chapter's ♾️ gym.</p>` : cp2NeedsWhy(id) ? `<div><b>✍️ Before you retake it:</b> what went wrong last time? <span class="sub">(one line, e.g. "I rushed the last three")</span><br><input id="cpWhy" maxlength="200" style="width:100%;padding:8px;margin-top:6px;border-radius:10px;border:2px solid #ddd;font:inherit" placeholder="Last time I..."><button class="btn go" id="cpGo" style="margin-top:8px">🏁 Start round 2</button><span class="sub" id="cpWhyMsg"></span></div>` : `<button class="btn go" id="cpGo">🏁 Start round 2</button>`}</div>`;
+  $("#r2B").onclick = r2Home;
+  if ($("#cpGo")) $("#cpGo").onclick = () => { if ($("#cpWhy")) { const why = $("#cpWhy").value.trim(); if (why.split(/\s+/).filter(Boolean).length < 4) { $("#cpWhyMsg").textContent = " Write at least 4 words about what went wrong."; $("#cpWhy").focus(); return; } const t = P.cp2[id].tries[P.cp2[id].tries.length - 1]; t.why = why.slice(0, 200); save(); } checkpoint(i, true); };
+}
+
 const seenQ = q => P.events.some(e => e.q === String(q).slice(0, 90));
 // 🚫 Never the same (Bobby 11/23): the 10 questions are all different (different wording AND, where possible, different problem types),
 // and nothing asked in any earlier checkpoint, or already seen in practice, is ever reused.
@@ -648,23 +707,23 @@ function cpBuild(l) {
   P.cpAsked.push(...out.map(x => keyQ(x.q))); if (P.cpAsked.length > 4000) P.cpAsked = P.cpAsked.slice(-4000); save();
   return out;
 }
-function checkpoint(i) {
-  const l = LES[i], list = cpBuild(l), ans = []; let k = 0, fast = 0, left = 0, hidAt = 0, over = false; const t0 = Date.now();
+function checkpoint(i, r2) {
+  const l = LES[i], list = r2 ? cp2Build(l) : cpBuild(l), ans = [], CS = r2 ? P.cp2 : P.cp, nm = r2 ? "Round 2 checkpoint" : "Checkpoint"; if (window.__awardLog) window.__cpList = list; /* tests only (tests/round2.mjs) */ let k = 0, fast = 0, left = 0, hidAt = 0, over = false; const t0 = Date.now();
   if (list.length < CPC.n) { // 🗓️ every kind of problem in this chapter already came up today: no try is used, no wait starts
     app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:54px">🗓️</div><h2>Checkpoint opens tomorrow</h2><p>You've already met every kind of problem in <b>${esc(l.title)}</b> today. A checkpoint only uses problems you haven't seen today, so it can show what you really know. Come back tomorrow and it will be ready.</p><div class="row" style="justify-content:center"><button class="btn go" id="cpBack">← Back to the lesson</button></div></div>`;
-    $("#cpBack").onclick = () => lesson(i, 4); return; }
+    $("#cpBack").onclick = () => (r2 ? r2Home() : lesson(i, 4)); return; }
   setCtx({ screen: "test", lesson: l.id, test: true });
   // 🔒 Bobby 11/25 "make sure there is no loopholes": (1) quitting halfway counts as a try (the cooldown starts now, cleared only by a pass);
   // (2) leaving the page during a checkpoint (another tab, app, calculator, AI) voids that question; leaving twice ends the checkpoint.
-  const c0 = P.cp[l.id] = P.cp[l.id] || { tries: [] }; if (!PARENT && !c0.passed) { c0.failAt = Date.now(); save(); }
+  const c0 = CS[l.id] = CS[l.id] || { tries: [] }; if (!PARENT && !c0.passed) { c0.failAt = Date.now(); save(); }
   const onVis = () => { if (over || PARENT) return; if (document.hidden) { hidAt = Date.now(); return; } if (!hidAt || Date.now() - hidAt < 3000) { hidAt = 0; return; }
     const away = Math.round((Date.now() - hidAt) / 1000); hidAt = 0; left++;
-    const voidQ = () => { const p = list[k]; ans.push({ j: -1, ok: false, secs: away, left: true }); track({ ts: Date.now(), d: today, m: "checkpoint", t: l.id, lv: p.level, s: away, total: away, ok: false, tr: 1, h: 0, left: 1, q: String(p.q).slice(0, 90) }); k++; };
+    const voidQ = () => { const p = list[k]; ans.push({ j: -1, ok: false, secs: away, left: true }); track({ ts: Date.now(), d: today, m: "checkpoint", ...(r2 ? { r: 2 } : {}), t: l.id, lv: p.level, s: away, total: away, ok: false, tr: 1, h: 0, left: 1, q: String(p.q).slice(0, 90) }); k++; };
     if (left >= 2) { while (k < list.length) voidQ(); save(); finish(); } else { voidQ(); save(); if (k < list.length) draw(true); else finish(); } };
   document.addEventListener("visibilitychange", onVis);
   const draw = (warn) => {
     const p = list[k], shown = Date.now();
-    app.innerHTML = `${warn ? `<div class="card" style="background:#ffe1e1;border-color:#e5484d;padding:10px 14px">🚪 <b>You left the page during the checkpoint</b>, so that question counts as wrong. Stay on this page until you finish. <b>Leaving again ends the checkpoint.</b></div>` : ""}<div class="top"><h1 style="font-size:22px">🏁 Checkpoint · ${esc(l.title)}</h1><span class="pill">${k + 1}/${list.length}</span></div>
+    app.innerHTML = `${warn ? `<div class="card" style="background:#ffe1e1;border-color:#e5484d;padding:10px 14px">🚪 <b>You left the page during the checkpoint</b>, so that question counts as wrong. Stay on this page until you finish. <b>Leaving again ends the checkpoint.</b></div>` : ""}<div class="top"><h1 style="font-size:22px">🏁 ${nm} · ${esc(l.title)}</h1><span class="pill">${k + 1}/${list.length}</span></div>
       <div class="card"><div class="sub">${p.kind === "word" || p.kind === "why" ? "🧠 Understanding" : p.kind === "deep" ? "🔥 Deep problem" : "✏️ Apply it"} · no hints · think first, then answer</div>
       <p class="q" style="margin-top:12px;white-space:pre-line">${esc(p.q)}</p><div class="ch">${p.c.map((c, j) => `<button data-j="${j}"><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div></div>`;
     app.querySelectorAll("[data-j]").forEach(b => b.onclick = () => {
@@ -673,26 +732,26 @@ function checkpoint(i) {
         fast++; let tip = app.querySelector("#cpFast"); if (!tip) { tip = document.createElement("div"); tip.id = "cpFast"; tip.className = "card"; tip.style.cssText = "background:#fff4d6;border-color:#f5b800;padding:10px 14px"; app.appendChild(tip); }
         tip.innerHTML = "👀 <b>Read it again.</b> That was too fast to count. Read the whole question, think, then pick."; return; }
       const j = +b.dataset.j, secs = Math.round(ms / 1000); ans.push({ j, ok: j === p.a, secs });
-      track({ ts: Date.now(), d: today, m: "checkpoint", t: l.id, lv: p.level, s: secs, total: secs, ok: j === p.a, tr: 1, h: 0, q: String(p.q).slice(0, 90) });
+      track({ ts: Date.now(), d: today, m: "checkpoint", ...(r2 ? { r: 2 } : {}), t: l.id, lv: p.level, s: secs, total: secs, ok: j === p.a, tr: 1, h: 0, q: String(p.q).slice(0, 90) });
       k++; save(); if (k < list.length) draw(); else finish();
     });
   };
   const finish = () => {
     over = true; document.removeEventListener("visibilitychange", onVis);
     const score = ans.filter(a => a.ok).length, deepOk = list.some((p, n) => p.kind === "deep" && ans[n].ok), pass = score >= CPC.pass && (!CPC.deep || deepOk);
-    const ni = (() => { const k = MYCH.indexOf(l.id); return k >= 0 && k < MYCH.length - 1 ? LES.findIndex(x => x.id === MYCH[k + 1]) : -1; })(); // next chapter in HIS plan
-    const c = P.cp[l.id] = P.cp[l.id] || { tries: [] }; c.tries.push({ d: today, score, of: list.length, secs: Math.round((Date.now() - t0) / 1000), fast, left });
+    const ni = r2 ? (() => { const k = R2.indexOf(l.id); return k >= 0 && k < R2.length - 1 ? LES.findIndex(x => x.id === R2[k + 1]) : -1; })() : (() => { const k = MYCH.indexOf(l.id); return k >= 0 && k < MYCH.length - 1 ? LES.findIndex(x => x.id === MYCH[k + 1]) : -1; })(); // next chapter in HIS plan (round 2: his round 2 order)
+    const c = CS[l.id] = CS[l.id] || { tries: [] }; c.tries.push({ d: today, score, of: list.length, secs: Math.round((Date.now() - t0) / 1000), fast, left });
     c.best = Math.max(c.best || 0, score);
-    if (pass) { c.passed = today; c.score = score; c.of = list.length; delete c.failAt; if (!PARENT) { hubAward(`cp:${l.id}`, CPC.pts, `AMC checkpoint passed: ${l.title}`, `AMC 关卡通过：${l.zh}`); if (score === list.length) hubAward(`cp10:${l.id}`, CPC.bonus, `AMC checkpoint perfect: ${l.title}`, `AMC 关卡满分：${l.zh}`); } confetti(); }
+    if (pass) { c.passed = today; c.score = score; c.of = list.length; delete c.failAt; if (!PARENT) { const rr = r2 ? "r2:" : "", rl = r2 ? "round 2 " : "", rz = r2 ? "第二轮" : ""; hubAward(`cp:${rr}${l.id}`, CPC.pts, `AMC ${rl}checkpoint passed: ${l.title}`, `AMC ${rz}关卡通过：${l.zh}`); if (score === list.length) hubAward(`cp10:${rr}${l.id}`, CPC.bonus, `AMC ${rl}checkpoint perfect: ${l.title}`, `AMC ${rz}关卡满分：${l.zh}`); } confetti(); }
     else c.failAt = Date.now();
-    fixQueue("checkpoint", `Checkpoint: ${l.title}`, list.map((p, n) => ({ num: n + 1, q: p.q, c: p.c, a: p.a, you: ans[n].left ? -1 : ans[n].j, steps: p.steps }))); // 🔧
+    fixQueue("checkpoint", `${nm}: ${l.title}`, list.map((p, n) => ({ num: n + 1, q: p.q, c: p.c, a: p.a, you: ans[n].left ? -1 : ans[n].j, steps: p.steps }))); // 🔧
     save();
     app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:60px">${pass ? "🏁" : "🌱"}</div><h2>${score}/${list.length}${pass ? " · Checkpoint passed!" : ""}</h2>
-      <p>${pass ? `+${CPC.pts} points${score === list.length ? ` +${CPC.bonus} perfect bonus` : ""}. ${ni >= 0 ? `Lesson ${LES[ni].n}: ${esc(LES[ni].title)} is now open.` : "That was the last chapter in your plan!"}` : `You need ${CPC.pass}/${list.length}${CPC.deep && !deepOk ? " and at least one 🔥 deep problem" : ""}. ${PARENT ? "Read every solution below, practice" : "Fix your mistakes first, then practice"} in the ♾️ gym, and try again in ${CPC.cool >= 60 ? CPC.cool / 60 + " hour" : CPC.cool + " minutes"} with new problems.`}</p></div>
+      <p>${pass ? `+${CPC.pts} points${score === list.length ? ` +${CPC.bonus} perfect bonus` : ""}. ${ni >= 0 ? `${r2 ? "Round 2 · " : ""}Lesson ${LES[ni].n}: ${esc(LES[ni].title)} is now open.` : r2 ? "That was the last round 2 checkpoint!" : "That was the last chapter in your plan!"}` : `You need ${CPC.pass}/${list.length}${CPC.deep && !deepOk ? " and at least one 🔥 deep problem" : ""}. ${PARENT ? "Read every solution below, practice" : "Fix your mistakes first, then practice"} in the ♾️ gym, and try again in ${CPC.cool >= 60 ? CPC.cool / 60 + " hour" : CPC.cool + " minutes"} with new problems.`}</p></div>
       <div class="card"><div class="q">${PARENT ? "Every question, with the full solution" : "Every question (you fix the misses yourself next)"}</div>${list.map((p, n) => `<div class="move" style="border-top:2px dashed #ddd;padding:10px 0"><b>${ans[n].ok ? "✅" : "❌"}</b><div style="flex:1;min-width:0"><div class="mm" style="white-space:pre-line">${esc(p.q)}</div>
         <div class="sub">You: ${ans[n].left ? "🚪 left the page" : `${LET[ans[n].j]}. ${esc(p.c[ans[n].j])}`}${PARENT ? ` · Answer: ${LET[p.a]}. ${esc(p.c[p.a])}` : ""}</div>${!ans[n].ok && PARENT ? `<div class="why">${(p.steps || []).map(st => esc(st)).join("<br>")}${p.trap ? `<br>⚠️ ${esc(p.trap)}` : ""}</div>` : ""}</div></div>`).join("")}
-        <div class="row"><span class="spacer"></span><button class="btn go" id="cpDone">${pass && ni >= 0 ? `Go to Lesson ${LES[ni].n} →` : "← Back to the lesson"}</button></div></div>`;
-    $("#cpDone").onclick = () => P.fixq && !P.fixq.done ? fixPending() : pass && ni >= 0 ? lesson(ni, 0) : lesson(i, 4);
+        <div class="row"><span class="spacer"></span><button class="btn go" id="cpDone">${r2 ? "← Round 2 checkpoints" : pass && ni >= 0 ? `Go to Lesson ${LES[ni].n} →` : "← Back to the lesson"}</button></div></div>`;
+    $("#cpDone").onclick = () => P.fixq && !P.fixq.done ? fixPending() : r2 ? r2Home() : pass && ni >= 0 ? lesson(ni, 0) : lesson(i, 4);
     if (P.fixq && !P.fixq.done) $("#cpDone").textContent = "🔧 Fix my mistakes →";
   };
   draw();
@@ -1376,7 +1435,7 @@ function planParentHtml() {
   return `<p class="sub">Next: ${next || "contest day"}. Test days (Jan 4, 11, 18) have no plan; Jan 22 is the contest set only.</p>${rows ? `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Topic</th><th align="left">Climb (right · top level · avg time)</th><th align="left">Review</th><th align="left">Fixes</th></tr>${rows}</table>` : `<p class="sub">No plan days yet. The first is Dec 24.</p>`}`;
 }
 
-try { window.__amcT = { get P() { return P; }, save, freshSet, gymNext, cpBuild, buildExam, ctBuild, plMake, plDay, plRevTopics, ctLevels, mixed, mergeP, qSeen, qNear, LES, MYCH }; } catch (e) {} // test handle (tests/norepeat.mjs)
+try { window.__amcT = { get P() { return P; }, save, freshSet, gymNext, cpBuild, cp2Build, R2, r2Home, r2Start, checkpoint, cp2Passed, buildExam, ctBuild, plMake, plDay, plRevTopics, ctLevels, mixed, mergeP, qSeen, qNear, LES, MYCH }; } catch (e) {} // test handle (tests/norepeat.mjs)
 home();
 try { window.__amc = { AD, gymNext, LES, adRecord, lesson, GYM, practice }; } catch (e) {} // test/debug handle
 })();

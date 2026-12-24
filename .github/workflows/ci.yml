@@ -36,6 +36,10 @@ jobs:
         run: node tests/plan.mjs
       - name: No AMC problem is ever shown twice (both boys, many days, two devices)
         run: node tests/norepeat.mjs
+      - name: Round 2 problem kinds are all correct (every kind, thousands of draws)
+        run: node tests/gym3.mjs
+      - name: Round 2 checkpoints (order, same points once, fixes, wait, no repeats)
+        run: node tests/round2.mjs
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'
