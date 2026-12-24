@@ -16,7 +16,7 @@ async function open(rel, seed, at) { // at: local noon of a day, e.g. "2026-12-2
   const errors = [], vc = new VirtualConsole();
   vc.on("jsdomError", e => { if (!/Could not load|not implemented|Failed to fetch|speechSynthesis|AudioContext/i.test(String(e.message))) errors.push(String(e.message)); });
   const dom = await JSDOM.fromURL(`${base}/${rel}`, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) { w.__FIXWAIT = 0; w.__PLWAIT = 0; w.scrollTo = () => {}; w.confirm = () => true;
+    beforeParse(w) { w.__FIXWAIT = 0; w.__PLWAIT = 0; w.__awardLog = []; w.scrollTo = () => {}; w.confirm = () => true;
       if (at) { const RD = w.Date, d0 = RD.now(), t0 = typeof at === "number" ? at : new RD(at + "T12:00:00").getTime(), now = () => t0 + (RD.now() - d0);
         class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } w.Date = FD; }
       for (const [k, v] of Object.entries(seed || {})) w.localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } });
@@ -90,6 +90,18 @@ for (const kid of ["ellis", "eric"]) { const t0 = Date.parse("2027-01-04T18:00:0
   P = JSON.parse(w.localStorage.getItem("eric_amc_progress")); const n = Object.keys(P.qseen || {}).length;
   ok(n >= 5 + 3 + 5 + 3 + 5 - 1, `4 more Starter/Challenge visits each brought new problems (${n} problems marked seen)`);
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
+// ---------- ⭐ 10 points once a whole AMC day is done (Bobby "Add 10 a day") ----------
+{ const d = "2026-12-24", plan = { kind: "topic", topics: ["factors"], ladDone: true, revDone: true, fixDone: true, doneAt: 1, lad: { items: [], top: 3 }, rev: { items: [] }, fix: {} };
+  { const { w } = await open("amc/index.html?k=ellis", { ellis_amc_progress: doneSet(d) }, d); ok(!w.__awardLog.some(a => a.ref.startsWith("day:")), "no day points while the plan isn't done"); w.close(); }
+  { const { w } = await open("amc/index.html?k=ellis", { ellis_amc_progress: { ...doneSet(d), plan: { [d]: plan } } }, d);
+    const a = w.__awardLog.filter(x => x.ref === "day:" + d); ok(a.length >= 1 && a.every(x => x.pts === 10), "set + plan + fixes done: 10 points, ref day:" + d);
+    ok(/plus 10 for finishing the whole day's plan/.test(appText(w)), "the screen says where points come from"); w.close(); }
+  { const { w } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { ...doneSet(d).sprint[d], fixDone: false, items: [{ q: "x?", c: ["1","2","3","4","5"], a: 0 }], ans: { 0: 1 }, view: { 0: 30000 } } }, plan: { [d]: plan } } }, d);
+    ok(!w.__awardLog.some(a => a.ref.startsWith("day:")), "contest-set fixes not done: no day points"); w.close(); }
+  { const t = "2027-01-04", { w } = await open("amc/index.html?k=eric", { eric_amc_progress: doneSet(t) }, t); ok(w.__awardLog.some(a => a.ref === "day:" + t), "test day (no plan): set + fixes done earns the day's 10"); w.close(); }
+  { const t = "2026-12-23", { w } = await open("amc/index.html?k=eric", { eric_amc_progress: doneSet(t) }, t); ok(!w.__awardLog.some(a => a.ref.startsWith("day:")), "nothing for Dec 23: it starts Dec 24"); w.close(); }
+  // once per day: award_app_points refuses a ref it has paid before, and point_ledger has a unique (kid, ref) key; the ref is day:<date>
+}
 // ---------- 2 minutes left: fill every blank (contest set and practice test) ----------
 { const d = "2026-12-24", items = []; for (let i = 0; i < 10; i++) items.push({ q: `Blank check ${i} with ${i * 3 + 1} marbles?`, c: ["1", "2", "3", "4", "5"], a: 1, steps: ["Look"], topic: "counting", lv: 3, tid: "" });
   const t0 = new Date(d + "T12:00:00").getTime(), { w } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: t0 - (15 * 60000 - 90000), items, ans: { 0: 1 }, view: {}, first: {}, capped: {}, away: 0, done: false } } } }, t0);

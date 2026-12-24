@@ -10,7 +10,8 @@
     "contest": "node tests/contest.mjs",
     "daily": "node tests/daily.mjs",
     "plan": "node tests/plan.mjs",
-    "test": "node tests/check.mjs && node tests/smoke.mjs && node tests/audit.mjs && node tests/mock.mjs && node tests/contest.mjs && node tests/daily.mjs && node tests/plan.mjs"
+    "test": "node tests/check.mjs && node tests/smoke.mjs && node tests/audit.mjs && node tests/mock.mjs && node tests/contest.mjs && node tests/daily.mjs && node tests/plan.mjs && node tests/norepeat.mjs",
+    "norepeat": "node tests/norepeat.mjs"
   },
   "devDependencies": {
     "jsdom": "26.1.0",

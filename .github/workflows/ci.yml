@@ -34,6 +34,8 @@ jobs:
         run: node tests/daily.mjs
       - name: Ellis daily plan and full-time practice tests
         run: node tests/plan.mjs
+      - name: No AMC problem is ever shown twice (both boys, many days, two devices)
+        run: node tests/norepeat.mjs
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'
