@@ -12,7 +12,7 @@ let P = load();
 P.lessons = P.lessons || {}; P.tests = P.tests || {}; P.quizzes = P.quizzes || []; P.events = P.events || []; P.sessions = P.sessions || [];
 P.classNow = P.classNow || "kinematics";
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
-const today = new Date().toLocaleDateString("en-CA");
+const today = fhDay();
 // 🎯 Adaptive ♾️ Endless mode (2026-11-21): unit level 1–5 (shared/adapt.js), generated problems (gen.js) + the unit's own questions.
 const AD = window.ADAPT ? ADAPT.create(`${KID}_physics_adapt`, { start: id => { try { const t = JSON.parse(localStorage.getItem(`fh_tune_${KID}_physics`) || "{}")[id]; return t && t.d ? [2, 3, 4][Math.min(3, Math.max(1, t.d)) - 1] : 2; } catch (e) { return 2; } } }) : null;
 const LVN = ["", "Warm-up", "Building", "Solid", "Strong", "Challenge"];
@@ -86,7 +86,7 @@ function home() {
 }
 
 function parentHtml() {
-  const wk = new Date(Date.now() - 7 * 864e5).toLocaleDateString("en-CA");
+  const wk = fhDay(Date.now() - 7 * 864e5);
   const mins = Math.round(P.sessions.filter(s => s.date >= wk).reduce((a, s) => a + (s.active || 0), 0) / 60);
   const miss = {}; P.events.filter(e => e.ok === false && e.q).forEach(e => { miss[e.q] = (miss[e.q] || 0) + 1; });
   const top = Object.entries(miss).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -178,7 +178,7 @@ P.cp = P.cp || {}; P.cpAsked = P.cpAsked || [];
 const cpPassed = id => !!(P.cp[id] && P.cp[id].passed);
 const cpWait = id => { const c = P.cp[id]; return c && !c.passed && c.failAt ? Math.max(0, c.failAt + 3600e3 - Date.now()) : 0; };
 const keyQ = t => String(t).replace(/\s+/g, " ").trim().toLowerCase().slice(0, 140);
-const rightRecently = q => { const since = new Date(Date.now() - 3 * 864e5).toLocaleDateString("en-CA"); return P.events.some(e => e.ok && e.q === q && e.d >= since); };
+const rightRecently = q => { const since = fhDay(Date.now() - 3 * 864e5); return P.events.some(e => e.ok && e.q === q && e.d >= since); };
 function cpBuild(l) {
   const out = [], used = new Set(), asked = new Set(P.cpAsked), angles = {};
   const ok = q => { const k = keyQ(q); return !used.has(k) && !asked.has(k); };

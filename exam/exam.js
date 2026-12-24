@@ -7,7 +7,7 @@
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-const weekStart = () => { const d = new Date(); const day = (d.getDay() + 6) % 7; d.setDate(d.getDate() - day); return d.toISOString().slice(0, 10); };
+const weekStart = () => { const d = fhNow(); const day = (d.getDay() + 6) % 7; d.setDate(d.getDate() - day); return d.toLocaleDateString("en-CA"); };
 
 // multiple-choice from a lesson bank item {q, c, a, hint, why}: shuffle choices, keep the right index
 function mcFrom(item, topic, topicName) {
@@ -66,6 +66,16 @@ function seenKeys(saves, kid, prevQs) {
 }
 let SEEN = new Set();
 const fresh = q => !SEEN.has(keyQ(q));
+// 🚫 AMC problems use the AMC app's own "already met" check too (shared/qkeys.js): same text, same numbers in another order, and every practice-test problem.
+let amcMet = () => false;
+function amcMetFor(saves, kid, prevQs) {
+  const K = window.QKEYS; if (!K) return () => false;
+  const r = (saves || []).find(s => s.app === "amc"), P0 = (r && r.data && r.data[`${kid}_amc_progress`]) || {}, P = { qseen: P0.qseen, qk: P0.qk, qn: P0.qn, qt: P0.qt }, more = new Set();
+  const add = q => q && K.near(q).forEach(k => more.add(k));
+  (P0.events || []).forEach(e => add(e.q)); (prevQs || []).forEach(add);
+  try { Object.values((window.AMC_MOCK || {}).forms || {}).forEach(f => f.forEach(x => add(x.q))); } catch (e) {}
+  return q => K.seen(P, q) || K.paper(kid, q) || K.near(q).some(k => more.has(k));
+}
 
 /* ---------- what he practiced this week (from his app saves) ---------- */
 function practiced(saves, kid) {
@@ -88,9 +98,11 @@ function forTopic(topic, level, used) {
       if (b.length && Math.random() < .5) q = mcFrom(pick(b), topic, phyName(id));
       else if (window.PHY_GEN) { const g = PHY_GEN.make(id, Math.min(5, level + 1)); if (g && g.c && g.c.length >= 3) q = mcFrom(g, topic, phyName(id)); }
       if (!q && b.length) q = mcFrom(pick(b), topic, phyName(id)); }
-    else if (topic.startsWith("amc:")) { const id = topic.slice(4); // freshly generated AMC problems (never memorized warm-ups); the fixed bank only if a problem is new to him
-      if (window.AMC_GYM && AMC_GYM.makeAt) { const g = AMC_GYM.makeAt(id, level >= 3 ? 4 : level + 1); if (g && g.c && g.c.length >= 4) q = mcFrom(g, topic, amcName(id)); }
-      if (!q) { const b = amcBank(id, level >= 3).filter(x => !used.has(x.q) && fresh(x.q)); if (b.length) q = mcFrom(pick(b), topic, amcName(id)); } }
+    else if (topic.startsWith("amc:")) { const id = topic.slice(4), lv0 = level >= 3 ? 4 : level + 1; // freshly generated AMC problems (never memorized warm-ups), never one he has met: nearby levels are tried before giving up
+      const ok = g => g && g.q && g.c && g.c.length >= 4 && !used.has(g.q) && fresh(g.q) && !amcMet(g.q);
+      if (window.AMC_GYM && AMC_GYM.makeAt) for (const lv of [lv0, lv0 + 1, lv0 - 1, lv0 + 2, lv0 - 2].filter(x => x >= 1 && x <= 5)) { for (let n = 0; n < 40 && !q; n++) { const g = AMC_GYM.makeAt(id, lv); if (ok(g)) q = mcFrom(g, topic, amcName(id)); } if (q) break; }
+      if (!q) { const b = amcBank(id, level >= 3).filter(ok); if (b.length) q = mcFrom(pick(b), topic, amcName(id)); }
+      if (!q) return null; const met = amcMet, ks = window.QKEYS ? window.QKEYS.near(q.q) : []; amcMet = x => met(x) || (ks.length > 0 && window.QKEYS.near(x).some(k => ks.includes(k))); } // and no two near copies in one exam
     else if (topic.startsWith("fen:")) q = fenQ(topic.slice(4), used);
     else if (topic.startsWith("j:")) q = jonahQ(topic.slice(2));
     if (q && !used.has(q.q) && (fresh(q.q) || tries >= 5)) { used.add(q.q); return q; }
@@ -100,7 +112,7 @@ function forTopic(topic, level, used) {
 
 /* ---------- try 1 ---------- */
 function buildTry1(kid, saves, cfg) {
-  SEEN = seenKeys(saves, kid, cfg && cfg.prevQs);
+  SEEN = seenKeys(saves, kid, cfg && cfg.prevQs); amcMet = amcMetFor(saves, kid, cfg && cfg.prevQs);
   const used = new Set(), out = [], add = q => q && out.push(q);
   if (kid === "jonah") { shuffle(JONAH_TOPICS).concat(shuffle(JONAH_TOPICS)).slice(0, 8).forEach(t => add(forTopic("j:" + t, 1, used))); return out; }
   const w = practiced(saves, kid);
@@ -124,7 +136,7 @@ function buildTry1(kid, saves, cfg) {
 
 /* ---------- try 2: built from the mistakes, in depth ---------- */
 function buildTry2(kid, missed, passedTopics, saves, prevQs) {
-  if (saves) SEEN = seenKeys(saves, kid, prevQs);
+  if (saves) { SEEN = seenKeys(saves, kid, prevQs); amcMet = amcMetFor(saves, kid, prevQs); }
   const used = new Set(), out = [], topics = [...new Set(missed)].slice(0, 5), per = topics.length <= 2 ? 4 : 3;
   topics.forEach(t => { for (let i = 0; i < per; i++) { const q = forTopic(t, kid === "jonah" ? 1 : Math.min(3, 1 + i), used); if (q) out.push(Object.assign(q, { focus: true })); } }); // easy → hard within each missed topic
   shuffle([...new Set(passedTopics)]).slice(0, 2).forEach(t => { const q = forTopic(t, 2, used); if (q) out.push(q); });

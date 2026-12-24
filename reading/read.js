@@ -21,7 +21,7 @@ const LS = `${KID}_reading`;
 let P; try { P = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { P = {}; }
 P.days = P.days || {}; P.read = P.read || {};
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
-const today = new Date().toLocaleDateString("en-CA");
+const today = fhDay();
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const award = (ref, pts, label, lz) => { try { if (window.parent !== window && window.parent.fhAward) window.parent.fhAward("reading", ref, pts, label, lz); } catch (e) {} };
 const TYPES = BK.types, PIECES = BK.pieces, byId = Object.fromEntries(PIECES.map(p => [p.id, p])), tById = Object.fromEntries(TYPES.map(t => [t.id, t]));

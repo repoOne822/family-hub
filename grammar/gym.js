@@ -20,7 +20,7 @@ const LS = `${KID}_grammar`;
 let P; try { P = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { P = {}; }
 P.sk = P.sk || {}; P.seen = P.seen || {}; P.days = P.days || {};
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
-const today = new Date().toLocaleDateString("en-CA");
+const today = fhDay();
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const award = (ref, pts, label, lz) => { try { if (window.parent !== window && window.parent.fhAward) window.parent.fhAward("grammar", ref, pts, label, lz); } catch (e) {} };

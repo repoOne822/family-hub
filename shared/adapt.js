@@ -9,7 +9,7 @@
 //   A.record("ratios", correct, { firstTry, key: p.key, item: p.meta });            // → { lv, moved: 1 | 0 | -1 }
 //   A.pick("unit4", bankArray, q => q.id, q => q.lv)                               // for fixed question lists
 (function () {
-  const day = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const day = () => fhDay(); // 🌅 the day starts at 5 AM Pacific (shared/day.js)
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const pickR = a => a[Math.floor(Math.random() * a.length)];
   const shapeOf = s => String(s || "").replace(/<[^>]+>/g, "").replace(/-?\d+([.,/]\d+)?/g, "#").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 140);
@@ -38,7 +38,7 @@
           S.miss = S.miss.slice(-50);
         } else if (m) {
           if (m.next && m.next <= day() && m.day !== day()) S.miss = S.miss.filter(x => x !== m);       // next-day success: learned
-          else { const t = new Date(); t.setDate(t.getDate() + 1); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); m.next = t.toISOString().slice(0, 10); m.due = Infinity; }
+          else { const t = new Date(day() + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + 1); m.next = t.toISOString().slice(0, 10); m.due = Infinity; }
         }
       }
       save(); return { lv: s.lv, moved };

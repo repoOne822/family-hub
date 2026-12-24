@@ -10,8 +10,8 @@ const LS = `${KID}_review_progress`;
 const load = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } };
 let P = load(); P.box = P.box || {}; P.log = P.log || []; P.days = P.days || {};
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
-const today = new Date().toLocaleDateString("en-CA");
-const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
+const today = fhDay();
+const addDays = n => { const d = fhNow(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
 const award = (ref, pts, label, zh) => { try { if (window.parent !== window && window.parent.fhAward) window.parent.fhAward("review", ref, pts, label, zh); } catch (e) {} };
 const $ = s => document.querySelector(s), app = $("#app");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -132,7 +132,7 @@ function run(scored) {
 // Pass = 8/10 → 30 points (+5 for 10/10). Needs today's review done first. A miss: 1-hour wait, all-new questions.
 P.cp = P.cp || {}; P.cpAsked = P.cpAsked || [];
 const keyQ = t => String(t).replace(/\s+/g, " ").trim().toLowerCase().slice(0, 140);
-const weekOf = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString("en-CA"); };
+const weekOf = () => { const d = fhNow(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString("en-CA"); };
 const cpW = () => P.cp[weekOf()] || {};
 function cpCard() {
   const c = cpW(), wait = c.failAt && !c.passed ? Math.max(0, c.failAt + 3600e3 - Date.now()) : 0, doneToday = P.days[today] && P.days[today].done;

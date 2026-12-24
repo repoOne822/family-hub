@@ -22,7 +22,7 @@ async function open(kid, store, day) {
   vc.on("jsdomError", e => { if (!/Could not load|not implemented|Failed to fetch|speechSynthesis|AudioContext|navigation/i.test(String(e.message))) errors.push(String(e.message)); });
   const dom = await JSDOM.fromURL(`${base}/amc/index.html?k=${kid}`, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) { w.__FIXWAIT = 0; w.__PLWAIT = 0; w.scrollTo = () => {}; w.confirm = () => true;
-      const RD = w.Date, d0 = RD.now(), t0 = new RD(day + "T12:00:00").getTime(), now = () => t0 + (RD.now() - d0);
+      const RD = w.Date, d0 = RD.now(), t0 = RD.parse(day + "T20:00:00Z"), now = () => t0 + (RD.now() - d0);
       class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } w.Date = FD;
       for (const [k, v] of Object.entries(store)) w.localStorage.setItem(k, v); } });
   await new Promise(r => dom.window.document.readyState === "complete" ? r() : dom.window.addEventListener("load", r));
@@ -66,4 +66,23 @@ for (const kid of ["eric", "ellis"]) {
   const m = mergeAmcP({ events: [], sessions: [], qseen: { a: 1 }, qk: { k1: 1 }, qn: { n1: 1 } }, { events: [], sessions: [], qseen: { b: 1 }, qk: { k2: 1 }, qn: { n2: 1 } });
   ok(m.qseen.a && m.qseen.b && m.qk.k1 && m.qk.k2 && m.qn.n1 && m.qn.n2, "hub merge keeps both devices' seen problems (full text, first 90 characters, near copies)");
   ok(/always keep the merged copy/.test(src) && /merge, don't replace/.test(src), "hub always saves the merged copy, and merges when loading a newer save"); }
+// Dec 24 (audit, Bobby "All 6"): the same numbers handed to other colors or names is the same problem
+{ const full = (r, b, g) => `A bag has ${r} red, ${b} blue and ${g} green marbles. One is picked at random. What is the probability it is NOT green?`;
+  const { w } = await open("eric", { eric_amc_progress: JSON.stringify({ events: [{ ts: 1, d: "2026-12-22", m: "gym", t: "probability", ok: true, q: full(4, 1, 3).slice(0, 90) }, { ts: 2, d: "2026-12-22", m: "gym", t: "factors", ok: true, q: "A very long story about a shop with 12 red shelves and 35 blue boxes on every one of its shelves, then 6 mo".slice(0, 90) }] }) }, "2026-12-24"), T = w.__amcT;
+  ok(T.qSeen(full(3, 4, 1)) && T.qSeen(full(1, 3, 4)) && T.qSeen(full(4, 1, 3)), "3/4/1 marbles after 4/1/3 is refused, even when only the cut-off log knew the old one");
+  ok(T.qSeen("A very long story about a shop with 35 red shelves and 12 blue boxes on every one of its shelves, then 6 more arrive. How many?"), "a long problem known only by its first 90 characters is refused with its numbers swapped");
+  ok(!T.qSeen(full(2, 4, 1)) && !T.qSeen("A jar holds 9 mints and 14 gums."), "new numbers are still allowed");
+  w.close(); }
+// 💵 the weekly $20 exam draws AMC problems too: never one he has met, reshuffled or not, and never a practice-test problem
+{ const vm = await import("node:vm"), rd = f => fs.readFileSync(path.join(ROOT, f), "utf8"), files = ["shared/day.js", "shared/qkeys.js", "physics/lessons.js", "quest/gen.js", "amc/lessons.js", "exam/banks.js", "amc/gym.js", "physics/gen.js", "mock/data.js", "amc/gym2.js", "exam/exam.js"];
+  const loader = fs.readFileSync(path.join(ROOT, "app.js"), "utf8").match(/async function examBanks\(\)[^\n]*/)[0]; ok(["shared/qkeys.js", "mock/data.js", "exam/exam.js"].every(f => loader.includes(f)), "the hub loads the seen-check and the practice tests with the exam");
+  const c = { console, Intl }; c.window = c; vm.createContext(c); files.forEach(f => vm.runInContext(rd(f), c)); const K = c.QKEYS;
+  for (const kid of ["eric", "ellis"]) { let log = [], prev = [], amc = 0, hits = 0, small = 0; const reserved = new Set(Object.values(c.AMC_MOCK.forms).flat().flatMap(x => K.near(x.q)));
+    // a boy who has met 600 generated problems, then 12 weeks of exams with a second try each week
+    for (let i = 0; i < 600; i++) { const l = c.AMC_LESSONS[i % c.AMC_LESSONS.length], p = c.AMC_GYM.makeAt(l.id, 1 + i % 5); log.push({ q: p.q.slice(0, 90), t: l.id, d: c.fhDay(), ok: i % 3 > 0 }); }
+    const saves = [{ app: "amc", data: { [`${kid}_amc_progress`]: { events: log } } }], met = new Set(log.flatMap(e => K.near(e.q)));
+    for (let wk = 0; wk < 12; wk++) for (const n of [1, 2]) { const qs = n === 1 ? c.EXAM.buildTry1(kid, saves, { prevQs: prev }) : c.EXAM.buildTry2(kid, c.AMC_LESSONS.slice(0, 5).map(l => "amc:" + l.id), ["amc:counting"], saves, prev); if (qs.length < 8) small++;
+      qs.filter(q => q.topic.startsWith("amc:")).forEach(q => { amc++; const ks = K.near(q.q); if (ks.some(k => met.has(k) || reserved.has(k))) hits++; ks.forEach(k => met.add(k)); }); prev.push(...qs.map(q => q.q)); }
+    ok(amc > 100 && hits === 0 && small === 0, `${kid}: 24 exams, ${amc} AMC problems, ${hits} he had met before, ${small} exams too short`); }
+  const { w } = await open("eric", { fh_examq_eric: JSON.stringify(["A crate holds 17 red and 29 green apples. How many more green?"]) }, "2026-12-24"); ok(w.__amcT.qSeen("A crate holds 29 red and 17 green apples. How many more red?"), "a problem from his $20 exam can't come back in the AMC app, even reshuffled"); w.close(); }
 server.close(); console.log(bad ? `${bad} failed` : "all no-repeat checks passed"); process.exit(bad ? 1 : 0);

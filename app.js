@@ -28,7 +28,7 @@ let coachKid = null, selKid = "";
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const today = () => fhDay(); // 🌅 the day starts at 5 AM Pacific (shared/day.js)
 const addDays = (s, n) => { const d = new Date(s + "T12:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const daysAgo = n => addDays(today(), -n);
 const dayDiff = (a, b) => Math.round((new Date(b + "T12:00") - new Date(a + "T12:00")) / 864e5);
@@ -284,7 +284,7 @@ function route() {
 const GL_AMC = { eric: 45, ellis: 45 }; // daily AMC focus target (Bobby 2026-12-10: lowered so real daily practice earns the reward)
 const GL_MIN_JONAH = 20;
 function glanceKid(k) {
-  const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today(), hr = new Date().getHours();
+  const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today(), hr = fhHour();
   const secsOn = (day, app) => (S.app_time || []).filter(x => x.kid === k.id && x.date === day && (!app || x.app === app)).reduce((a, x) => a + (+x.secs || 0), 0);
   const tot = secsOn(d), amc = secsOn(d, "amc"), goal = GL_AMC[k.id], minNow = Math.round(tot / 60), amcMin = Math.round(amc / 60);
   const top = Object.entries((S.app_time || []).filter(x => x.kid === k.id && x.date === d).reduce((o, x) => (o[x.app] = (o[x.app] || 0) + (+x.secs || 0), o), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -1439,7 +1439,7 @@ const PRINCIPLES = [
 const CHECKS = [["one_on_one", "1:1 time", "一对一时间", true], ["praise", "Praised effort or strategy (not talent)", "表扬了努力或方法（不是天赋）", false], ["no_compare", "No comparisons between the boys", "没有比较兄弟", false], ["planning", "Sunday planning session with Eric", "和 Eric 的周日计划时间", false], ["read", "Read together / reading time", "一起阅读 / 阅读时间", false], ["free_day", "One free day for each boy", "每个孩子有一天空闲", false], ["games", "Family logic-game night", "家庭逻辑游戏之夜", false]];
 const RM_STAGES = ["now", "spring27", "summer27", "fall27", "later"];
 let rmKid = null;
-const mondayISO = (off = 0) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * off); return d.toLocaleDateString("en-CA"); };
+const mondayISO = (off = 0) => { const d = fhNow(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * off); return d.toLocaleDateString("en-CA"); };
 /* ---- 🛤️ Roadmap: track & forecast + insights (Bobby 2026-11-26: "under roadmap, build a roadmap visual to track and forecast;
    also add the insights based on the performance"). Timeline of his road with today's marker, progress per stage, simple
    trend forecasts (straight line through his own recent data; shown only with 7+ days, labelled early until 14+), and
@@ -1625,8 +1625,8 @@ function amcStats(P) {
   const topics = Object.entries(grp("t")).map(([t, l]) => ({ t, ...sum(l) })).map(r => ({ ...r, flag: flag(r) })).sort((a, b) => (a.acc ?? 0) - (b.acc ?? 0));
   const levels = ["easy", "medium", "hard"].map(lv => ({ lv, ...sum(ev.filter(e => e.lv === lv)) }));
   const day = d => (P.sessions || []).filter(x => x.date === d).reduce((a, x) => a + (x.active || 0), 0);
-  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const iso = d.toLocaleDateString("en-CA"); return { iso, sec: day(iso) }; });
-  const mon = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString("en-CA"); })();
+  const days = [...Array(7)].map((_, i) => { const d = fhNow(); d.setDate(d.getDate() - (6 - i)); const iso = d.toLocaleDateString("en-CA"); return { iso, sec: day(iso) }; });
+  const mon = (() => { const d = fhNow(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString("en-CA"); })();
   const week = (P.sessions || []).filter(x => x.date >= mon).reduce((a, x) => a + (x.active || 0), 0);
   const total = (P.sessions || []).reduce((a, x) => a + (x.active || 0), 0);
   const slow = ev.slice(-80).filter(e => e.s > 0).sort((a, b) => b.s - a.s).slice(0, 8);
@@ -1641,8 +1641,8 @@ const PF_GRADE = { physics: "physics", bio: "bio", english: "english", latin: "l
 const pfKey = (kid, app) => app === "robot" ? `${kid}_robot_state` : app === "amc" ? `${kid}_amc_progress` : app === "physics" ? `${kid}_physics_progress` : `${kid}_study_${app}`;
 let pfApp = "amc";
 function pfDays(kid, app, sessions) {
-  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return d.toLocaleDateString("en-CA"); });
-  const mon = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString("en-CA"); })();
+  const days = [...Array(7)].map((_, i) => { const d = fhNow(); d.setDate(d.getDate() - (6 - i)); return d.toLocaleDateString("en-CA"); });
+  const mon = (() => { const d = fhNow(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString("en-CA"); })();
   const at = (S.app_time || []).filter(x => x.kid === kid && x.app === app);
   const secOf = d => { const a = at.find(x => x.date === d); if (a) return a.secs; return (sessions || []).filter(x => x.date === d).reduce((s, x) => s + (x.active || 0), 0); };
   const dates = new Set([...at.map(x => x.date), ...(sessions || []).map(x => x.date)]);
@@ -2029,7 +2029,7 @@ function robotStatsHtml(kid) {
 function thinkStatsHtml(kid) {
   const zh = lang === "zh", save = (S.app_saves || []).find(a => a.kid === kid && a.app === "fencing"), D = save && save.data ? save.data : {};
   const g = k => { let v = D[`${kid}_${k}`]; if (typeof v === "string") { try { v = JSON.parse(v); } catch (e) {} } return v; };
-  const today = new Date().toLocaleDateString("en-CA"), dl = g("dailyList"), sk = g("dailyStreak") || {}, idea = g("thIdeaToday"), tl = g("thinkLog"), it = g("ideaToday"), st = (g("state") || {}).ideaStats;
+  const today = fhDay(), dl = g("dailyList"), sk = g("dailyStreak") || {}, idea = g("thIdeaToday"), tl = g("thinkLog"), it = g("ideaToday"), st = (g("state") || {}).ideaStats;
   const log = Array.isArray(tl) ? tl : [], wk = log.filter(r => r.at >= Date.now() - 7 * 864e5), lab = ["😶", "🤏", "👍", "🌟"];
   const items = [["idea", "💡", zh ? "选好今天的主意" : "today's idea", !!(idea && idea.d === today)], ["play", "🎮", zh ? "带主意打3剑" : "3 touches with an idea", (it && it.d === today && it.n >= 3) || !!(dl && dl.d === today && dl.done && dl.done.play)], ["drill", "🏋️", zh ? "一个真实练习" : "one drill", (() => { const r = g("rematchDrills"); return !!(r && r.done && Object.keys(r.done).some(k => k.startsWith(today + "|"))); })()], ["tell", "🗣️", zh ? "告诉爸妈主意" : "told you his idea", !!(dl && dl.d === today && dl.done && dl.done.tell)], ["check", "📝", zh ? "主意检查" : "Idea Check", log.some(r => r.d === today)]];
   const done = dl && dl.d === today && dl.bonus;
@@ -2051,8 +2051,8 @@ function spaceStatsHtml(kid) {
   if (!P) return `<div class="coach"><h4>${L.t}</h4><div class="meta">${L.none}</div></div>`;
   const pct = (q, c) => q ? Math.round(c / q * 100) + "%" : "–", names = P.skillNames || {}, lv = P.lv || {};
   let sec = 0, dp = 0, wq = 0, wc = 0, ps = 0, pq = 0, pc = 0;
-  for (let i = 7; i < 14; i++) { const k = new Date(Date.now() - i * 864e5).toLocaleDateString("en-CA"), d = (P.days || {})[k]; if (d) { ps += d.sec || 0; pq += d.q || 0; pc += d.c || 0; } }
-  for (let i = 0; i < 7; i++) { const k = new Date(Date.now() - i * 864e5).toLocaleDateString("en-CA"), d = (P.days || {})[k]; if (d && d.sec > 0) { sec += d.sec; dp++; wq += d.q || 0; wc += d.c || 0; } }
+  for (let i = 7; i < 14; i++) { const k = fhDay(Date.now() - i * 864e5), d = (P.days || {})[k]; if (d) { ps += d.sec || 0; pq += d.q || 0; pc += d.c || 0; } }
+  for (let i = 0; i < 7; i++) { const k = fhDay(Date.now() - i * 864e5), d = (P.days || {})[k]; if (d && d.sec > 0) { sec += d.sec; dp++; wq += d.q || 0; wc += d.c || 0; } }
   const gal = Object.entries(SQ_G).map(([g, x]) => `${x[lang] || x.en}: ${lv[g] ? `${L.planet} ${lv[g]}/${x.n}` : L.locked}`).join(" · ");
   const rows = Object.entries(P.skills || {}).filter(([k]) => P.v === 3 || k.startsWith("words")).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([k, v]) => { const nmz = names[k] || (k.startsWith("words") ? SQ_W[+k.slice(5)] : k); const tag = k.startsWith("words") ? "📚" : k.startsWith("zh") ? "🀄" : "G" + k[1]; return `<tr><td>${tag} ${esc(nmz || k)}</td><td>${pct(v.q, v.c)}</td><td>${v.q}</td></tr>`; });
   return `<div class="coach"><h4>${L.t}</h4>
@@ -2084,8 +2084,8 @@ function brainStatsHtml(kid) {
   const zh = lang === "zh", save = (S.app_saves || []).find(a => a.kid === kid && a.app === "brain"), P = save && save.data ? save.data[`${kid}_brain_state`] : null;
   const h = zh ? "🧠 大脑乐园进度" : "🧠 Brain Park progress";
   if (!P) return `<div class="coach"><h4>${h}</h4><div class="meta">${zh ? "还没玩过。他可以从自己页面上的 🧠 大脑乐园卡片打开。" : "Not played yet. He opens it from the 🧠 Brain Park card on his page."}</div></div>`;
-  let r7 = 0, d7 = 0; for (let i = 0; i < 7; i++) { const d = (P.days || {})[new Date(Date.now() - i * 864e5).toLocaleDateString("en-CA")]; if (d && d.rounds) { r7 += d.rounds; d7++; } }
-  const lvh = P.lvh || {}, past = Object.keys(lvh).sort().filter(d => d <= new Date(Date.now() - 7 * 864e5).toLocaleDateString("en-CA")).pop() || Object.keys(lvh).sort()[0], L0 = past ? lvh[past] : null;
+  let r7 = 0, d7 = 0; for (let i = 0; i < 7; i++) { const d = (P.days || {})[fhDay(Date.now() - i * 864e5)]; if (d && d.rounds) { r7 += d.rounds; d7++; } }
+  const lvh = P.lvh || {}, past = Object.keys(lvh).sort().filter(d => d <= fhDay(Date.now() - 7 * 864e5)).pop() || Object.keys(lvh).sort()[0], L0 = past ? lvh[past] : null;
   const dl = id => { if (!L0) return ""; const d = ((P.lv || {})[id] || 1) - (L0[id] || 1); return d > 0 ? ` <b style="color:#2d6a4f">▲${d}</b>` : d < 0 ? ` <span style="color:#c9184a">▼${-d}</span>` : ""; };
   const gained = L0 ? BP_G.reduce((s, [id]) => s + Math.max(0, ((P.lv || {})[id] || 1) - (L0[id] || 1)), 0) : 0, stt = P.st || {};
   const CKN = [["reason", "🧩", "Reasoning", "推理"], ["memory", "🧠", "Memory", "记忆"], ["speed", "⚡", "Speed", "速度"], ["verbal", "🗣️", "Words", "词语"], ["number", "🔢", "Numbers", "数感"], ["feel", "😊", "Feelings", "认识情绪"], ["persp", "👀", "Others' view", "理解他人"], ["calm", "🧘", "Good choices", "自控选择"]];
@@ -2110,7 +2110,7 @@ function chineseStatsHtml(kid) {
   const h = zh ? "🐼 熊猫中文进度" : "🐼 Panda Chinese progress";
   if (!P) return `<div class="coach"><h4>${h}</h4><div class="meta">${zh ? "还没玩过。他可以从自己页面上的 🐼 熊猫中文卡片打开。" : "Not played yet. He opens it from the 🐼 Panda Chinese card on his page."}</div></div>`;
   const ch = P.ch || {}, ent = Object.entries(ch), mast = ent.filter(([, s]) => (s.ok || 0) >= 3).map(([c]) => c), hard = ent.filter(([, s]) => (s.miss || 0) > (s.ok || 0)).sort((a, b) => b[1].miss - a[1].miss).slice(0, 12).map(([c]) => c);
-  let r7 = 0, d7 = 0; for (let i = 0; i < 7; i++) { const d = (P.days || {})[new Date(Date.now() - i * 864e5).toLocaleDateString("en-CA")]; if (d && d.rounds) { r7 += d.rounds; d7++; } }
+  let r7 = 0, d7 = 0; for (let i = 0; i < 7; i++) { const d = (P.days || {})[fhDay(Date.now() - i * 864e5)]; if (d && d.rounds) { r7 += d.rounds; d7++; } }
   const rows = ZH_G.map(([id, ic, en, z, max]) => { const s = (P.st || {})[id]; const m = s && s.m && s.m.length ? s.m.slice(-5) : null, avg = m ? m.reduce((a, b) => a + b, 0) / m.length : null;
     return `<tr><td>${ic} ${zh ? z : en}</td><td>${(P.lv || {})[id] || 1}/${max}</td><td>${s ? s.rounds : 0}</td><td>${s && s.rounds ? (s.stars / s.rounds).toFixed(1) : "–"}</td><td>${avg == null ? "–" : id === "write" ? `${avg.toFixed(1)} ${zh ? "笔错" : "wrong strokes"}` : `${Math.round(avg * 100)}%`}</td></tr>`; }).join("");
   return `<div class="coach"><h4>${h}</h4>
@@ -2382,7 +2382,7 @@ function readingCardHtml(k) {
   return `<div class="card" style="border:3px solid #4dabf7;background:#eff6ff"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">📖</div>
     <div style="flex:1;min-width:200px"><b>${zh ? "每日阅读" : "Daily Reading"}</b><div class="meta">${rd ? (zh ? "今天的文章读到一半了。" : "Today's piece is started.") : little ? (zh ? "选一个故事，和爸爸妈妈一起读。" : "Pick a story and read it with Mom or Dad.") : (zh ? "自己选一类文章：读一篇，答 5 题，写几句话。+10 分，写得没有错误再 +5。" : "Pick what you want to read: one piece, 5 questions and a short written answer. +10 points, +5 more for a clean answer.")}</div></div>
     <button class="btn primary" data-app="reading/" data-appkid="${k.id}">${rd ? (zh ? "继续 →" : "Keep going →") : (zh ? "选一篇 →" : "Pick one →")}</button></div></div>`; }
-const dayStr = () => new Date().toLocaleDateString("en-CA");
+const dayStr = () => fhDay();
 async function amcDaySec(kid) {
   const d = dayStr(), sum = P => ((P && P.sessions) || []).filter(x => x && x.date === d).reduce((a, x) => a + (+x.active || 0), 0);
   let db = 0, local = 0;
@@ -2410,7 +2410,7 @@ async function amcGateOk(cfg, kid) {
   return false;
 }
 // lets a game (e.g. the fencing app's Piste Duel lock) send him straight to his AMC lessons
-window.fhOpenApp = async (url, kid) => { if (appOpen) await appOpen(); openApp(url, kid); };
+window.fhOpenApp = async (url, kid) => { if (window.fhStale && !unsavedText()) return window.fhUpdateNow(url, kid); if (appOpen) await appOpen(); openApp(url, kid); };
 // 🧩 2026-12-23: two copies of the AMC app (two taps, two tabs or two devices) each saved their own copy every 30 s, so the newer
 // answers kept disappearing and the fair-play check raised "history rewritten". Saves now merge the answer log instead of replacing it.
 const evKey = e => e && e.ts ? `${e.ts}|${e.m || ""}|${e.t || ""}|${e.q || ""}` : JSON.stringify(e);
@@ -2427,13 +2427,14 @@ function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with 
   for (const d of Object.keys(b.plan || {})) if (pprog(b.plan[d]) > pprog(pl[d])) pl[d] = b.plan[d]; // 📅 Ellis's daily plan from both copies
   const cprog = x => !x ? -1 : (x.passed ? 1e6 : 0) + (x.tries || []).length, cps = {}; // 🏁 checkpoints, round 1 and round 2: a pass on either device stays a pass
   for (const f of ["cp", "cp2"]) { cps[f] = Object.assign({}, a[f] || {}); for (const id of Object.keys(b[f] || {})) if (cprog(b[f][id]) > cprog(cps[f][id])) cps[f][id] = b[f][id]; }
-  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), qk: Object.assign({}, b.qk || {}, a.qk || {}), qn: Object.assign({}, b.qn || {}, a.qn || {}), dayPts: Object.assign({}, b.dayPts || {}, a.dayPts || {}), sprint: sp, plan: pl, cp: cps.cp, cp2: cps.cp2 });
+  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), qk: Object.assign({}, b.qk || {}, a.qk || {}), qn: Object.assign({}, b.qn || {}, a.qn || {}), ...(a.qt || b.qt ? { qt: Object.assign({}, b.qt || {}, a.qt || {}) } : {}), dayPts: Object.assign({}, b.dayPts || {}, a.dayPts || {}), sprint: sp, plan: pl, cp: cps.cp, cp2: cps.cp2 });
 }
 window.fhMergeAmcP = mergeAmcP;
 let appOpening = false;
 async function openApp(url, kid) {
   const cfg = APPS[url]; if (!cfg) return;
   if (appOpening || document.getElementById("appFs")) return; // 🧩 one app at a time (a double tap used to open two copies)
+  if (window.fhStale && !unsavedText()) { window.fhUpdateNow(url, kid); return; } // 🔄 take the new version first, then open the app
   appOpening = true; try { await openApp0(cfg, url, kid); } finally { appOpening = false; }
 }
 async function openApp0(cfg, url, kid) {
@@ -2459,6 +2460,7 @@ async function openApp0(cfg, url, kid) {
     try { const { data } = await sb.from("kids").select("quest_limit").eq("id", kid).maybeSingle(); const lim = data && data.quest_limit;
       if (lim != null) { const lim2 = Math.max(0, lim - scrTaken(kid, today())); const k = `${kid}_quest_save`, Q = JSON.parse(localStorage.getItem(k) || "null"); if (Q) { Q.settings = Q.settings || {}; if (Q.settings.limit !== lim2) { Q.settings.limit = lim2; localStorage.setItem(k, JSON.stringify(Q)); } } } } catch (e) {} // 📵 minus today's screen-time deductions
   }
+  if (cfg.id === "amc") { try { localStorage.setItem(`fh_examq_${kid}`, JSON.stringify((S.weekly_exams || []).filter(e => e.kid === kid).flatMap(e => (e.questions || []).filter(q => String(q.topic || "").startsWith("amc:")).map(q => q.q)))); } catch (e) {} } // 🚫 AMC problems from his $20 exams count as seen in the AMC app
   if (cfg.id === "amc" && MOCK_KIDS.includes(kid)) { // 🎯 contest focus for the AMC app: weak topics from his latest finished practice test
     try { const ids = MOCK_TESTS.map(x => x.id).reverse(); let w = null; for (const id of ids) { const t = mockSave(kid, id); if (t && t.done && t.weakSeen && t.weakSeen.length) { w = t.weakSeen; break; } }
       if (w) localStorage.setItem(`fh_contest_${kid}`, JSON.stringify({ weak: w, at: Date.now() })); } catch (e) {} }
@@ -2484,12 +2486,12 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261224f1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261224d5${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
   const stopTime = appTimeTrack(kid, cfg, fs), stopJr = bedRead ? () => {} : jrTrack(kid, fs);
-  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } };
+  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } if (window.fhStale && !unsavedText()) window.fhUpdateNow(); };
   fs.querySelector(".appclose").onclick = () => { if (appOpen) appOpen(); }; // 🐞 a second tap while closing called null
 }
 /* ---- ⏱️ Time per subject (Bobby 2026-11-23): the hub measures every app the same way. A second counts when the app is open,
@@ -2806,7 +2808,7 @@ function mlStats(d, D) { if (!D || !D.t) return null; const st = mlSteps(d, D), 
   const done = ts.length === st.length, first = D.t.up || Math.min(...ts), last = Math.max(...ts);
   return { done, n: ts.length, of: st.length, up: first, mins: done ? Math.round((last - first) / 60000) : null, batched: ts.length >= 3 && last - Math.min(...ts) < 60000 }; }
 function morningKidHtml(k) {
-  if (!ML_KIDS.includes(k.id)) return ""; const zh = lang === "zh", d = today(), P = mlSave(k.id), D = P.days[d] || {}, h = new Date().getHours();
+  if (!ML_KIDS.includes(k.id)) return ""; const zh = lang === "zh", d = today(), P = mlSave(k.id), D = P.days[d] || {}, h = fhHour();
   const st = mlStats(d, D); if ((h < 5 || h >= 11) && !(st && !st.done && h < 13)) return "";
   const weekendEarly = !mlSchool(d, D) && h < 8, steps = mlSteps(d, D);
   return `<div class="card" style="padding:14px"><b style="font-size:18px">🌅 ${zh ? "早晨启动" : "Morning launch"}</b>
@@ -2860,7 +2862,7 @@ const GAMEMIX = { jonah: { share: 0.7, after: 25 } };
 const GM_NAME = { space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"] };
 const gmName = (kid, id) => { const n = GM_NAME[id]; if (n) return n[lang === "zh" ? 1 : 0]; const s = S.subjects.find(x => x.kid === kid && APPS[x.app_url] && APPS[x.app_url].id === id); return s ? `${s.icon || ""} ${lang === "zh" && s.name_zh ? s.name_zh : s.name}` : id; };
 function gmApps(kid) { return [...new Set(S.subjects.filter(x => x.kid === kid && x.active && x.app_url && APPS[x.app_url]).map(x => x.app_url))]; }
-function gmLoad(kid) { let s = {}; try { s = JSON.parse(localStorage.getItem(`fh_gmix_${kid}`) || "{}"); } catch (e) {} const d = new Date().toLocaleDateString("en-CA"); if (s.day !== d) s = { day: d, sec: {} }; s.sec = s.sec || {}; return s; }
+function gmLoad(kid) { let s = {}; try { s = JSON.parse(localStorage.getItem(`fh_gmix_${kid}`) || "{}"); } catch (e) {} const d = fhDay(); if (s.day !== d) s = { day: d, sec: {} }; s.sec = s.sec || {}; return s; }
 function gmNeed(kid, id, s) { // seconds of OTHER games needed before `id` may open again (0 = free)
   const R = GAMEMIX[kid]; if (!R || gmApps(kid).length < 2) return 0;
   const T = Object.values(s.sec).reduce((x, y) => x + y, 0), ta = s.sec[id] || 0;
@@ -2890,7 +2892,7 @@ const jrNowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getM
 const jrHM = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 function jrState(kid) { const r = JRHYTHM[kid]; if (!r) return null;
   const n = jrNowMin(), night = n >= jrHM(r.bed) || n < jrHM(r.wake);
-  const wd = new Date().getDay(), cap = (wd === 0 || wd === 6) ? r.weekendMin : r.schoolMin;
+  const wd = fhNow().getDay(), cap = (wd === 0 || wd === 6) ? r.weekendMin : r.schoolMin;
   const used = Math.round(Object.values(gmLoad(kid).sec || {}).reduce((a, x) => a + x, 0) / 60);
   return { night, cap, used, left: cap - used, out: night || used >= cap }; }
 function jrCard(kid, st, onClose) { const zh = lang === "zh", nm = kidName(kid);
@@ -2961,7 +2963,7 @@ function playCoach(kid, fs) {
     warn.style.display = "none"; ov.style.display = "flex"; const total = L.rest * 60000; let lastMove = -1; coachWakeOn();
     const draw = () => { const left = Math.max(0, st.breakUntil - Date.now()), sec = Math.ceil(left / 1000), mv = Math.floor((total - left) / 60000) % 8;
       if (left > 0) { if (mv !== lastMove || !ov.innerHTML) { lastMove = mv; }
-        ov.innerHTML = `<div style="max-width:420px"><div style="font-size:64px">🧘</div><h2 style="margin:6px 0">${zh ? "休息时间！" : "Break time!"}</h2><div style="font-size:60px;font-weight:800;color:#ffd166">${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}</div><p style="font-size:22px;margin:10px 0"><b>${COACH_MOVES[zh ? "zh" : "en"][(mv + new Date().getDate()) % 8]}</b></p><p style="opacity:.85">${zh ? `你已经玩了${L.play}分钟。让眼睛和身体休息一下，游戏会等你。` : `You played for ${L.play} minutes. Rest your eyes and move your body — your game will wait for you.`}</p></div>`; }
+        ov.innerHTML = `<div style="max-width:420px"><div style="font-size:64px">🧘</div><h2 style="margin:6px 0">${zh ? "休息时间！" : "Break time!"}</h2><div style="font-size:60px;font-weight:800;color:#ffd166">${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}</div><p style="font-size:22px;margin:10px 0"><b>${COACH_MOVES[zh ? "zh" : "en"][(mv + fhNow().getDate()) % 8]}</b></p><p style="opacity:.85">${zh ? `你已经玩了${L.play}分钟。让眼睛和身体休息一下，游戏会等你。` : `You played for ${L.play} minutes. Rest your eyes and move your body — your game will wait for you.`}</p></div>`; }
       else { clearInterval(bt); bt = null; st.sec = 0; st.breakUntil = 0; saveSt(); startCall();
         ov.innerHTML = `<div><div style="font-size:64px">✅</div><h2>${zh ? "休息好了！" : "Recharged!"}</h2><button style="font:inherit;font-weight:800;font-size:22px;padding:12px 26px;border:none;border-radius:16px;background:#ffd166;color:#3b2400;cursor:pointer">${zh ? "回到游戏 ▶" : "Back to the game ▶"}</button></div>`;
         ov.querySelector("button").onclick = () => { stopCall(); ov.style.display = "none"; }; } };
@@ -3003,7 +3005,29 @@ document.addEventListener("click", e => { const a = e.target.closest("[data-pv]"
 async function kidBoot() {
   $("#root").innerHTML = `<div class="wrap"><div class="status" id="status">${T().loading}</div></div>`;
   try { await loadAll(); kidRender(); } catch (e) { setStatus(e.message || "Load failed", true); }
+  try { const r = JSON.parse(sessionStorage.getItem("fh_reopen") || "null"); sessionStorage.removeItem("fh_reopen"); if (r && isKid() && Date.now() - r.at < 90000) openApp(r.url, r.kid); } catch (e) {} // 🔄 back to the app he was in before an update
 }
+/* ---- 🔄 New version pickup (Dec 24, 2026): a page left open keeps running the code it was opened with. On Dec 23 Eric's AMC page, open since 6:13 PM,
+   showed three reshuffled problems two hours after the fix was published. Kids' pages now look for a new version every 5 minutes and when the
+   screen comes back on, and take it at a safe moment: opening or closing an app, the AMC home, or between gym problems. Never inside a timed
+   set, exam or checkpoint, and never over unsaved writing. Each new version is tried once, so a slow publish can't cause a reload loop. ---- */
+const FH_V = (((document.querySelector('script[src*="app.js?v="]') || {}).src || "").match(/[?&]v=(\w+)/) || [])[1] || "";
+let fhNewV = "";
+const unsavedText = () => [...document.querySelectorAll("#root textarea")].some(t => t.value.trim() && t.value !== t.defaultValue);
+async function fhCheckNew() {
+  if (!FH_V || !S.user || !isKid() || preview || document.hidden) return;
+  try { const r = await fetch(`index.html?chk=${Date.now()}`, { cache: "no-store" }); if (!r.ok) return;
+    const v = ((await r.text()).match(/app\.js\?v=(\w+)/) || [])[1] || ""; let tried = ""; try { tried = sessionStorage.getItem("fh_upd") || ""; } catch (e) {}
+    fhNewV = v; window.fhStale = !!(v && v !== FH_V && v !== tried); } catch (e) {}
+}
+window.fhUpdateNow = async (url, kid) => {
+  if (!window.fhStale) return false; window.fhStale = false;
+  try { sessionStorage.setItem("fh_upd", fhNewV); if (url) sessionStorage.setItem("fh_reopen", JSON.stringify({ url, kid, at: Date.now() })); } catch (e) { return false; }
+  try { await new Promise(r => setTimeout(r, 400)); if (window.fhFlushTime) await window.fhFlushTime(); await awardQ; if (appOpen) await appOpen(); } catch (e) {}
+  location.reload(); return true;
+};
+setInterval(fhCheckNew, 5 * 60e3); setTimeout(fhCheckNew, 60e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) fhCheckNew(); });
 const AVATARS = ["🦊","🦁","🐼","🐯","🐸","🐨","🦄","🐲","🐙","🦖","🐵","🐧","🦉","🐬","🚀","⚽","🤺","🎸"];
 const LEVEL_AT = [0, 50, 150, 300, 500, 800];
 const BADGES = [["first","👣"],["s3","🔥"],["s7","⚡"],["s14","🌟"],["hero","🦸"],["stars5","⭐"],["stars20","🏅"],["writer","✏️"],["dreamer","💡"],["explorer","🧭"],["champ","🏆"]];
@@ -3780,18 +3804,18 @@ async function appMinToday(kid, apps) { try { const { data } = await sb.from("ap
 async function lookBackDone(kid) { const d = dayStr(), ok = P => !!(P && P.days && P.days[d] && P.days[d].done); let a = false, b = false;
   try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "review").maybeSingle(); a = ok(data && data.data ? data.data[`${kid}_review_progress`] : null); } catch (e) {}
   try { b = ok(JSON.parse(localStorage.getItem(`${kid}_review_progress`) || "null")); } catch (e) {} return a || b; }
-async function habitWeekCount(kid, id) { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const mon = d.toLocaleDateString("en-CA");
+async function habitWeekCount(kid, id) { const d = fhNow(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const mon = d.toLocaleDateString("en-CA");
   try { const { data } = await sb.from("point_ledger").select("ref,date").eq("kid", kid).eq("source", "habit").gte("date", mon).like("ref", `habit:${id}:%`); return (data || []).filter(x => x.date !== dayStr()).length; } catch (e) { return 0; } }
 async function habitCheck(kid, r, R) {
   const zh = lang === "zh";
   if (r.kind === "time") { const m = await appMinToday(kid, r.apps); return m >= r.min ? { ok: true, kind: "time", why: zh ? `🤖 今天 ${m} 分钟` : `🤖 ${m} active min today` } : { ok: false, kind: "time", why: zh ? `需要 ${r.min} 分钟（今天 ${m}）` : `Needs ${r.min} active min in ${r.name} (today: ${m})` }; }
   if (r.kind === "lookback") { const ok = await lookBackDone(kid); return ok ? { ok: true, kind: "lookback", why: zh ? "🤖 今天的回顾已完成" : "🤖 Today's Look Back is done" } : { ok: false, kind: "lookback", why: zh ? "先完成今天的 12 道回顾题" : "Finish today's 12 Look Back questions first" }; }
-  if (r.kind === "week") { const dow = new Date().getDay(); if (r.days && !r.days.includes(dow)) return { ok: false, kind: "week", why: zh ? "只能在周末打卡" : "Only on Saturday or Sunday" };
+  if (r.kind === "week") { const dow = fhNow().getDay(); if (r.days && !r.days.includes(dow)) return { ok: false, kind: "week", why: zh ? "只能在周末打卡" : "Only on Saturday or Sunday" };
     const n = await habitWeekCount(kid, r.id); return n >= r.max ? { ok: false, kind: "week", why: zh ? "这周已经打过卡了" : "Already done this week" } : { ok: true, kind: "after" }; }
   if (r.kind === "amc") { const m = Math.floor(await amcDaySec(kid) / 60); return m >= r.min ? { ok: true, kind: "amc", why: zh ? `🤖 AMC 今天 ${m} 分钟` : `🤖 ${m} active AMC min today` } : { ok: false, kind: "amc", why: zh ? `需要 AMC ${r.min} 分钟（今天 ${m}）` : `Needs ${r.min} active AMC min (today: ${m})` }; }
   if (r.kind === "duel") { const n = await duelsToday(kid); return n >= r.n ? { ok: true, kind: "duel", why: zh ? `🤖 今天 ${n} 场 Piste Duel` : `🤖 ${n} Piste Duel bout${n > 1 ? "s" : ""} today` } : { ok: false, kind: "duel", why: zh ? "在击剑应用里打 1 场 Piste Duel" : "Play 1 Piste Duel bout in the fencing app" }; }
   if (r.kind === "journal") { const j = jToday(kid); return j ? { ok: true, kind: "journal", why: zh ? "🤖 今天的日记已写" : "🤖 Today's journal is saved" } : { ok: false, kind: "journal", why: zh ? "先写今天的日记" : "Write today's journal first" }; }
-  const h = new Date().getHours(), at = R.selfAfter; return h >= at ? { ok: true, kind: "after" } : { ok: false, kind: "after", why: zh ? `下午 ${at - 12} 点后才能打卡` : `Opens after ${at - 12} PM` };
+  const h = fhHour(), at = R.selfAfter; return h >= at ? { ok: true, kind: "after" } : { ok: false, kind: "after", why: zh ? `下午 ${at - 12} 点后才能打卡` : `Opens after ${at - 12} PM` };
 }
 // ⭐ Bobby 11/25: a win is a sentence, not a number ("67"): at least 5 words (or 8 Chinese characters)
 const winOk = v => { const cjk = (v.match(/[\u4e00-\u9fff]/g) || []).length; return cjk >= 8 || v.split(/\s+/).filter(w => /[a-z0-9]/i.test(w)).length + Math.floor(cjk / 2) >= 5; };
@@ -4168,7 +4192,7 @@ function kidChallengeHtml(k) {
 /* ----- the exam screen ----- */
 let EXS = null; // {id, attempt, qs, prog, i, kid, wk}
 const loadScript = src => new Promise((res, rej) => { if (document.querySelector(`script[data-src="${src}"]`)) return res(); const s = document.createElement("script"); s.src = src; s.dataset.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-async function examBanks() { const v = "?v=20261125xl1"; await Promise.all(["physics/lessons.js", "quest/gen.js", "amc/lessons.js", "exam/banks.js", "amc/gym.js", "physics/gen.js"].map(s => loadScript(s + v))); await Promise.all(["amc/gym2.js", "exam/exam.js"].map(s => loadScript(s + v))); }
+async function examBanks() { const v = "?v=20261224d5"; await Promise.all(["physics/lessons.js", "quest/gen.js", "amc/lessons.js", "exam/banks.js", "amc/gym.js", "physics/gen.js", "shared/qkeys.js", "mock/data.js"].map(s => loadScript(s + v))); await Promise.all(["amc/gym2.js", "exam/exam.js"].map(s => loadScript(s + v))); }
 const speak = txt => { try { if (!window.speechSynthesis || !txt) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.rate = .9; u.lang = "en-US"; speechSynthesis.speak(u); } catch (e) {} };
 async function startExam(attempt) {
   const k = S.kids[0], L = CHL(); if (preview) return setStatus(T().previewNoSave);
