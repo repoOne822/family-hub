@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { JSDOM } from "jsdom";
+import { fhDay } from "./hubday.mjs"; // 🌅 the hub's day starts at 5 AM Pacific
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const src = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
@@ -10,6 +11,7 @@ let bad = 0; const ok = (c, m) => { if (c) console.log(`✓ ${m}`); else { bad++
 const line = start => { const a = src.indexOf(start); if (a < 0) throw new Error("missing " + start); return src.slice(a, src.indexOf("\n", a)); };
 const block = (start, end) => { const a = src.indexOf(start), b = src.indexOf(end, a); if (a < 0 || b < 0) throw new Error("missing " + start); return src.slice(a, b); };
 const code = [
+  fs.readFileSync(path.join(ROOT, "shared/day.js"), "utf8"),
   "let lang = 'en'; let S = window.S;",
   line("const $ = s =>"), line("const esc = s =>"), line("const today = () =>"), line("const addDays = (s, n) =>"), line("const daysAgo = n =>"),
   line("const KC = ["), line("const kidName = id =>"), line("const AMC_T = {"), line("const amcTopic = id =>"), line("const median = a =>"),
@@ -20,7 +22,7 @@ const code = [
 
 const dom = new JSDOM(`<div id="view"></div>`, { runScripts: "outside-only", pretendToBeVisual: true });
 const w = dom.window;
-const td = (() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); })();
+const td = fhDay();
 const day = n => { const d = new Date(td + "T12:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 // AMC answers: [days ago, problems, right first try, seconds each]
 const ev = (rows, topic) => rows.flatMap(([ago, n, r, s], j) => [...Array(n)].map((_, i) => ({ d: day(-ago), m: "gym", t: topic(i), q: `q${ago}-${i}-${j}`, s, ok: i < r, tr: 1, h: 0 })));

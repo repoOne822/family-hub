@@ -50,6 +50,7 @@ h1{font-size:26px;margin:4px 0 8px}h2{font-size:22px;margin:4px 0 8px}
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<script src="../shared/day.js?v=20261224d5"></script>
 <script>
 /* 🎮 "Brain Games" for Eric & Ellis (Bobby 2026-11-26). To the boys it is a points game with personal high scores; the skill
    scores and the Thinking index are shown on the PARENT Brain page only (Bobby: "so the kids don't know I am measuring them").
@@ -353,7 +354,7 @@ async function feelings(i, title) {
 
 /* ── Finish: save and show his own results ──────────────────── */
 async function finish() {
-  const minutes = Math.round((Date.now() - R.t0) / 6000) / 10, date = new Date().toLocaleDateString("en-CA");
+  const minutes = Math.round((Date.now() - R.t0) / 6000) / 10, date = fhDay();
   const ti = ["reason", "verbal", "number", "wm", "speed"].map(d => R.scores[d]).filter(v => v != null);
   if (ti.length >= 4) R.scores.thinking = clamp(mean(ti));   // 🧮 Thinking index (parents only): reasoning, verbal, number, memory, speed
   R.raw.games = GAME_PTS;

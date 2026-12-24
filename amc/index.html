@@ -169,13 +169,15 @@ button{font:inherit;cursor:pointer}
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<script src="../shared/day.js?v=20261224d5"></script>
+<script src="../shared/qkeys.js?v=20261224d5"></script>
 <script src="lessons.js?v=20261120b"></script>
 <script src="scratch.js?v=20261121b"></script>
 <script src="buddy.js?v=20261121b"></script>
 <script src="gym.js?v=20261120b"></script>
 <script src="gym2.js?v=20261121ad2"></script>
 <script src="gym3.js?v=20261224r2a"></script>
-<script src="../shared/adapt.js?v=20261121ad1"></script>
+<script src="../shared/adapt.js?v=20261224d5"></script>
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
 <script src="../mock/data.js?v=20261224r2a"></script>
@@ -209,7 +211,7 @@ let P = load(); P.lessons = P.lessons || {}; P.mixed = P.mixed || []; P.tests = 
 // 🔒 Repeat rule (Bobby, 11/23): a problem he already got right in the last 3 days is practice only: no points, no stars, no level-ups,
 // and it doesn't count toward his accuracy (ev.rep = true). Answers under 4 s also earn no points (too fast to have read it).
 const REP_DAYS = 3;
-const dMinus = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.toLocaleDateString("en-CA"); };
+const dMinus = n => { const x = fhNow(); x.setDate(x.getDate() - n); return x.toLocaleDateString("en-CA"); };
 const qKey = q => String(q || "").slice(0, 90);
 // 🔁 Repeated-mistake rule (Bobby 11/25): missing the same KIND of problem (numbers ignored) on the first try on a 3rd different day
 // within 2 weeks costs 5 ⭐ that night (at most 20 a day; private.mistake_penalties). Same shape formula as the database.
@@ -242,12 +244,14 @@ const awardFor = ev => {
 const track = ev => { P.events.push(ev); if (P.events.length > 1500) P.events = P.events.slice(-1500); awardFor(ev); };
 // Active time = page visible AND he clicked/typed/tapped/scrolled in the last 60 s (mouse wiggling or leaving it open doesn't count).
 let lastInput = Date.now(); ["click", "keydown", "touchstart", "scroll"].forEach(e => addEventListener(e, () => { lastInput = Date.now(); }, { passive: true }));
-const SESS = { id: Date.now(), date: new Date().toLocaleDateString("en-CA"), start: new Date().toISOString(), active: 0 };
+const newSess = () => ({ id: Date.now(), date: fhDay(), start: new Date().toISOString(), active: 0 });
+let SESS = newSess();
 P.sessions.push(SESS); P.sessions = P.sessions.filter(x => x === SESS || x.active >= 15).slice(-300);
-setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastInput < 60000) { SESS.active += 5; amcGoalTick(); } }, 5000);
+const sessDay = () => { if (SESS.date !== fhDay()) { SESS.end = new Date().toISOString(); SESS = newSess(); P.sessions.push(SESS); } }; // 🌅 a page left open past 5 AM counts its minutes for the new day
+setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastInput < 60000) { sessDay(); SESS.active += 5; amcGoalTick(); } }, 5000);
 // ⏱️ Daily AMC goal (active minutes). Reaching it unlocks: Eric → Realm of Forces, Ellis → Piste Duel (enforced by the hub / fencing app).
 const AMC_DAILY = { eric: { min: 90, prize: "🎮 Realm of Forces" }, ellis: { min: 60, prize: "🤺 Piste Duel" } };
-const amcTodaySec = () => { const d = new Date().toLocaleDateString("en-CA"); return P.sessions.filter(x => x && x.date === d).reduce((a, x) => a + (+x.active || 0), 0); };
+const amcTodaySec = () => { const d = fhDay(); return P.sessions.filter(x => x && x.date === d).reduce((a, x) => a + (+x.active || 0), 0); };
 function amcGoalHtml() {
   const g = AMC_DAILY[KID]; if (!g) return "";
   const m = Math.floor(amcTodaySec() / 60), done = m >= g.min, pct = Math.min(100, Math.round(m / g.min * 100));
@@ -299,7 +303,7 @@ const gymNext0 = l => { if (AD) return gymNextAdaptive(l); const t = TUNE[l.id],
 // Before this, a missed problem came back every 3-6 problems all day (one spinner problem came back 15 times on Dec 22).
 const PAUSE_MISSES = 3, PAUSE_GAP = 10, PAUSE_READ = 15;
 P.pause = P.pause || {}; Object.keys(P.pause).forEach(k => { if ((P.pause[k] || {}).d !== today0()) delete P.pause[k]; });
-function today0() { return new Date().toLocaleDateString("en-CA"); }
+function today0() { return fhDay(); }
 const answeredToday = () => P.events.filter(e => e.d === today0() && e.q && "ok" in e).length;
 const missesToday = kk => P.events.filter(e => e.d === today0() && e.q && e.ok === false && !e.left && e.m !== "read" && e.m !== "scratch" && e.m !== "checkpoint" && kindOf(e.q) === kk).length;
 const pausedKind = q => { if (PARENT) return false; const r = P.pause[kindOf(q)]; return !!(r && r.d === today0() && answeredToday() < r.back); };
@@ -311,7 +315,7 @@ function pauseAfterMiss(p) { // call right after a first-try miss was logged; re
   save(); return true; }
 const pauseHtml = () => `<div class="fb hint" style="margin-top:6px;border-color:#7c5cff">⏸️ <b>Paused: you missed this kind of problem ${PAUSE_MISSES} times today.</b> Read the worked solution below, step by step. This kind comes back as a fresh problem after ${PAUSE_GAP} other problems.</div>`;
 let gymOut = false; // true when the last gymNext found nothing new (not paused)
-const gymNext = l => { let p = null, paused = 0; gymOut = false;
+const gymNext = l => { let p = null, paused = 0; gymOut = false; save(); // save() first reads what another tab has shown him meanwhile
   for (let t = 0; t < 40; t++) { p = gymNext0(l); if (p && pausedKind(p.q)) { paused++; continue; } if (p && !(typeof qSeen === "function" && qSeen(p.q))) { qMark(p.q); save(); return p; } }
   const lv0 = AD ? AD.level(l.id) : 3; // 🚫 Dec 24: nothing new at his level: try the other levels before giving up, never a seen problem
   for (const lv of [lv0 + 1, lv0 - 1, lv0 + 2, lv0 - 2, lv0 + 3, lv0 - 3, lv0 + 4, lv0 - 4].filter(x => x >= 1 && x <= 5)) for (let t = 0; t < 25; t++) {
@@ -329,7 +333,7 @@ const mergeP = (a, b) => { if (!b || typeof b !== "object") return a; const seen
   for (const x of a.sessions || []) { if (!x || x.id == null) continue; const o = ss[x.id]; if (!o || (x.active || 0) >= (o.active || 0)) ss[x.id] = x; } // this copy wins ties (it keeps counting its own session)
   a.events = ev.slice(-1500); a.sessions = Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300);
   a.qseen = Object.assign({}, b.qseen || {}, a.qseen || {}); // 🚫 seen problems from both copies
-  a.qk = Object.assign({}, b.qk || {}, a.qk || {}); a.qn = Object.assign({}, b.qn || {}, a.qn || {}); a.dayPts = Object.assign({}, b.dayPts || {}, a.dayPts || {});
+  a.qk = Object.assign({}, b.qk || {}, a.qk || {}); a.qn = Object.assign({}, b.qn || {}, a.qn || {}); if (a.qt || b.qt) a.qt = Object.assign({}, b.qt || {}, a.qt || {}); a.dayPts = Object.assign({}, b.dayPts || {}, a.dayPts || {});
   const prog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length + Object.values(x.fix || {}).filter(f => f.done).length;
   if (b.sprint) { a.sprint = a.sprint || {}; for (const d of Object.keys(b.sprint)) if (prog(b.sprint[d]) > prog(a.sprint[d])) a.sprint[d] = b.sprint[d]; }
   const pprog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).filter(p => p.you != null).length + Object.values(x.fix || {}).filter(f => f.done).length;
@@ -348,12 +352,22 @@ window.AMC_TRACK = o => { track(Object.assign({ ts: Date.now(), d: today }, o));
 setCtx({ screen: "home" });
 const $ = s => document.querySelector(s), app = $("#app");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+// 🔄 New version waiting (Dec 24: three reshuffled problems came from a page opened before the fix and left open for two hours).
+// The hub checks for a new version every few minutes; between problems (never inside a timed set, exam or checkpoint) this page takes it.
+const newVersion = () => { try { return !PARENT && window.parent !== window && window.parent.fhStale === true && !!window.parent.fhUpdateNow && !(window.parent.fhUnsaved && window.parent.fhUnsaved()); } catch (e) { return false; } };
+function takeNewVersion() { if (!newVersion()) return false; save();
+  app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:54px">🔄</div><h2>Getting the newest version</h2><p>One moment. Your work is saved.</p></div>`;
+  Promise.resolve().then(() => window.parent.fhUpdateNow("amc/", KID)).catch(() => false).then(ok => { if (!ok) home(); }); return true; } // it can only say no once: the hub clears the flag first
 const TESTS = [2026, 2025, 2024, 2023, 2022, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013];
 const LET = "ABCDE", LABELS = ["👀 Look", "🧠 Plan", "⚔️ Solve", "✅ Check"], COLORS = ["c1", "c2", "c3", "c4", "c5", "c6"];
 // week plan from "My AMC 8 plan" (Mondays)
-const today = new Date().toLocaleDateString("en-CA");
+let today = fhDay();
+// 🌅 A page left open past 5 AM moves to the new day at a safe moment (AMC home, or the gym's Next), never inside a set, exam or checkpoint.
+const dayOver = () => today !== fhDay();
+const freshDay = () => { if (dayOver() && (window.AMC_CTX || {}).screen === "home") home(); };
+setInterval(freshDay, 60000); addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") freshDay(); });
 const WEEKS = CFG.weeks;
-const thisWeek = (WEEKS.filter(w => w[0] <= today).pop() || WEEKS[0])[1];
+const weekNow = () => (WEEKS.filter(w => w[0] <= today).pop() || WEEKS[0])[1]; let thisWeek = weekNow();
 const coveredSoFar = () => { const set = new Set(); WEEKS.filter(w => w[0] <= today).forEach(w => w[1].forEach(n => set.add(n))); if (!set.size) WEEKS[0][1].forEach(n => set.add(n)); return set; };
 const starsOf = id => (P.lessons[id] || {}).best || 0;
 const starStr = (n, of = 5) => "★".repeat(n) + "☆".repeat(of - n);
@@ -465,6 +479,8 @@ function calendar() {
 }
 
 function home() {
+  if (dayOver()) { today = fhDay(); thisWeek = weekNow(); }
+  if (takeNewVersion()) return;
   if (!PARENT && P.fixq && !P.fixq.done) return fixPending(); // 🔧 a test's misses get fixed before anything else
   if (!PARENT && ctOn() && !(P.sprint[today] && P.sprint[today].done && P.sprint[today].fixDone)) return P.sprint[today] ? sprintScreen() : sprintHome(); // 🏁 contest set first
   if (plOn() && !plDone()) return planScreen(); // 📅 Ellis: topic of the day, review and fixes come next
@@ -577,6 +593,7 @@ function lesson(i, step, mode) {
 // the Starter (5) and Challenge (3) sets were fixed lists, so every visit showed the same problems. Now a problem he has seen is
 // swapped for a newly made one of the same chapter (easy for Starter, hard for Challenge), and everything shown is marked as seen.
 function freshSet(l, mode) {
+  save();
   const base = (mode === "challenge" ? l.ch : l.pr) || []; if (PARENT) return base;
   const out = [], texts = new Set(); base.forEach(p => { if (!qSeen(p.q)) { qMark(p.q); out.push(p); texts.add(p.q); } }); const tids = new Set(), lv = mode === "challenge" ? 5 : 2;
   for (let k = 0; k < 120 && out.length < base.length; k++) {
@@ -627,8 +644,9 @@ const r2Open = id => { if (PARENT) return true; const k = R2.indexOf(id); return
 const cp2Wait = id => { const c = P.cp2[id]; if (!c || c.passed || !c.failAt) return 0; return Math.max(0, c.failAt + CPC.cool * 60e3 - Date.now()); };
 const cp2NeedsWhy = id => { if (PARENT) return false; const c = P.cp2[id]; return !!(c && !c.passed && (c.tries || []).length && !(c.tries[c.tries.length - 1] || {}).why); };
 function cp2Build(l) {
-  const items = [], tids = new Set(), asked = new Set(P.cpAsked = P.cpAsked || []), todayK = kindsSeenToday(), usedK = new Set(), used = new Set();
-  const ok = q => { const k = keyQ(q), kk = kindOf(q); return !used.has(k) && !asked.has(k) && !seenQ(q) && !qSeen(q) && !todayK.has(kk) && !usedK.has(kk); };
+  save();
+  const items = [], tids = new Set(), asked = new Set(P.cpAsked = P.cpAsked || []), todayK = kindsSeenToday(), usedK = new Set(), used = new Set(); let twice = false; // twice: a kind may come up a second time, with different numbers
+  const ok = q => { const k = keyQ(q), kk = kindOf(q); return !used.has(k) && !asked.has(k) && !seenQ(q) && !qSeen(q) && !todayK.has(kk) && (twice || !usedK.has(kk)); };
   const add = (p, extra) => { used.add(keyQ(p.q)); usedK.add(kindOf(p.q)); qMark(p.q); if (p.tid) tids.add(p.tid); items.push({ ...p, ...extra }); };
   const kinds = lv => { const all = (GYM.NEW && GYM.NEW[l.id] || []).filter(t => lv >= t.lo && lv <= t.hi); return shuffle(all.filter(t => /:r\d+$/.test(t.tid))).concat(shuffle(all.filter(t => !/:r\d+$/.test(t.tid)))); }; // round 2 kinds first
   const fresh = (lv, extra) => {
@@ -638,6 +656,8 @@ function cp2Build(l) {
   const ch = shuffle((l.ch || []).filter(p => p.c && ok(p.q)))[0]; if (ch) add(ch, { level: "hard", kind: "deep" }); else fresh(5, { level: "hard", kind: "deep" });
   fresh(5, { level: "hard", kind: "deep" });
   for (let t = 0; items.length < 10 && t < 6; t++) fresh(4, { level: "hard", kind: "apply" });
+  // Dec 24: after a month of heavy practice a chapter can have fewer than 10 kinds left with new problems, and the checkpoint would never open.
+  if (items.length < 10) { twice = true; for (let t = 0; items.length < 10 && t < 12; t++) fresh(t % 2 ? 5 : 4, { level: "hard", kind: items.filter(x => x.kind === "deep").length < 2 ? "deep" : "apply" }); }
   const out = items.filter(x => x && x.c && x.c.length).slice(0, 10);
   if (out.length < 10) return out; // checkpoint() then says come back tomorrow; no try is used
   P.cpAsked.push(...out.map(x => keyQ(x.q))); if (P.cpAsked.length > 4000) P.cpAsked = P.cpAsked.slice(-4000); save();
@@ -675,6 +695,7 @@ const keyQ = t => String(t).replace(/\s+/g, " ").trim().toLowerCase().slice(0, 1
 // numbers counts as seen (kindOf ignores numbers), so practising one kind 9 times and then meeting it in the checkpoint no longer happens.
 const kindsSeenToday = () => new Set(P.events.filter(e => e.q && e.d === today).map(e => kindOf(e.q)));
 function cpBuild(l) {
+  save();
   const items = [], used = new Set(), tids = new Set(), asked = new Set(P.cpAsked = P.cpAsked || []), todayK = kindsSeenToday(), usedK = new Set();
   const ok = q => { const k = keyQ(q), kk = kindOf(q); return !used.has(k) && !asked.has(k) && !seenQ(q) && !qSeen(q) && !todayK.has(kk) && !usedK.has(kk); };
   const add = (p, extra) => { used.add(keyQ(p.q)); usedK.add(kindOf(p.q)); qMark(p.q); if (p.tid) tids.add(p.tid); items.push({ ...p, ...extra }); return true; };
@@ -887,6 +908,9 @@ function examples(l, i) {
   draw();
 }
 
+// 💪 Bobby 2026-12-23 ("All 6"): Ellis's first 10 gym problems each day have no hints. Then hints work as before.
+const GYM_SOLO = 10;
+const gymHintsIn = () => { if (KID !== "ellis" || PARENT) return 0; const d = today0(); return Math.max(0, GYM_SOLO - P.events.filter(e => e.d === d && e.m === "gym" && "ok" in e).length); };
 // shared practice runner: lesson practice (i >= 0) or mixed review (i = -1)
 function practice(list, i, mode) {
   setCtx({ screen: "practice:" + (mode || ""), lesson: LES[i] && LES[i].id, lessonTitle: LES[i] && LES[i].title });
@@ -897,6 +921,8 @@ function practice(list, i, mode) {
     const p = list[k]; tries = 0; hinted = false; let hints = 0; const shown = Date.now(); let firstSecs = null;
     const rep = !PARENT && recentlyRight(p.q);
     const log = ok => track({ ts: Date.now(), d: today, m: mode, t: p.topic || p.from.id, lv: levelOf(p, mode), s: Math.round(firstSecs), total: Math.round((Date.now() - shown) / 1000), ok, tr: tries, h: hints, q: p.q.slice(0, 90), ...(rep ? { rep: true } : {}) });
+    if (window.__awardLog) window.__lastGym = p; /* tests only (tests/day.mjs) */
+    const hintsIn = mode === "gym" ? gymHintsIn() : 0; if (mode === "gym") setCtx({ screen: "practice:gym", lesson: LES[i] && LES[i].id, lessonTitle: LES[i] && LES[i].title, test: hintsIn > 0 }); // Ask Buddy rests too 💪 Ellis: his first 10 gym problems of the day have no hints
     const holdNext = () => { const nx = $("#nx"); if (!nx) return; const lbl = nx.textContent; let left = PAUSE_READ; nx.disabled = true; // ⏸️ read the solution first
       const iv = setInterval(() => { if (!nx.isConnected) return clearInterval(iv); if (document.visibilityState === "visible") left--; nx.textContent = left > 0 ? `📖 Read the solution (${left} s)` : lbl; if (left <= 0) { clearInterval(iv); nx.disabled = false; } }, 1000); nx.textContent = `📖 Read the solution (${left} s)`; };
     const solution = () => `<div class="sol"><div class="solh">📝 How to solve it</div>${p.steps.map((st, n) => `<div class="step s${n}"><span class="lb">${LABELS[n]}</span><div>${esc(st)}</div></div>`).join("")}<div class="trap">⚠️ <b>Trap:</b> ${esc(p.trap)}</div>${SCR[p.from.id] ? `<div class="row" style="margin-top:8px"><button class="btn alt" data-basics="${lessonOf(p.from.id)}">🌱 Explain the basics again</button></div>` : ""}</div>`;
@@ -908,10 +934,11 @@ function practice(list, i, mode) {
       <p class="q" style="margin-top:14px">${esc(p.q)}</p>
       <div class="ch">${p.c.map((c, j) => `<button data-j="${j}"><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div>
       <div id="fb"></div>
-      <div class="row"><button class="btn" id="hint">💡 Hint</button><span class="spacer"></span>${mode === "gym" ? `<button class="btn" id="stop">🏁 Stop</button>` : ""}<button class="btn go" id="nx" style="display:none">${mode === "gym" ? "Next problem →" : k < list.length - 1 ? "Next →" : "Finish 🎉"}</button></div></div>`;
+      ${hintsIn ? `<p class="sub" id="noHint">💪 Your first ${GYM_SOLO} gym problems each day are all you, no hints. ${hintsIn === 1 ? "Hints open after this one!" : `Hints open after ${hintsIn} more.`} Take your time and sketch it out.</p>` : ""}
+      <div class="row"><button class="btn" id="hint" ${hintsIn ? `style="display:none" disabled` : ""}>💡 Hint</button><span class="spacer"></span>${mode === "gym" ? `<button class="btn" id="stop">🏁 Stop</button>` : ""}<button class="btn go" id="nx" style="display:none">${mode === "gym" ? "Next problem →" : k < list.length - 1 ? "Next →" : "Finish 🎉"}</button></div></div>`;
     if ($("#stop")) $("#stop").onclick = () => finish();
     box.onclick = ev => { const t = ev.target.closest("[data-basics]"); if (t) basics(+t.dataset.basics); };
-    $("#hint").onclick = () => { hinted = true; hints++;
+    $("#hint").onclick = () => { if (hintsIn) return; hinted = true; hints++;
       $("#fb").innerHTML = `<div class="fb hint"><div><b>👀 What to notice:</b> ${esc(p.steps[0])}</div>${hints > 1 ? `<div style="margin-top:6px"><b>🧠 The plan:</b> ${esc(p.steps[1])}</div>` : ""}</div>`;
       const maxH = CFG.scratch ? 3 : 2;
       if (hints > 2) $("#fb").innerHTML += `<div class="fb hint" style="margin-top:6px"><b>⚔️ The first move:</b> ${esc(p.steps[2])}</div>`;
@@ -929,12 +956,13 @@ function practice(list, i, mode) {
           box.querySelectorAll("[data-j]").forEach(x => x.disabled = true); box.querySelector(`[data-j="${p.a}"]`).classList.add("right");
           $("#fb").innerHTML = `<div class="fb no">The answer is <b>${LET[p.a]}</b>. Read the steps below, then write this one in your error log. 📒${AD ? " A fresh version of this one will come back soon." : ""}</div>${missNote(p.q)}${paused ? pauseHtml() : ""}${mv && mv.moved < 0 ? `<div class="fb hint" style="margin-top:6px">⬇️ Let's build it up: ${esc(p.from.title)} goes to Level ${mv.lv}/5 for a bit.</div>` : ""}${solution()}`;
           $("#nx").style.display = ""; $("#hint").style.display = "none"; if (paused) holdNext();
-        } else $("#fb").innerHTML = `<div class="fb no">Not quite. Try again! ${hints ? "" : "Tap 💡 for a hint."}</div>${hints ? `<div class="fb hint"><b>👀 What to notice:</b> ${esc(p.steps[0])}${hints > 1 ? `<div style="margin-top:6px"><b>🧠 The plan:</b> ${esc(p.steps[1])}</div>` : ""}</div>` : ""}`;
+        } else $("#fb").innerHTML = `<div class="fb no">Not quite. Try again! ${hintsIn ? "Read it once more and draw it. You can do this one." : hints ? "" : "Tap 💡 for a hint."}</div>${hints ? `<div class="fb hint"><b>👀 What to notice:</b> ${esc(p.steps[0])}${hints > 1 ? `<div style="margin-top:6px"><b>🧠 The plan:</b> ${esc(p.steps[1])}</div>` : ""}</div>` : ""}`;
       }
     });
-    $("#nx").onclick = () => { if (mode === "gym") { const g = gymNext(LES[i]); if (g) list.push({ ...g, from: LES[i] }); else allPaused = true; } if (k < list.length - 1) { k++; draw(); window.scrollTo(0, 0); } else finish(); };
+    $("#nx").onclick = () => { if (mode === "gym" && (dayOver() || newVersion())) { finish(); return home(); } /* score saved first; home() takes the new day or version */ if (mode === "gym") { const g = gymNext(LES[i]); if (g) list.push({ ...g, from: LES[i] }); else allPaused = true; } if (k < list.length - 1) { k++; draw(); window.scrollTo(0, 0); } else finish(); };
   };
   const finish = () => {
+    if (mode === "gym") setCtx({ screen: "practice:gym done" });
     clearInterval(timerI); const secs = Math.round((Date.now() - t0) / 1000);
     const answered = mode === "gym" ? (box.querySelector("#nx") && box.querySelector("#nx").style.display !== "none" ? k + 1 : k) : list.length;
     if (i >= 0) { const id = LES[i].id, rec = P.lessons[id] || { best: 0, tries: 0 }; rec.last = today;
@@ -1053,6 +1081,7 @@ function examItem(id, level, used) {
   return { ...p, from: l, topic: id, level };
 }
 function buildExam(kind) {
+  save();
   const used = new Set();
   if (kind === "daily") {
     const cov = coveredSoFar();
@@ -1141,6 +1170,7 @@ function parentHistory() {
 }
 
 function mixed() {
+  save();
   setCtx({ screen: "mixed practice" });
   window.scrollTo(0, 0);
   // interleaved: prefer lessons he's started; otherwise draw from this week's and earlier chapters
@@ -1170,7 +1200,7 @@ function mixed() {
 const CT_KIDS = ["eric", "ellis"], CT_FROM = "2026-12-23", CT_TO = "2027-01-22", CT_N = 10, CT_MIN = 15, CT_CAP = 180000;
 const ctOn = () => CT_KIDS.includes(KID) && today >= CT_FROM && today <= CT_TO;
 P.sprint = P.sprint || {}; P.qseen = P.qseen || {};
-const qh = q => { let h = 5381; const s = String(q || "").replace(/\s+/g, " ").trim().toLowerCase(); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const { qh, near: qNear } = QKEYS; // 🚫 shared/qkeys.js: the weekly $20 exam uses the same keys
 const RESERVED = (() => { const r = new Set(); try { Object.values((window.AMC_MOCK || {}).forms || {}).forEach(f => f.forEach(x => r.add(qh(x.q)))); } catch (e) {} return r; })();
 let evSetN = -1, evSet = new Set();
 const evHas = q => { const tag = P.events.length + ":" + ((P.events[P.events.length - 1] || {}).ts || 0); if (evSetN !== tag) { evSet = new Set(P.events.map(e => e.q).filter(Boolean)); evSetN = tag; } return evSet.has(qKey(q)); }; // the log is capped at 1500, so the length alone stops changing
@@ -1180,13 +1210,15 @@ const evHas = q => { const tag = P.events.length + ":" + ((P.events[P.events.len
 // ("at least one digit 6" and "at least one digit equal to 6" in 2-digit numbers are the same problem).
 // The answer log is capped at 1500 entries, so on load every problem in it is copied into these lists before it can drop out.
 P.qk = P.qk || {}; P.qn = P.qn || {};
-const qNums = q => (String(q || "").match(/\d+(?:\.\d+)?/g) || []).sort();
-const qNear = q => { const t = String(q || "").toLowerCase().replace(/\s+/g, " ").trim(), n = qNums(t), k = ["a" + qh(t.replace(/\d+(?:\.\d+)?/g, "#")) + ":" + n.join(",")]; if (n.length >= 2) k.push("b" + n.join(",")); return k; };
+// Dec 24 (audit "same numbers, other colors"): the old log keeps only the first 90 characters, so a long problem's near-copy keys were made from
+// cut text and couldn't match the full problem. Those keys now live in qt and are compared with the first 90 characters of a new problem.
+if (!P.qt) { P.qt = {}; (P.events || []).forEach(e => { if (e.q && e.q.length >= QKEYS.CUT) qNear(e.q).forEach(k => { P.qt[k] = 1; }); }); }
 const RESERVED_N = (() => { const r = new Set(); try { Object.values((window.AMC_MOCK || {}).forms || {}).forEach(f => f.forEach(x => qNear(x.q).forEach(k => r.add(k)))); } catch (e) {} return r; })();
-const qSeen = q => { if (!q) return false; if (P.qseen[qh(q)] || RESERVED.has(qh(q)) || P.qk[qh(qKey(q))] || evHas(q)) return true; return qNear(q).some(k => P.qn[k] || RESERVED_N.has(k)); };
+const qSeen = q => { if (!q) return false; if (P.qseen[qh(q)] || RESERVED.has(qh(q)) || P.qk[qh(qKey(q))] || evHas(q)) return true; return QKEYS.seen(P, q) || QKEYS.paper(KID, q) || qNear(q).some(k => RESERVED_N.has(k)); };
 const qMark = q => { if (!q) return; if (window.__onMark) try { window.__onMark(q, qSeen(q)); } catch (e) {} /* tests/norepeat.mjs listens here */ P.qseen[qh(q)] = 1; P.qk[qh(qKey(q))] = 1; qNear(q).forEach(k => { P.qn[k] = 1; }); };
 (() => { let n = 0; (P.events || []).forEach(e => { if (e.q && !P.qk[qh(e.q)]) { P.qk[qh(e.q)] = 1; qNear(e.q).forEach(k => { P.qn[k] = 1; }); n++; } }); // back-fill from the answer log
   if (["eric", "ellis"].includes(KID) && !PARENT && !P.fixedSeen) { LES.forEach(l => [].concat(l.pr || [], l.ch || []).forEach(p => qMark(p.q))); P.fixedSeen = today; n++; } // both boys have done every lesson: its fixed Starter/Challenge problems count as seen
+  try { JSON.parse(localStorage.getItem(`fh_examq_${KID}`) || "[]").forEach(q => { if (q && !P.qseen[qh(q)]) { qMark(q); n++; } }); } catch (e) {} // 💵 AMC problems from his weekly $20 exams (the hub hands them over)
   if (n) try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} })();
 window.__amcSeen = { qSeen, qMark, qh, RESERVED };
 const ctWeak = () => { try { const x = JSON.parse(localStorage.getItem(`fh_contest_${KID}`) || "null"); if (x && x.weak && x.weak.length) { const w = x.weak.filter(id => lessonOf(id) >= 0 && GYM.G && GYM.G[id]); if (w.length) return w; } } catch (e) {}
@@ -1195,6 +1227,7 @@ const ctWeek = () => Math.max(0, Math.floor((new Date(today + "T12:00:00") - new
 const ctLevels = () => { const w = ctWeek(); return [Math.min(5, 3 + w), Math.min(5, 4 + w)]; };
 const ctUnlock = i => KID === "ellis" && i >= 5 ? 45000 : 20000;
 function ctBuild() {
+  save();
   const [lo, hi] = ctLevels(), weak = ctWeak(), ids = Object.keys(GYM.G || {}).filter(id => lessonOf(id) >= 0 && WEIGHT[id]), items = [], tids = new Set(), texts = new Set(); let wi = 0;
   for (let i = 0; i < CT_N; i++) {
     const lv = i < CT_N / 2 ? lo : hi; let p = null;
@@ -1230,7 +1263,7 @@ function sprintCard() {
       ${s ? "" : `<ul><li>Get scratch paper and a pencil. Work every problem on paper.</li><li>The clock doesn't stop, even if you leave.</li><li>${KID === "eric" ? "After 3 minutes on one problem, it moves you on. Come back to it at the end." : "Problems 6 to 10 open their choices after 45 seconds. Use that time to really work it out."}</li><li>Half of today's problems are from your weak topics: ${ctWeak().map(t => esc(topicName(t))).join(", ")}.</li><li>Level ${lo} to ${hi} this week. It gets harder every week until the contest.</li>${today >= DAY_FROM ? `<li>${esc(DAY_LINE)}</li>` : ""}</ul>`}
       <button class="btn go" id="ctGo">${s && s.done ? "🔧 Fix my mistakes →" : s ? "Back to my set →" : "▶ Start the 15 minutes"}</button></div>`;
 }
-function sprintHome() { setCtx({ screen: "contest set", test: true }); window.scrollTo(0, 0); app.innerHTML = sprintCard(); $("#ctGo").onclick = () => { if (!P.sprint[today]) { const items = ctBuild(); if (!items.length) { app.innerHTML += `<p class="sub">No new problems could be made right now. Try again in a minute.</p>`; return; } P.sprint[today] = { start: Date.now(), items, ans: {}, view: {}, first: {}, capped: {}, away: 0, done: false }; save(); } sprintScreen(); }; }
+function sprintHome() { setCtx({ screen: "contest set", test: true }); window.scrollTo(0, 0); app.innerHTML = sprintCard(); $("#ctGo").onclick = () => { if (dayOver()) return home(); save(); /* another tab may have started it */ if (!P.sprint[today]) { const items = ctBuild(); if (!items.length) { app.innerHTML += `<p class="sub">No new problems could be made right now. Try again in a minute.</p>`; return; } P.sprint[today] = { start: Date.now(), items, ans: {}, view: {}, first: {}, capped: {}, away: 0, done: false }; save(); } sprintScreen(); }; }
 function sprintScreen() {
   const s = P.sprint[today]; if (!s) return sprintHome();
   if (!s.done && Date.now() - s.start >= CT_MIN * 60000) return ctFinish(s, "time");
@@ -1355,7 +1388,8 @@ const plDone = () => { const s = P.plan[today]; return !!(s && s.ladDone && s.re
 let plTimer = null;
 function planScreen() {
   const day = plDay(); if (!day) return home();
-  let s = P.plan[today];
+  save(); let s = P.plan[today];
+  if (dayOver() && !(s && (s.read || s.rev))) return home(); // 🌅 not begun yet and it is a new day: today's plan instead
   if (!s) { s = P.plan[today] = { kind: day.kind, topics: day.topics, start: Date.now(), ladDone: !day.topics.length, revDone: false, fix: {}, fixDone: false }; save(); }
   setCtx({ screen: "daily plan", test: true }); window.scrollTo(0, 0); clearInterval(plTimer);
   const head = `<div class="top"><h1>🎯 Today's contest training</h1><span class="pill">${Math.max(0, Math.ceil((new Date("2027-01-23T12:00:00") - new Date(today + "T12:00:00")) / 864e5))} days to the AMC 8</span></div>`;
@@ -1364,7 +1398,7 @@ function planScreen() {
     app.innerHTML = `${head}<p class="sub">Topic of the day: ${s.topics.map(t => esc(topicName(t))).join(" + ")}. Read the key ideas, then ${PL_N} problems that get harder. Get 3 right in a row to move up a level. Level 5 is real AMC level.</p>${ideas}
       <div class="card"><button class="btn go" id="plRead" disabled>I've read them: start the ${PL_N} problems</button> <span class="sub" id="plReadW">Read for 30 seconds first.</span></div>`;
     const t0 = Date.now(), iv = setInterval(() => { const b = $("#plRead"); if (!b) return clearInterval(iv); const left = Math.ceil(30 * plScale()) - Math.floor((Date.now() - t0) / 1000); if (left <= 0) { b.disabled = false; $("#plReadW").textContent = ""; clearInterval(iv); } else $("#plReadW").textContent = `Read for ${left} more seconds.`; }, 500);
-    $("#plRead").onclick = () => { s.read = Date.now(); s.lad = { items: [], lv: 3, streak: 0, top: 3 }; save(); planScreen(); };
+    $("#plRead").onclick = () => { if (dayOver()) return home(); s.read = Date.now(); s.lad = { items: [], lv: 3, streak: 0, top: 3 }; save(); planScreen(); };
     return;
   }
   if (!s.ladDone) return plRun(s, "lad", head);
@@ -1435,7 +1469,7 @@ function planParentHtml() {
   return `<p class="sub">Next: ${next || "contest day"}. Test days (Jan 4, 11, 18) have no plan; Jan 22 is the contest set only.</p>${rows ? `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Topic</th><th align="left">Climb (right · top level · avg time)</th><th align="left">Review</th><th align="left">Fixes</th></tr>${rows}</table>` : `<p class="sub">No plan days yet. The first is Dec 24.</p>`}`;
 }
 
-try { window.__amcT = { get P() { return P; }, save, freshSet, gymNext, cpBuild, cp2Build, R2, r2Home, r2Start, checkpoint, cp2Passed, buildExam, ctBuild, plMake, plDay, plRevTopics, ctLevels, mixed, mergeP, qSeen, qNear, LES, MYCH }; } catch (e) {} // test handle (tests/norepeat.mjs)
+try { window.__amcT = { get P() { return P; }, save, freshSet, gymNext, cpBuild, cp2Build, R2, r2Home, r2Start, checkpoint, cp2Passed, buildExam, ctBuild, plMake, plDay, plRevTopics, ctLevels, mixed, mergeP, qSeen, qNear, practice, takeNewVersion, LES, MYCH }; } catch (e) {} // test handle (tests/norepeat.mjs)
 home();
 try { window.__amc = { AD, gymNext, LES, adRecord, lesson, GYM, practice }; } catch (e) {} // test/debug handle
 })();

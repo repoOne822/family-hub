@@ -122,6 +122,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 .poem{text-align:center;font-family:"Kaiti SC","STKaiti","KaiTi","Songti SC",serif}.poem .pt{font-size:34px;font-weight:800}.poem .pa{color:#6c757d;margin-bottom:8px}
 .poem .pl{font-size:34px;padding:4px 10px;border-radius:12px;margin:2px auto;max-width:420px;transition:background .3s}.poem .pl.on{background:#fff3c4}.poem .py{font-size:15px;color:#5a4fcf;font-family:system-ui,sans-serif}
 .blank{display:inline-block;min-width:1em;border-bottom:3px solid #5a4fcf;color:#5a4fcf}</style>
+<script src="../shared/day.js?v=20261224d5"></script>
 <script src="hanzi-writer.min.js"></script>
 </head>
 <body>
@@ -155,7 +156,7 @@ const QS=new URLSearchParams(location.search),KID=(QS.get("k")||"jonah").replace
 const NAME=KID.charAt(0).toUpperCase()+KID.slice(1),KEY=KID+"_chinese_state";
 const $=id=>document.getElementById(id),rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const today=()=>new Date().toLocaleDateString("en-CA"),delay=ms=>new Promise(r=>setTimeout(r,ms));
+const today=()=>fhDay(),delay=ms=>new Promise(r=>setTimeout(r,ms));
 let S={v:1,coins:0,voice:1,lv:{},st:{},days:{},ch:{}};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};

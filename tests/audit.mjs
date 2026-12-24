@@ -5,6 +5,7 @@
 // 4. Grammar Gym ignores taps that come before he could have read the question.
 // 5. The Daily Reading clock stops while the screen sits idle.
 import http from "node:http";
+import { fhDay } from "./hubday.mjs"; // 🌅 the hub's day starts at 5 AM Pacific
 import fs from "node:fs";
 import path from "node:path";
 import { JSDOM, VirtualConsole } from "jsdom";
@@ -23,7 +24,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0, n = 0;
 const ok = (cond, msg) => { n++; if (cond) console.log(`✓ ${msg}`); else { bad++; console.log(`✗ ${msg}`); } };
-const today = new Date().toLocaleDateString("en-CA");
+const today = fhDay();
 
 async function open(rel, seed = {}) {
   const errors = [], vc = new VirtualConsole();
@@ -59,7 +60,7 @@ async function open(rel, seed = {}) {
   console.log(`    (after 40 problems: ${list.length}/10 fresh; after 440: ${list2.length}/10 fresh)`);
 
   // 2. pause after 3 misses
-  P.events = P.events.filter(e => e.d !== today);
+  P.events = P.events.filter(e => e.d !== today); w.localStorage.removeItem("eric_amc_progress"); // also in the saved copy: the gym reads it before each pick
   const p0 = A.gymNext(L); ok(!!p0, "gym gives a problem");
   for (let i = 0; i < 2; i++) P.events.push({ ts: ts++, d: today, m: "gym", t: L.id, ok: false, tr: 2, q: String(p0.q).slice(0, 90) });
   ok(!A.pauseAfterMiss(p0) && !A.pausedKind(p0.q), "2 misses: not paused");

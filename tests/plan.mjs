@@ -17,7 +17,7 @@ async function open(rel, seed, at) { // at: local noon of a day, e.g. "2026-12-2
   vc.on("jsdomError", e => { if (!/Could not load|not implemented|Failed to fetch|speechSynthesis|AudioContext/i.test(String(e.message))) errors.push(String(e.message)); });
   const dom = await JSDOM.fromURL(`${base}/${rel}`, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) { w.__FIXWAIT = 0; w.__PLWAIT = 0; w.__awardLog = []; w.scrollTo = () => {}; w.confirm = () => true;
-      if (at) { const RD = w.Date, d0 = RD.now(), t0 = typeof at === "number" ? at : new RD(at + "T12:00:00").getTime(), now = () => t0 + (RD.now() - d0);
+      if (at) { const RD = w.Date, d0 = RD.now(), t0 = typeof at === "number" ? at : RD.parse(at + "T20:00:00Z"), now = () => t0 + (RD.now() - d0);
         class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } w.Date = FD; }
       for (const [k, v] of Object.entries(seed || {})) w.localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } });
   await new Promise(r => dom.window.document.readyState === "complete" ? r() : dom.window.addEventListener("load", r));
@@ -104,7 +104,7 @@ for (const kid of ["ellis", "eric"]) { const t0 = Date.parse("2027-01-04T18:00:0
 }
 // ---------- 2 minutes left: fill every blank (contest set and practice test) ----------
 { const d = "2026-12-24", items = []; for (let i = 0; i < 10; i++) items.push({ q: `Blank check ${i} with ${i * 3 + 1} marbles?`, c: ["1", "2", "3", "4", "5"], a: 1, steps: ["Look"], topic: "counting", lv: 3, tid: "" });
-  const t0 = new Date(d + "T12:00:00").getTime(), { w } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: t0 - (15 * 60000 - 90000), items, ans: { 0: 1 }, view: {}, first: {}, capped: {}, away: 0, done: false } } } }, t0);
+  const t0 = Date.parse(d + "T20:00:00Z"), { w } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: t0 - (15 * 60000 - 90000), items, ans: { 0: 1 }, view: {}, first: {}, capped: {}, away: 0, done: false } } } }, t0);
   await sleep(500); ok(/2 minutes left: fill in every blank \(9 left\)/.test(appText(w)), "contest set: 2-minute warning to fill every blank"); w.close(); }
 { const t0 = Date.parse("2027-01-04T18:00:00Z"), view = {}; for (let i = 0; i < 25; i++) view[i] = 25000;
   const { w } = await open("mock/index.html?k=eric", { eric_mock: { v: 1, tests: { jan4: { form: "C", startedAt: t0 - (40 * 60000 - 90000), ans: { 0: "A" }, view, first: {}, chg: {}, done: false } } } }, t0);

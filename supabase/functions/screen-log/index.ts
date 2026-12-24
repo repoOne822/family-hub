@@ -17,7 +17,10 @@ async function sha(s: string) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
 }
-const pacificDate = (ts: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date(ts));
+// the hub's day starts at 5 AM Pacific (same rule as private.hub_day and shared/day.js), from the day of Dec 24, 2026
+const pacificDate = (ts: string) => { const t = new Date(ts).getTime(), o: Record<string, number> = {};
+  new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric" }).formatToParts(new Date(t)).forEach((p) => { o[p.type] = +p.value; });
+  return new Date(Date.UTC(o.year, o.month - 1, o.day, o.hour % 24) - (t < Date.UTC(2026, 11, 24, 13) ? 0 : 5 * 36e5)).toISOString().slice(0, 10); };
 const clip = (s: unknown, n: number) => (typeof s === "string" ? s.slice(0, n) : null);
 
 // what kind of site is it

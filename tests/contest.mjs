@@ -1,6 +1,7 @@
 // Checks for the Jan 23 contest prep (Dec 23, 2026, Bobby "Build all of it" + "no answer keys" + "never the same question twice").
 // Run: node tests/contest.mjs  (needs the jsdom dev dependency)
 import http from "node:http";
+import { fhDay } from "./hubday.mjs"; // 🌅 the hub's day starts at 5 AM Pacific
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -68,7 +69,7 @@ const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, "
   ok([...w.document.querySelectorAll("[data-j]")].every(b => b.disabled), "choices locked for the first 20 s");
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 { // a set where he worked every problem: hand in, fix, then lessons open
-  const d = new Date().toLocaleDateString("en-CA"), items = [];
+  const d = fhDay(), items = [];
   for (let i = 0; i < 10; i++) items.push({ q: `Test problem ${i} about ${i * 7 + 3} apples?`, c: ["1", "2", "3", "4", "5"], a: 2, steps: ["Look: count them.", "Plan"], topic: "counting", lv: 3, tid: "" });
   const view = {}; for (let i = 0; i < 10; i++) view[i] = 50000;
   const ans = { 0: 2, 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 0 }; // 8 right, 1 wrong, 1 blank (seen)
@@ -83,7 +84,7 @@ const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, "
   click(w, "#ctHome"); await sleep(100); ok(w.document.querySelector("[data-l]") || /Today's contest training/.test(w.document.getElementById("app").textContent), "then his AMC lessons open (or, Dec 24 to Jan 21, his daily plan: tests/plan.mjs)");
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 { // never the same problem twice: the gym never repeats a problem, and seen problems never come back
-  const d = new Date().toLocaleDateString("en-CA");
+  const d = fhDay();
   const { w } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: Date.now() - 20 * 60000, items: [], ans: {}, view: {}, done: true, fixDone: true, score: 0, of: 0, used: 0 } } } });
   const A = w.__amc, S = w.__amcSeen, l = A.LES.find(x => A.GYM.G[x.id]), seen = new Set(); let dup = 0, n = 0;
   for (let i = 0; i < 150; i++) { const p = A.gymNext(l); if (!p) break; n++; if (seen.has(p.q)) dup++; seen.add(p.q); }

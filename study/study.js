@@ -13,8 +13,8 @@ const LS = `${KID}_study_${SUBJ}`;
 let P; try { P = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { P = {}; }
 P.seen = P.seen || {}; P.tests = P.tests || []; P.log = P.log || []; P.days = P.days || {}; P.learn = P.learn || {};
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
-const today = new Date().toLocaleDateString("en-CA");
-const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
+const today = fhDay();
+const addDays = n => { const d = fhNow(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
 const award = (ref, pts, label, lz) => { try { if (window.parent !== window && window.parent.fhAward) window.parent.fhAward("study", `${SUBJ}:${ref}`, pts, label, lz); } catch (e) {} };
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

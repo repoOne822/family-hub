@@ -40,6 +40,8 @@ jobs:
         run: node tests/gym3.mjs
       - name: Round 2 checkpoints (order, same points once, fixes, wait, no repeats)
         run: node tests/round2.mjs
+      - name: Day starts at 5 AM, Ellis's first 10 without hints, open pages take new versions
+        run: node tests/day.mjs
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'

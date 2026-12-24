@@ -18,6 +18,11 @@ pg_cron jobs. Three edge functions (`amc-tutor`, `journal-buddy`, `abby-coach`) 
 | **Tamper evidence (new)** | Every app save keeps the first version of each day for 21 days (`private.app_saves_history`). If wrong answers disappear from an app's history, a 🧽 high-severity fair-play flag is raised and the older copy is kept. |
 | Nightly scans | `integrity_scan` (6:50 PM and 9:50 PM PT), `learn_refresh` (7:35 PM), `brain_refresh` (7:45 PM). |
 
+## What "today" means
+The hub's day starts at **5 AM Pacific** (since Dec 24, 2026): work between midnight and 5 AM counts toward the day before, weeks roll over at
+5 AM Monday. Apps ask `shared/day.js` (`fhDay()`, `fhNow()`, `fhHour()`); the database asks `private.la_today()` / `private.hub_day(ts)`. Never write
+`new Date().toLocaleDateString(...)` or `(now() at time zone ...)::date` for a day; `tests/day.mjs` fails if an app does. Days before Dec 24 keep the date they were recorded with.
+
 ## Tests and deploys
 - `npm install && npx playwright install chromium` once, then `npm test`:
   - `tests/check.mjs`: every JS file and inline script parses; no secret keys committed.
@@ -26,7 +31,8 @@ pg_cron jobs. Three edge functions (`amc-tutor`, `journal-buddy`, `abby-coach`) 
   - Offline sandbox: `SMOKE_OFFLINE=1 CHROME_PATH=/usr/bin/google-chrome node tests/smoke.mjs`.
 - GitHub Actions **CI** runs both on every push.
 - **Gate deploys on tests (one-time switch, recommended):** Settings → Pages → Source → *GitHub Actions*, then Settings → Variables → `PAGES_VIA_ACTIONS` = `true`. After that a push only goes live if the tests pass. Until then, Pages publishes every push directly.
-- **Cache-busting:** when `app.js` changes, bump `?v=` in `index.html` so tablets don't keep the old copy.
+- **Cache-busting:** when `app.js` changes, bump `?v=` in `index.html` so tablets don't keep the old copy. The boys' pages also look for a new `app.js?v=` every
+  5 minutes and take it between problems or when an app opens or closes, so **bump it on every publish**, app-only changes included.
 
 ## Monitoring
 - **Health check** (GitHub Actions, every 30 min): site and database must answer 200. On failure an issue labelled `outage` opens (GitHub emails you); it closes itself on recovery.

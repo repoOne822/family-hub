@@ -8,7 +8,7 @@ const PARENT = QS.get("p") === "1";
 const D = window.QDATA, LESSONS = window.PHY_LESSONS || [], { GEN, check, answerText, fmt } = window.QGEN;
 const LMAP = Object.fromEntries(LESSONS.map(l => [l.id, l]));
 const KEY = `${KID}_quest_save`;
-const today = () => new Date().toLocaleDateString("en-CA");
+const today = () => fhDay();
 const $ = s => document.querySelector(s), app = $("#app");
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -543,7 +543,7 @@ function rest() {
 
 // ---------- parent corner ----------
 function parentHtml() {
-  const wk = new Date(Date.now() - 6 * 864e5).toLocaleDateString("en-CA"), L = P.log.filter(e => e.d >= wk);
+  const wk = fhDay(Date.now() - 6 * 864e5), L = P.log.filter(e => e.d >= wk);
   const acc = L.length ? Math.round(L.filter(e => e.ok).length / L.length * 100) : 0;
   const misses = P.log.filter(e => !e.ok).slice(-8).reverse();
   return `<div class="panel parent"><h2>👨‍👩‍👦 Parent corner <small>(hidden from ${esc(H().name)})</small></h2>

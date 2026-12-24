@@ -155,12 +155,13 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 <div class="modal" id="mWhy"><div class="mcard"><div style="font-size:52px" id="wEmoji">🧠</div><h2 id="wTitle" style="margin:0">Let's learn from this</h2><div id="wBody"></div><div id="wBar"><i></i></div><div style="display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap"><button class="btn" id="wAgain">🔊 Hear again</button><button class="btn go" id="wOk" disabled>👂 Listen…</button></div></div></div>
 <div class="modal" id="mDone"><div class="mcard"><div style="font-size:56px" id="mdE">🎉</div><h2 id="mdT" style="margin:4px 0">Great job!</h2><div class="stars" id="mdS"></div><div id="mdC" style="font-size:22px;font-weight:800"></div><div id="mdL" style="color:#5a4fcf;font-weight:800;margin-top:4px"></div><div style="display:flex;gap:10px;justify-content:center;margin-top:14px"><button class="btn go" id="mdAgain">Play again</button><button class="btn" id="mdHome">🏠</button></div></div></div>
 
+<script src="../shared/day.js?v=20261224d5"></script>
 <script>
 const QS=new URLSearchParams(location.search),KID=(QS.get("k")||"jonah").replace(/[^a-z0-9_-]/gi,"")||"jonah",IS_PARENT=QS.get("p")==="1"||window.top===window;
 const NAME=KID.charAt(0).toUpperCase()+KID.slice(1),KEY=KID+"_brain_state";
 const $=id=>document.getElementById(id),rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const today=()=>new Date().toLocaleDateString("en-CA");
+const today=()=>fhDay();
 let S={v:1,coins:0,voice:1,lv:{},st:{},days:{}};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};

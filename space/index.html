@@ -182,6 +182,7 @@ body.retro::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:
 <div class="modal" id="mBreak"><div class="card"><div style="font-size:70px;animation:kbob 1.6s ease-in-out infinite;display:inline-block" id="bkEmoji">🧑‍🚀</div><h2 id="bkTitle">Break time, astronaut!</h2><div id="bkClock" style="font-size:64px;font-weight:800;color:#3a0ca3;line-height:1">5:00</div><div style="height:12px;background:#eee;border-radius:7px;overflow:hidden;margin:8px 0"><div id="bkBar" style="height:100%;width:0;background:linear-gradient(90deg,#80ed99,#4cc9f0);transition:width 1s linear"></div></div><p style="font-size:22px;margin:8px 0"><b id="bkTask"></b></p><p class="note" id="bkNote">Rest your eyes and move your body. The rocket needs to refuel!</p><button class="btn gold" id="bkOk" disabled style="opacity:.4">⛽ Refueling…</button></div></div>
 <div id="toast"></div>
 
+<script src="../shared/day.js?v=20261224d5"></script>
 <script>
 /* ================= setup & storage ================= */
 const QS=new URLSearchParams(location.search);
@@ -193,7 +194,7 @@ const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const today=()=>new Date().toLocaleDateString("en-CA");
+const today=()=>fhDay();
 let S={v:4,coins:0,stars:0,lv:{g1:1,g2:0,g3:0,words:1,zh:1},prog:{g1:{},g2:{},g3:{},words:{},zh:{}},skillNames:{},days:{},skills:{},len:10,block:20,rest:5,playSec:0,breakUntil:0,lastPlay:0,voice:1,ship:{color:"red",trail:"flame",pet:"none",model:"m_classic",skin:"s_plain",laser:"l_blue"},owned:["red","flame","none","m_classic","s_plain","l_blue"],ach:{},st:{missions:0,bosses:0,perfect:0,correct:0,rescued:0,bestStreak:0}};
 try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o.v===4)S=Object.assign(S,o);else if(o.v===3){S=Object.assign(S,o);S.v=4;S._mig3=1}else{S.coins=o.v===2?(o.coins||0):(o.stars||0)*10;S.days=o.days||{};S.len=o.len||10;S.voice=o.voice??1;if(o.ship)S.ship=o.ship;if(o.owned)S.owned=o.owned;if(o.prog&&o.prog.words)S.prog.words=o.prog.words;S.skills={};Object.entries(o.skills||{}).forEach(([k,v])=>{if(k.startsWith("words"))S.skills[k]=v})}}}catch(e){}
 S.ship=Object.assign({model:"m_classic",skin:"s_plain",laser:"l_blue"},S.ship);["m_classic","s_plain","l_blue"].forEach(i=>{if(!S.owned.includes(i))S.owned.push(i)});S.ach=S.ach||{};S.st=Object.assign({missions:0,bosses:0,perfect:0,correct:0,rescued:0,bestStreak:0},S.st||{});
@@ -1027,7 +1028,7 @@ function chalSrc(g,lv){const n=galSize(g);if(lv+2<=n)return [g,lv+2];if(lv<n)ret
 /* ================= mix-it-up rule (Bobby 2026-11-21): no grinding one area ================= */
 const SQA=g=>g==="words"?"read":g==="zh"?"zh":"math";
 const SQA_N={math:"🔢 Math",read:"📚 Reading",zh:"🀄 中文"},SQA_S={math:"math",read:"reading",zh:"Chinese"};
-function gmix(){const d=new Date().toLocaleDateString("en-CA");if(!S.gmix||S.gmix.day!==d)S.gmix={day:d,log:[],rest:{},n:{}};return S.gmix}
+function gmix(){const d=fhDay();if(!S.gmix||S.gmix.day!==d)S.gmix={day:d,log:[],rest:{},n:{}};return S.gmix}
 const MIXON=()=>S.mix!==0,MIXN=()=>S.mixN||3;
 function areaRest(g){return MIXON()?(gmix().rest[SQA(g)]||0):0}
 function openAreas(){return [...new Set(GALS.map(x=>x[0]).filter(g=>(S.lv[g]||0)>0).map(SQA))]}
@@ -1092,7 +1093,7 @@ function hangarLoop(){if(curLayer==="hangar"){const w=hc.clientWidth,h=hc.client
 const acc=(q,c)=>q?Math.round(c/q*100)+"%":"–";
 function renderParents(){
   const d=day();$("pToday").textContent=minutesToday()+" min";$("pTodayQ").textContent=`${d.q} questions · ${acc(d.q,d.c)} first-try · this block ${Math.floor((S.playSec||0)/60)}/${S.block||20} min${onBreak()?" · on break":""}`;
-  let ws=0,wd=0;for(let i=0;i<7;i++){const k=new Date(Date.now()-i*864e5).toLocaleDateString("en-CA");if(S.days[k]&&S.days[k].sec){ws+=S.days[k].sec;wd++}}
+  let ws=0,wd=0;for(let i=0;i<7;i++){const k=fhDay(Date.now()-i*864e5);if(S.days[k]&&S.days[k].sec){ws+=S.days[k].sec;wd++}}
   $("pWeek").textContent=Math.round(ws/60)+" min";$("pWeekD").textContent=`${wd} of 7 days played`;
   const sum=p=>Object.entries(S.skills).filter(([k])=>k.startsWith(p)).reduce((a,[,v])=>({q:a.q+v.q,c:a.c+v.c}),{q:0,c:0});
   const lab=g=>(S.lv[g]||0)?`Planet ${S.lv[g]}/${galSize(g)}: ${topicName(g,S.lv[g])}`:"Locked";
@@ -1107,7 +1108,7 @@ function renderParents(){
   $("pMsg").textContent="";
 }
 function summary(){const L=[`${NAME} — Space Quest progress (${today()})`,`Coins: ${S.coins} · Mission stars: ${S.stars}`];GALS.forEach(([g,l])=>L.push(`${l.replace(/^\S+ /,"")}: ${(S.lv[g]||0)?`planet ${S.lv[g]}/${galSize(g)} (${topicName(g,S.lv[g])})`:"locked"}`));L.push(`Mistakes: ${S.st.mistakes||0} · fixed on retry: ${S.st.learned||0} · perfect missions: ${S.st.perfect||0}`);L.push(`Trophies: ${ACH.filter(a=>S.ach[a.id]).map(a=>a.n).join(", ")||"none yet"}`);L.push("","Last 7 days:");
-  for(let i=6;i>=0;i--){const k=new Date(Date.now()-i*864e5).toLocaleDateString("en-CA"),d=S.days[k];if(d&&d.sec)L.push(`${k}: ${Math.round(d.sec/60)} min, ${d.q} questions, ${acc(d.q,d.c)} first-try`)}
+  for(let i=6;i>=0;i--){const k=fhDay(Date.now()-i*864e5),d=S.days[k];if(d&&d.sec)L.push(`${k}: ${Math.round(d.sec/60)} min, ${d.q} questions, ${acc(d.q,d.c)} first-try`)}
   L.push("","By skill:");GALS.forEach(([g])=>{for(let i=1;i<=galSize(g);i++){const k=g==="words"?"words"+i:`${g}_${i}`,v=S.skills[k];if(v)L.push(`${g==="words"?"Words":"Grade "+g[1]} · ${topicName(g,i)}: ${acc(v.q,v.c)} of ${v.q}`)}});return L.join("\n")}
 
 /* ================= wiring ================= */

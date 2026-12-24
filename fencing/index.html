@@ -852,6 +852,7 @@ body.duelfocus main{padding-top:6px}
 <canvas id="confetti"></canvas>
 <div class="toast" id="toast"></div>
 
+<script src="../shared/day.js?v=20261224d5"></script>
 <script src="qmore.js?v=20261121ad4"></script>
 <script>
 // ---------- storage ----------
@@ -1190,7 +1191,7 @@ $('attack').onclick=()=>{
 function stopGames(){if(typeof duelPause==='function')duelPause();clearInterval(rfTimer);clearInterval(rfNext.cd);rfLock=true;dRun=false;cancelAnimationFrame(dRaf);$('lunge').disabled=true;rRun=false;clearR();$('attack').disabled=true}
 
 // ---------- journal ----------
-$('jDate').value=new Date().toLocaleDateString('en-CA'); // local date (valueAsDate used UTC, so evening entries showed tomorrow)
+$('jDate').value=fhDay(); // local date (valueAsDate used UTC, so evening entries showed tomorrow)
 let entries=store.get('entries',[]),plan=store.get('plan',{});
 ['p1','p2','p3'].forEach(k=>$(k).value=plan[k]||'');
 function renderJ(){
@@ -1585,7 +1586,7 @@ state.msPaid=state.msPaid||{};state.msOK=state.msOK||{};state.msAmt=state.msAmt|
 state.practice=state.practice||0;state.pDay=state.pDay||{d:'',p:0};state.streakDays=state.streakDays||{last:'',n:0};
 state.cashed=state.cashed||0;state.cashLog=state.cashLog||[];
 let parentMode=false;
-const today=()=>new Date().toLocaleDateString('en-CA');
+const today=()=>fhDay();
 const ptsOf=m=>state.msAmt[m[0]]!=null?state.msAmt[m[0]]:m[5];
 const reached=m=>m[6]?(()=>{const[p,g]=m[6]();return p>=g})():!!state.msOK[m[0]];
 function tierNow(){let t=0;for(let i=0;i<TIERS.length;i++){const ms=MSL.filter(m=>m[1]===i);if(ms.every(reached)&&i<TIERS.length-1)t=i+1;else break}return t}
@@ -1598,7 +1599,7 @@ function practice(base,label){
   const t=TIERS[tierNow()],d=today();
   if(state.pDay.d!==d){state.pDay={d,p:0};
     // streak
-    const y=new Date(Date.now()-864e5).toLocaleDateString('en-CA');
+    const y=fhDay(Date.now()-864e5);
     state.streakDays.n=state.streakDays.last===y?state.streakDays.n+1:1;state.streakDays.last=d;
     let bonus=state.streakDays.n===3?15:state.streakDays.n===7?40:state.streakDays.n>7&&state.streakDays.n%7===0?40:0;
     if(bonus){bonus=Math.min(bonus,PRACTICE_MAX-state.practice);if(bonus>0){state.practice+=bonus;setTimeout(()=>toast(`🔥 ${state.streakDays.n}-day streak! +${bonus} bonus points`),2600)}}
@@ -1635,7 +1636,7 @@ function renderMoney(){
   const dayP=state.pDay.d===today()?state.pDay.p:0;
   $('practiceBox').innerHTML=`<div><div class="pv">${T.e} ${T.mult}x</div><div class="small">your multiplier</div></div>
     <div><div class="pv">${dayP} / ${T.cap}</div><div class="small">points today</div></div>
-    <div><div class="pv">🔥 ${state.streakDays.last===today()||state.streakDays.last===new Date(Date.now()-864e5).toLocaleDateString('en-CA')?state.streakDays.n:0}</div><div class="small">day streak</div></div>
+    <div><div class="pv">🔥 ${state.streakDays.last===today()||state.streakDays.last===fhDay(Date.now()-864e5)?state.streakDays.n:0}</div><div class="small">day streak</div></div>
     <div><div class="pv">${state.practice} / ${PRACTICE_MAX}</div><div class="small">season practice points</div></div>`;
   $('practiceRules').innerHTML='Base points per game: Brain Battles 5 (10 if you score 10+) · Distance 5 (10 if 8+) · Rhythm 5 (10 if 7+) · Real or Fake 5 (10 if 10+) · Boss win 4 + level · Journal entry 8. Streaks: 3 days = +15, 7 days = +40.';
   $('tierCards').innerHTML=TIERS.map((t,i)=>{const locked=!tierUnlocked(i);const ms=MSL.filter(m=>m[1]===i);
@@ -1822,7 +1823,7 @@ const oppRange=d=>d>=2&&d<=3;
 // • Teaches: it deliberately creates the situations he handles worst (and Coach's latest lesson focus),
 //   and the daily scouting report tells him the better answers, worked out with the same rules that judge every touch.
 state.evo=state.evo||{lvl:1,day:'',hist:[]};
-const evoToday=()=>new Date().toLocaleDateString('en-CA');
+const evoToday=()=>fhDay();
 const EVO_BANDS={far:'far away (5+)',edge:'at distance 4',mid:'in attack range (2–3)',close:'very close (1)'};
 const EVO_D={far:5,edge:4,mid:3,close:1};
 // Coach's lesson words → the opponent actions that make Ellis practise them
@@ -2749,7 +2750,7 @@ function esc2(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').rep
 let PDB=null;
 let perfLocal=store.get('perfLog',[]),perfQ=store.get('perfQ',[]);
 function perfLog(rec){
-  rec.ts=Date.now();rec.date=new Date().toLocaleDateString('en-CA');rec.id=rec.ts+'-'+Math.random().toString(36).slice(2,7);
+  rec.ts=Date.now();rec.date=fhDay();rec.id=rec.ts+'-'+Math.random().toString(36).slice(2,7);
   perfLocal.push(rec);if(perfLocal.length>400)perfLocal=perfLocal.slice(-400);store.set('perfLog',perfLocal);
   perfQ.push(rec);store.set('perfQ',perfQ);perfFlush();
   if($('perf').classList.contains('on'))renderPerf();
@@ -2889,7 +2890,7 @@ try{pdLevels()}catch(e){console.warn('pdLevels',e)}
   const ME=[['attack','⚡ Attacked'],['retreat','🔙 Retreated'],['wait','🧍 Waited'],['counter','🛡️ Parried / countered'],['froze','❄️ Froze / unsure'],['mix','🎭 Mixed it up']];
   const PLAN=[['yes','✅ Yes'],['some','🤏 A little'],['no','❌ Forgot'],['none','🤷 No plan']];
   const sel={wb:0,wa:0,od:'',md:'',plan:'',shadow:''};
-  const ld=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  const ld=()=>fhDay();
   const list=()=>{const v=store.get('realBouts',[]);return Array.isArray(v)?v:[]};
 
   // worries

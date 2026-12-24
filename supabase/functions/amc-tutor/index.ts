@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
   const who = kidId || (typeof body?.kid === "string" && KIDS[body.kid] ? body.kid : "ellis");
   const kid = KIDS[who] || KIDS.ellis;
   // today's count (Pacific time)
-  const startPT = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })); startPT.setHours(0, 0, 0, 0);
+  const startPT = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })); if (startPT.getHours() < 5) startPT.setDate(startPT.getDate() - 1); startPT.setHours(5, 0, 0, 0); // the hub's day starts at 5 AM
   const offset = new Date().getTime() - new Date(new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })).getTime();
   const since = new Date(startPT.getTime() + offset).toISOString();
   const { count } = await db.from("tutor_log").select("id", { count: "exact", head: true }).eq("kid", who).gte("created_at", since);
