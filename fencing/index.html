@@ -2490,6 +2490,8 @@ function pdChoose(e,tgt){
 function pdPoint(w){
   PD.score[w==='E'?0:1]++;lamps(w);pdTouchMark(w);
   if(w==='O'){const last=PD.raw[PD.raw.length-1];if(last&&last.pt==='O'&&last.o){PD.oh=PD.oh||{};const n=PD.oh[last.o]=(PD.oh[last.o]||0)+1;if(n===2||n===4)PD.patTip=pdPatTip(last.o,n)}}
+  // (12/24) Shadow v5 bouts are to 10 now; twice he led 5–0 and left (the old bouts ended at 5), so say "halfway" clearly
+  if(w==='E'&&PD.L.win>=10&&PD.score[0]===Math.floor(PD.L.win/2))PD.patTip=(PD.patTip||'')+`<div class="pattip halftip" style="background:#dcfce7;border:2px solid var(--line);border-radius:12px;padding:6px 10px;margin-bottom:6px;text-align:left">🎯 <b>Halfway! ${PD.score[0]}–${PD.score[1]}.</b> This bout is to <b>${PD.L.win}</b> touches: ${PD.L.win-PD.score[0]} more to win. Keep making choices like these and finish it!</div>`;
   {const j=pdIdeaJudge(w);if(j)setTimeout(()=>{const r=$('pdResult');if(r&&!PD.over)r.insertAdjacentHTML('beforeend',j)},60)}
   PD.streakE=w==='E'?PD.streakE+1:0;
   if((PD.streakE>=2&&(PD.L.tier>0||PD.L.final)&&PD.L.style!=='steady')||(PD.L.final&&(PD.score[0]+PD.score[1])%4===0)){PD.streakE=0;PD.spun++;const pool=['press','trapper','bluff','blade','hawk','second','cobra','wheel'].filter(x=>x!==PD.style);
@@ -2567,7 +2569,7 @@ function pdWinCard(frz){if(!PD)return '';const o=PD.L,I=PD.ideas||[],kept=I.filt
     out.push(`🎯 <b>One thing to sharpen:</b> ${top[1]} of ${esc(o.n)}'s touches came from his ${ta.i} <b>${ta.n}${k==='lunge'?' (lunge)':''}</b>.${habit||(k==='lunge'||k==='fleche'||k==='counter'?' '+pdPatAdvice(k,false):'')}`)}
   if(!out.length)return '';
   return `<div class="hoot pdwin" style="text-align:left;margin:8px 0"><div class="owl">🦉</div><div class="say"><b>You finished the bout. Great choices!</b>${out.map(x=>`<div style="margin-top:4px">${x}</div>`).join('')}</div></div>`}
-function pdMenu(){const quitNote=PD&&!PD.over&&PD.raw&&PD.raw.length>=3&&(PD.score[1]>PD.score[0]||pdLevelRepeat())?pdQuitNote():'';if($('pdQuitNote'))$('pdQuitNote').innerHTML=quitNote;
+function pdMenu(){const quitNote=PD&&!PD.over&&PD.raw&&PD.raw.length>=3?(PD.score[1]>PD.score[0]||pdLevelRepeat()?pdQuitNote():PD.score[0]>PD.score[1]&&PD.score[0]>=2?pdAheadNote():''):'';if($('pdQuitNote'))$('pdQuitNote').innerHTML=quitNote;
   if(PD&&!PD.over&&PD.raw&&PD.raw.length>=3)perfDuel(false);document.body.classList.remove('duelfocus');clearInterval(pdTimerI);clearTimeout(pdLaterT);if(PD)PD.over=true;$('pdGame').style.display='none';$('pdPick').style.display='block';pdLevels()}
 // 🚪 Leaving a bout while behind (nightly polish 11/25): he often quits tough bouts before the loss screen, so he missed its Brave Mind reset
 // (11/26) leave card now shows the concrete counter-plan for lunge/counter, since he left at 0–2 before the pattern tip appeared
@@ -2581,6 +2583,12 @@ function pdQuitNote(){const o=PD.L,lvl=PD.score[0]===PD.score[1],frz=PD.hist.fil
     ${PD.score[1]-PD.score[0]>=2?`<div style="margin-top:4px">📉 Behind ${PD.score[0]}–${PD.score[1]}? It's never "way behind". It's just the <b>next touch</b>, and comebacks happen one touch at a time. <a href="#" onclick="event.preventDefault();this.closest('#pdQuitNote').innerHTML='';pdOpenBehind()">Open the "I'm way behind" Worry Buster</a></div>`:''}
     <div style="margin-top:4px">🔁 Reset: turn away, one big breath, say "<b>${esc(pw)}</b>".</div>
     <div style="margin-top:6px"><a href="#" onclick="event.preventDefault();this.closest('#pdQuitNote').innerHTML='';goTo('brave')">💪 Open Brave Mind</a> · <a href="#" onclick="event.preventDefault();this.closest('#pdQuitNote').innerHTML='';pdScout('${o.id}')">⚔️ Try ${esc(o.n)} again</a></div></div></div>`}
+// (12/24) he left Shadow v5 at 5–0 twice (bout to 10), so neither counted as a win: say so kindly when he leaves while ahead
+function pdAheadNote(){const o=PD.L,left=o.win-PD.score[0];
+  return `<div class="hoot aheadnote" style="text-align:left;margin:0 0 10px"><div class="owl">🦉</div><div class="say"><b>You were ahead ${PD.score[0]}–${PD.score[1]}!</b> Great choices. This bout was to <b>${o.win}</b> touches (${left} more), so it's saved as "left early", not a win.
+    ${o.rival?`<div style="margin-top:4px">🥷 Shadow only counts <b>finished</b> bouts. Finish the next one so Shadow trains harder for you.</div>`:''}
+    <div style="margin-top:4px">👀 Tip: the score shows "(to ${o.win})". That's the number that wins.</div>
+    <div style="margin-top:6px"><a href="#" onclick="event.preventDefault();this.closest('#pdQuitNote').innerHTML='';pdScout('${o.id}')">⚔️ Try ${esc(o.n)} again</a></div></div></div>`}
 // (12/13) he left both bouts today right after going down 1–3, so the leave card links straight to the 📉 "way behind" Worry Buster
 function pdOpenBehind(){const k=[...document.querySelectorAll('#bvWorries [data-wq]')].findIndex(b=>/way behind/i.test(b.textContent));window.bvOpenWorry?window.bvOpenWorry(k<0?0:k):goTo('brave')}
 function duelPause(){document.body.classList.remove('duelfocus');clearTimeout(pdLaterT);clearInterval(pdTimerI);if(PD&&!PD.over)pdMenu()}
@@ -2955,6 +2963,9 @@ try{pdLevels()}catch(e){console.warn('pdLevels',e)}
     const fx=r.fix&&typeof rbFixFocus==='function'?rbFixFocus():null;
     $('bvToday').innerHTML=`<b>🌟 Saved!</b> You checked in on a real bout. That's what great fencers do, whatever the score.`
       +(r.wb&&r.wa&&r.wa<r.wb?`<div style="margin-top:4px">💛 Your worry went from <b>${r.wb}</b> to <b>${r.wa}</b> once you started fencing. Being brave made the nerves shrink.</div>`:'')
+      +(()=>{const w=L.filter(x=>x.wb&&x.wa);return w.length>=2&&w.every(x=>x.wa<x.wb)?`<div style="margin-top:4px">📉 In <b>all ${w.length}</b> of your Real Bout Checks, your worry went DOWN once the bout started. Your nerves always shrink when you fence!</div>`:''})()
+      +(()=>{if(r.plan!=='no')return '';const k=L.slice(-3).filter(x=>x.plan==='no').length,pw=store.get('powerWord','')||'Next touch';
+        return `<div style="margin-top:4px">📋 Forgot the plan${k>=2?` (${k} times now)`:''}? That's normal when nerves are high. Make it tiny: at en garde say "<b>${E(pw)}</b>" and then 2 words of your plan${r.fix?`, like "<b>${E(r.fix.split(/[ ,.]+/).filter(Boolean).slice(0,2).join(' '))}</b>"`:''}.</div>`})()
       +(fx?`<div style="margin-top:4px">🎯 Your fix will show above the idea buttons in your next Piste Duel${fx.idea?` (try ${fx.idea.i} <b>${E(fx.idea.n)}</b>)`:''}. <a href="#" id="bvFixGo">⚔️ Practise it now</a></div>`:'');
     {const g=$('bvFixGo');if(g)g.onclick=e=>{e.preventDefault();goTo('duel')}}};
 
