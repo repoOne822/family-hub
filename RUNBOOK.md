@@ -81,3 +81,16 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
 ## Intellectual property
 - Code is proprietary: see `LICENSE`. **The GitHub repo is currently public**, which exposes the source and weakens trade-secret protection.
   Options: make the repo private and host on Netlify/Cloudflare Pages (free with private repos), or GitHub Pro ($4/mo) to keep Pages.
+
+## How time is counted (Dec 25, 2026)
+
+One number per boy, subject and day: `public.app_time.secs`. Read that and nothing else. Add `public.fencing_classes` separately; the journal's own minutes are not in it.
+
+- **What counts:** touches up to 2 minutes apart with the page on screen, and up to 3 minutes of thinking on a problem he then answers (contest sets, checkpoints and practice tests included). Longer gaps and time with the page hidden don't.
+- **Two windows or devices:** each moment counts once, for the subject opened last.
+- **How:** the hub page sends stretches with start and end times (`log_app_spans` → `private.app_spans`). `private.work_time(kid, day)` joins them with the apps' answer logs (`private.answer_spans`). The same function runs with every save and in the nightly jobs, so the number doesn't change method during the day.
+- **Checking a day:** `select * from private.work_time('<kid>', '<day>')`. `touch_secs` far below `answer_secs` means the page missed taps; `app_spans.healed` counts how often it had to listen again.
+- **`live_secs`** is the old 90-second clock. Points, habit taps and the AMC focus award use whichever clock is larger, so better counting never makes them harder to earn.
+- **Not counted:** a checkpoint question voided because he left the page. Stretches kept from a closed or offline page are saved later (`src` = `late`), up to 6 days.
+- Days before Dec 23, 2026 keep the old method.
+- Test: `node tests/time.mjs`.

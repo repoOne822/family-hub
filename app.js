@@ -1956,7 +1956,7 @@ function viewDaily() {
 
   <div class="coach"><h4>🕒 ${FC_KIDS.includes(kid) ? L("Work minutes: apps and fencing class", "学习分钟：应用和击剑课") : L("Active minutes per app", "每个应用的专注分钟")}</h4>
     ${timeBars.length ? dtChart(dates, { aria: "minutes", bars: timeBars, barLbl: i => String(Math.round(timeBars.reduce((a, b) => a + (b.vals[i] || 0), 0))), fmt: v => Math.round(v) + "m" }) + dtLegend(timeBars.map(b => [b.label, b.color])) : `<p class="meta">${L("No app time in this period.", "这段时间没有应用时间。")}</p>`}
-    <p class="meta">${L("Counted only while the app is on screen and he touched or typed in the last 90 seconds. Fencing includes the 15-minute Piste Duel.", "只计算应用在屏幕上、且 90 秒内有操作的时间。击剑包括每天 15 分钟的 Piste Duel。")}${FC_KIDS.includes(kid) ? L(" Fencing class is the time a parent added on At a glance.", " 击剑课是家长在“孩子们今天怎么样”页面添加的时间。") : ""}</p></div>
+    <p class="meta">${L("Counted while the app is on screen: touches up to 2 minutes apart, or up to 3 minutes of thinking on a problem he then answers. Fencing includes the 15-minute Piste Duel.", "只计算应用在屏幕上、操作间隔 2 分钟以内的时间，或一道题想了 3 分钟以内再作答的时间。击剑包括每天 15 分钟的 Piste Duel。")}${FC_KIDS.includes(kid) ? L(" Fencing class is the time a parent added on At a glance.", " 击剑课是家长在“孩子们今天怎么样”页面添加的时间。") : ""}</p></div>
 
   <div class="coach"><h4>🤺 ${L("Fencing minutes", "击剑分钟")}</h4>
     ${fenV.some(v => v) || fcV.some(v => v) ? dtChart(dates, { aria: "fencing", h: 140, bars: [{ label: L("Fencing app", "击剑应用"), color: "var(--pink)", vals: fenV }, { label: L("Fencing class", "击剑课"), color: "#ff9f1c", vals: fcV }], barLbl: i => fenV[i] || fcV[i] ? String(Math.round(fenV[i] + fcV[i])) : "", fmt: v => Math.round(v) + "m", goal: 15, goalLbl: L("15-min Piste Duel limit", "Piste Duel 每天上限 15 分钟") }) + (fcV.some(v => v) ? dtLegend([[L("Fencing app", "击剑应用"), "var(--pink)"], [L("Fencing class", "击剑课"), "#ff9f1c"]]) : "") : `<p class="meta">${L("No fencing app time in this period.", "这段时间没有击剑应用时间。")}</p>`}
@@ -2542,7 +2542,7 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261225a7${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261226tm1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
@@ -2550,8 +2550,9 @@ async function openApp0(cfg, url, kid) {
   appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } if (window.fhStale && !unsavedText()) window.fhUpdateNow(); };
   fs.querySelector(".appclose").onclick = () => { if (appOpen) appOpen(); }; // 🐞 a second tap while closing called null
 }
-/* ---- ⏱️ Time per subject (Bobby 2026-11-23): the hub measures every app the same way. A second counts when the app is open,
-   the page is visible, and he touched, typed or scrolled in the last 90 s. Kid sessions only (not parent previews). Saved via log_app_time → app_time. ---- */
+/* ---- ⏱️ Time per subject (Bobby 2026-11-23; counting redone 2026-12-25 "Please be accurate about boys time on AMC and all other subjects").
+   The hub measures every app the same way. Kid sessions only (not parent previews). It sends stretches of work with real start and end times
+   (log_app_spans); the database joins them with the apps' answer logs, counts each moment once, and writes app_time (see RUNBOOK "How time is counted"). ---- */
 /* ---- 😴 Idle log (Bobby 2026-11-23: "he tends to drift away when both my wife and I are away"). Kid logins only.
    Any stretch of 2+ min is saved with its start time and the app he was in:
    idle = the Hub is on screen but nothing was touched, typed or scrolled; away = he left the Family Hub tab or app (another tab, another app, screen off).
@@ -2603,20 +2604,57 @@ function idlePanel(kid) {
     ${long.length ? `<div class="meta" style="margin-top:4px">${zh ? "5 分钟以上：" : "Stretches of 5+ min:"} ${long.map(x => `${dl(x.date)} ${tm(x.started_at)} · ${hm(x.secs)} ${x.kind === "away" ? "🚪" : "😴"} ${esc(x.app === "hub" ? (zh ? "主页" : "Hub home") : appSubjName(kid, x.app))}`).join(" · ")}</div>` : ""}
     <div class="meta">${zh ? "2 分钟以上才记录。关掉浏览器或平板睡眠算“离开”，从离开那一刻算起。" : "Only stretches of 2+ min count. Closing the browser or the tablet going to sleep counts as away, from the moment he left."}</div></div>`;
 }
+/*SPANCLOCK*/
+// Stretches of work: touches up to 2 min apart belong to one stretch, and the time between them counts. A longer untouched gap ends it at the last touch.
+function spanClock(gap = 120000) {
+  let s = null, e = null, done = [];
+  const cut = () => { if (s != null && e - s >= 1000) done.push([s, e]); s = e = null; };
+  return {
+    touch(t) { if (s != null && (t - e > gap || t < e)) cut(); if (s == null) s = t; e = t; },
+    end(t) { if (s != null && t >= e && t - e <= gap) e = t; cut(); }, // page hidden or app closed
+    cut, // he moved to another window
+    take() { if (s != null && e - s >= 1000) { done.push([s, e]); s = e; } const o = done; done = []; return o; }
+  };
+}
+/*/SPANCLOCK*/
+// Stretches wait in localStorage until the save is confirmed, so a failed save or a closed page doesn't lose them. Sending one twice is harmless: overlaps count once.
+const SPAN_KEY = "fh_spans_pend";
+const spanPend = () => { try { const x = JSON.parse(localStorage.getItem(SPAN_KEY) || "[]"); return Array.isArray(x) ? x.filter(r => r && r.id && Array.isArray(r.spans) && r.at > Date.now() - 6 * 864e5) : []; } catch (e) { return []; } };
+const spanStore = f => { try { const x = f(spanPend()).slice(-600); if (x.length) localStorage.setItem(SPAN_KEY, JSON.stringify(x)); else localStorage.removeItem(SPAN_KEY); } catch (e) {} };
+const spanSend = (app, recs, secs, healed) => { const l = recs.slice(0, 600), ids = new Set(l.map(r => r.id)); // one call for everything that waits
+  return sb.rpc("log_app_spans", { p_app: app, p_secs: secs, p_now: Date.now(), p_spans: l.flatMap(r => r.spans), p_healed: healed || 0 }).then(r => { if (r.error) throw r.error; spanStore(x => x.filter(y => !ids.has(y.id))); return ids; }); };
+async function spanRetry(skip) { // left over from a page that closed; the app that's open sends its own
+  if (!isKid() || preview) return; const kid = S.kids[0] && S.kids[0].id, by = {};
+  spanPend().filter(r => r.kid === kid && r.app !== skip && r.at < Date.now() - 90000).forEach(r => (by[r.app] = by[r.app] || []).push(r));
+  for (const app of Object.keys(by)) { try { await spanSend(app, by[app], 0); } catch (e) { return; } }
+}
+setTimeout(() => spanRetry(IDLE.app), 8000);
 function appTimeTrack(kid, cfg, fs) {
   if (!isKid() || preview) return () => {};
   idleSetApp(cfg.id);
-  let last = Date.now(), pend = 0;
-  const poke = () => { last = Date.now(); idlePoke(); };
-  const EV = ["pointerdown", "keydown", "wheel", "touchstart", "input", "scroll"];
-  const hook = w => { try { EV.forEach(e => w.addEventListener(e, poke, { passive: true, capture: true })); } catch (e) {} };
+  let last = Date.now(), pend = 0, healed = 0, heard = false, told = 0; const clk = spanClock(), me = Math.random().toString(36).slice(2);
+  let ch = null; try { ch = new BroadcastChannel("fh-time"); ch.onmessage = m => { if (m.data && m.data !== me) clk.cut(); }; } catch (e) {} // 🪟 he can only work in one window at a time
+  const poke = () => { last = Date.now(); idlePoke(); }; // the old clock, kept only so points stay at least as easy to earn
+  const touch = () => { const n = Date.now(); if (document.hidden) return; poke(); clk.touch(n); if (ch && n - told > 1000) { told = n; try { ch.postMessage(me); } catch (e) {} } };
+  const EV = ["pointerdown", "mousedown", "click", "keydown", "wheel", "touchstart", "input"]; // not "scroll": pages also scroll by themselves when they redraw
+  const probe = () => { heard = true; };
+  const hook = w => { try { EV.forEach(e => w.addEventListener(e, touch, { passive: true, capture: true })); w.addEventListener("scroll", poke, { passive: true, capture: true }); w.addEventListener("fhprobe", probe); } catch (e) {} };
+  const check = () => { try { const w = ifr && ifr.contentWindow; if (!w || !w.document || w.document.readyState !== "complete") return; heard = false; w.dispatchEvent(new w.Event("fhprobe")); if (!heard) { healed++; hook(w); } } catch (e) {} }; // 🩺 on Dec 23-25 the hub stopped hearing taps inside the app page
   const ifr = fs.querySelector("iframe"); hook(window);
   if (ifr) { ifr.addEventListener("load", () => { try { hook(ifr.contentWindow); errHook(ifr.contentWindow, () => "app:" + cfg.id); } catch (e) {} }); try { if (ifr.contentWindow) hook(ifr.contentWindow); } catch (e) {} }
-  const flush = () => { const n = pend; pend = 0; return n > 0 ? sb.rpc("log_app_time", { p_app: cfg.id, p_secs: n }).then(r => { if (r.error) pend += n; }) : Promise.resolve(); };
+  touch();
+  let mine = [], busy = Promise.resolve();
+  const send = () => { const got = new Set(mine.map(r => r.id)), recs = spanPend().filter(r => r.kid === kid && r.app === cfg.id && !got.has(r.id)).concat(mine), n = pend, h = healed; if (!n && !recs.length) return; pend = 0; healed = 0;
+    return Promise.resolve().then(() => spanSend(cfg.id, recs, n, h)).then(ids => { mine = mine.filter(r => !ids.has(r.id)); }, () => { pend += n; healed += h; }); }; // what failed goes again with the next save
+  const flush = () => { const spans = clk.take(); if (spans.length) { const rec = { id: me + Math.random().toString(36).slice(2), kid, app: cfg.id, at: Date.now(), spans }; mine.push(rec); spanStore(l => l.concat(rec)); }
+    return busy = Promise.race([busy.then(send).catch(() => {}), new Promise(r => setTimeout(r, 8000))]); }; // waits for a save already on its way, but never hangs
   window.fhFlushTime = flush; // 🛡️ the server only pays app points that are backed by active time, so report time before each award
-  const tick = setInterval(() => { if (!document.hidden && Date.now() - last < 90000) pend += 5; }, 5000);
+  const tick = setInterval(() => { check(); if (!document.hidden && Date.now() - last < 90000) pend += 5; }, 5000);
   const fl = setInterval(flush, 60000);
-  return () => { clearInterval(tick); clearInterval(fl); window.fhFlushTime = null; EV.forEach(e => { try { window.removeEventListener(e, poke, true); } catch (x) {} }); flush(); idleSetApp("hub"); };
+  const vis = () => { if (document.hidden) { clk.end(Date.now()); flush(); } else if (document.hasFocus()) clk.touch(Date.now()); }, front = () => { if (!document.hidden) clk.touch(Date.now()); }, bye = () => { clk.end(Date.now()); flush(); };
+  document.addEventListener("visibilitychange", vis); window.addEventListener("pagehide", bye); window.addEventListener("focus", front); // coming back to this window starts a stretch; only a real touch ends another window's
+  spanRetry(cfg.id);
+  return () => { clearInterval(tick); clearInterval(fl); window.fhFlushTime = null; document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", bye); window.removeEventListener("focus", front); EV.forEach(e => { try { window.removeEventListener(e, touch, true); } catch (x) {} }); window.removeEventListener("scroll", poke, true); window.removeEventListener("fhprobe", probe); clk.end(Date.now()); flush(); if (ch) try { ch.close(); } catch (e) {} idleSetApp("hub"); };
 }
 const APP_NAMES = { grammar: ["📐 Grammar Gym", "📐 语法健身房"], reading: ["📖 Daily Reading", "📖 每日阅读"], amc: ["🏆 AMC 8", "🏆 AMC 8"], quest: ["⚔️ Realm of Forces", "⚔️ 力之境"], review: ["🔁 Look Back", "🔁 回顾"], space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"] };
 function appSubjName(kid, id) {
@@ -2912,7 +2950,7 @@ function timePanel(kid) {
   const foot = `<tr style="border-top:2px solid var(--line)"><td style="padding:4px 6px;font-weight:700">${zh ? "合计" : "Total"}</td>${days.map(d => `<td style="text-align:center;font-weight:700;padding:4px 5px">${hm(tot(d))}</td>`).join("")}<td style="text-align:center;font-weight:800">${hm(days.reduce((s, d) => s + tot(d), 0))}</td></tr>`;
   return `<div class="goals"><h4>⏱️ ${zh ? "每天各科学习时间" : "Time by subject, per day"}</h4>
     ${apps.length ? `<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13.5px;width:100%"><tr>${th}</tr>${rows}${foot}</table></div>
-    <div class="meta" style="margin-top:4px">${zh ? "只计算真正在用的时间（90秒内有点击或输入）。11/23 之前只有部分应用有记录。" : "Counts only active time (touched or typed in the last 90 s). Before 11/23 only some apps kept time."}${FC_KIDS.includes(kid) ? (zh ? " 击剑课的时间由家长添加。" : " Fencing class time is what a parent added.") : ""}</div>` : `<div class="meta">${zh ? "还没有记录。" : "No time recorded yet."}</div>`}${idlePanel(kid)}</div>`;
+    <div class="meta" style="margin-top:4px">${zh ? "只计算真正在做的时间：操作间隔 2 分钟以内，或一道题想了 3 分钟以内再作答；同时开两个窗口只算一次。12/23 起用这个算法。" : "Counts time he was working: touches up to 2 minutes apart, or up to 3 minutes of thinking on a problem he then answers. Two windows open at once count once. Counted this way since 12/23."}${FC_KIDS.includes(kid) ? (zh ? " 击剑课的时间由家长添加。" : " Fencing class time is what a parent added.") : ""}</div>` : `<div class="meta">${zh ? "还没有记录。" : "No time recorded yet."}</div>`}${idlePanel(kid)}</div>`;
 }
 /* ---- 🔀 Game mix (Bobby 2026-11-21): don't spend all the time on one game. Once he has played 15+ min today,
    no single game may take more than 65% of today's game time; it rests until he plays his other games a bit. Kids only, not previews. ---- */
@@ -3859,7 +3897,7 @@ async function duelsToday(kid) {
   try { local = n(JSON.parse(localStorage.getItem(`${kid}_perfLog`) || "null")); } catch (e) {}
   return Math.max(db, local);
 }
-async function appMinToday(kid, apps) { try { const { data } = await sb.from("app_time").select("app,secs").eq("kid", kid).eq("date", dayStr()); return Math.floor((data || []).filter(x => apps.includes(x.app)).reduce((a, x) => a + x.secs, 0) / 60); } catch (e) { return 0; } }
+async function appMinToday(kid, apps) { try { const { data } = await sb.from("app_time").select("app,secs,live_secs").eq("kid", kid).eq("date", dayStr()); return Math.floor((data || []).filter(x => apps.includes(x.app)).reduce((a, x) => a + Math.max(x.secs, x.live_secs || 0), 0) / 60); } catch (e) { return 0; } }
 async function lookBackDone(kid) { const d = dayStr(), ok = P => !!(P && P.days && P.days[d] && P.days[d].done); let a = false, b = false;
   try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "review").maybeSingle(); a = ok(data && data.data ? data.data[`${kid}_review_progress`] : null); } catch (e) {}
   try { b = ok(JSON.parse(localStorage.getItem(`${kid}_review_progress`) || "null")); } catch (e) {} return a || b; }
