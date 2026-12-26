@@ -19,7 +19,9 @@ async function open(rel, seed = {}, now) {
   vc.on("jsdomError", e => { if (!/Could not load|not implemented|Failed to fetch|speechSynthesis|AudioContext/i.test(String(e.message))) errors.push(String(e.message)); });
   const dom = await JSDOM.fromURL(`${base}/${rel}`, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) { w.__FIXWAIT = 0; w.scrollTo = () => {}; w.confirm = () => true; if (now) { const d0 = Date.now(); w.Date.now = () => now + (Date.now() - d0); }
-      for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } });
+      for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
+      if (/amc\/index\.html\?k=eric/.test(rel)) { const k = "eric_amc_progress", o = JSON.parse(w.localStorage.getItem(k) || "{}"); if (!o.method) { o.method = { sumdiff: { done: "2026-12-25", tries: [] } }; w.localStorage.setItem(k, JSON.stringify(o)); } } // the one-time method lesson is behind him (tests/all7.mjs checks it)
+    } });
   await new Promise(r => dom.window.document.readyState === "complete" ? r() : dom.window.addEventListener("load", r));
   await sleep(400); return { w: dom.window, errors };
 }

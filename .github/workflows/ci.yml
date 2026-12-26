@@ -44,6 +44,8 @@ jobs:
         run: node tests/day.mjs
       - name: Real fencing classes count as work time, and nothing else changes
         run: node tests/fencing.mjs
+      - name: Dec 24 audit (sign rule, fast passes, method lesson, Eric's 10 s)
+        run: node tests/all7.mjs
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'

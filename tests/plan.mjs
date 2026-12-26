@@ -19,7 +19,9 @@ async function open(rel, seed, at) { // at: local noon of a day, e.g. "2026-12-2
     beforeParse(w) { w.__FIXWAIT = 0; w.__PLWAIT = 0; w.__awardLog = []; w.scrollTo = () => {}; w.confirm = () => true;
       if (at) { const RD = w.Date, d0 = RD.now(), t0 = typeof at === "number" ? at : RD.parse(at + "T20:00:00Z"), now = () => t0 + (RD.now() - d0);
         class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } w.Date = FD; }
-      for (const [k, v] of Object.entries(seed || {})) w.localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } });
+      for (const [k, v] of Object.entries(seed || {})) w.localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
+      if (/amc\/index\.html\?k=eric/.test(rel)) { const k = "eric_amc_progress", o = JSON.parse(w.localStorage.getItem(k) || "{}"); if (!o.method) { o.method = { sumdiff: { done: "2026-12-25", tries: [] } }; w.localStorage.setItem(k, JSON.stringify(o)); } } // the one-time method lesson is behind him (tests/all7.mjs checks it)
+    } });
   await new Promise(r => dom.window.document.readyState === "complete" ? r() : dom.window.addEventListener("load", r));
   await sleep(400); return { w: dom.window, errors, dom };
 }

@@ -2480,8 +2480,10 @@ function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with 
   const pprog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).filter(p => p.you != null).length + Object.values(x.fix || {}).filter(f => f.done).length, pl = Object.assign({}, a.plan || {});
   for (const d of Object.keys(b.plan || {})) if (pprog(b.plan[d]) > pprog(pl[d])) pl[d] = b.plan[d]; // 📅 Ellis's daily plan from both copies
   const cprog = x => !x ? -1 : (x.passed ? 1e6 : 0) + (x.tries || []).length, cps = {}; // 🏁 checkpoints, round 1 and round 2: a pass on either device stays a pass
+  const mprog = x => !x ? -1 : (x.done ? 1e6 : 0) + (x.at || 0) * 1000 + (x.tries || []).length, mt = Object.assign({}, a.method || {}); // ➕➖ method lessons
+  for (const id of Object.keys(b.method || {})) if (mprog(b.method[id]) > mprog(mt[id])) mt[id] = b.method[id];
   for (const f of ["cp", "cp2"]) { cps[f] = Object.assign({}, a[f] || {}); for (const id of Object.keys(b[f] || {})) if (cprog(b[f][id]) > cprog(cps[f][id])) cps[f][id] = b[f][id]; }
-  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), qk: Object.assign({}, b.qk || {}, a.qk || {}), qn: Object.assign({}, b.qn || {}, a.qn || {}), ...(a.qt || b.qt ? { qt: Object.assign({}, b.qt || {}, a.qt || {}) } : {}), dayPts: Object.assign({}, b.dayPts || {}, a.dayPts || {}), sprint: sp, plan: pl, cp: cps.cp, cp2: cps.cp2 });
+  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), qk: Object.assign({}, b.qk || {}, a.qk || {}), qn: Object.assign({}, b.qn || {}, a.qn || {}), ...(a.qt || b.qt ? { qt: Object.assign({}, b.qt || {}, a.qt || {}) } : {}), dayPts: Object.assign({}, b.dayPts || {}, a.dayPts || {}), sprint: sp, plan: pl, cp: cps.cp, cp2: cps.cp2, ...(a.method || b.method ? { method: mt } : {}) });
 }
 window.fhMergeAmcP = mergeAmcP;
 let appOpening = false;
@@ -2540,7 +2542,7 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261225fp1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261225a7${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
@@ -2629,6 +2631,7 @@ const FP_RULE = {
   history_rewritten: ["🧽", "Wrong answers erased from an app's history (older copy kept)", "应用记录里的错题被删掉了（旧版本已保存）"], journal_unchecked: ["🔤", "Journal saved without the spelling check", "日记保存时没有经过拼写检查"],
   habit_no_evidence: ["🧾", "Habit tapped, apps show no such work", "打卡了，但应用里没有记录"], habit_over_weekly: ["🔁", "Once-a-week habit tapped again", "每周一次的习惯又打卡了"],
   weekly_bonus_unsupported: ["🎯", "Weekly bonus without backed taps", "每周奖励缺少真实打卡"], away_in_checkpoint: ["🚪", "Left the page during a checkpoint", "关卡中离开了页面"],
+  fast_checkpoint: ["⏱️", "AMC checkpoint passed very fast (under 10 s a problem)", "AMC 关卡过得特别快（每题不到 10 秒）"],
   checkpoint_review: ["👀", "Checkpoint points waiting for a parent look", "关卡分数等家长查看"], win_before_exam: ["⏱️", "Win logged right before the $20 exam", "考试前刚记了一个成就"],
   repeat_answers: ["♻️", "Same problem answered again and again", "同一道题反复做"], rushing: ["⚡", "Answering faster than reading", "答题快到来不及读题"],
   exam_seen_questions: ["📋", "Exam used questions he had seen", "考试题以前做过"], drift: ["😴", "Apps open, mostly away", "应用开着但人不在"], journal_minimum: ["✍️", "Journal stops at the word minimum", "日记刚好写到最低字数"],
@@ -2750,7 +2753,7 @@ document.addEventListener("click", async e => {
 /* ---- 🧭 Watch-for guide for parents (Bobby 2026-11-26): signs → what it usually means → what to do → what to say. Child-counselor framing:
    name the behavior calmly, stay curious, let small consequences teach, praise effort and honesty, never compare brothers. ---- */
 const WATCH = [
-  { k: "rush", i: "⚡", rules: ["rushing", "away_in_checkpoint"], s: ["Answers in 1–3 seconds; many fast wrong answers; checkpoints rushed, then retaken", "1–3 秒就答题；很多快速答错；关卡赶着做然后重考"],
+  { k: "rush", i: "⚡", rules: ["rushing", "away_in_checkpoint", "fast_checkpoint"], s: ["Answers in 1–3 seconds; many fast wrong answers; checkpoints rushed, then retaken", "1–3 秒就答题；很多快速答错；关卡赶着做然后重考"],
     m: ["He's racing to finish or to get the reward, not to understand. It's often impulsivity, not laziness.", "他在赶着完成或拿奖励，而不是想弄懂。常常是冲动，不是懒。"],
     d: ["Sit nearby for the first 2–3 questions. Ask him to read each question aloud and say his plan before answering. Praise slowing down, even when the answer is wrong.", "前 2–3 题坐在旁边。让他把题读出来、先说思路再作答。即使答错，也表扬他放慢了。"],
     q: ["“Show me how you'd figure this out. I care more about the thinking than the answer.”", "“说说你会怎么想。我更在意你的思考，不是答案。”"] },

@@ -28,6 +28,13 @@ A parent adds each real class (group or private, minutes) on At a glance; it's s
 "Worked … today", "Time by subject" and the Daily tracker. Points, AMC goals, game locks and the 15-minute Piste Duel limit don't read it. Kids can only read
 their own rows; the database takes 15 to 240 minutes, one row per type and day (a second one replaces the first), today or up to 7 days back.
 
+## AMC rules added Dec 25, 2026
+- **Same kind of problem:** `private.amc_kind(text)` and `kindOf()` in `amc/index.html` are one formula (numbers and plus/minus signs ignored). Change both together.
+- **Very fast checkpoint passes** (either boy, middle answer time under 10 s): `private.scan_fast_cp(day)` runs inside `integrity_scan` and holds the points under
+  the rule `fast_checkpoint` until a parent decides on the 🛡️ panel, or 3 days pass like any other hold.
+- **Method lessons** (`METHODS` in `amc/index.html`): a kind he keeps missing is taught once, before the day's contest set. Tries are in `P.method.<id>.tries`, never in the answer log.
+- **Eric's free practice:** the choices open after 10 s on screen (`PR_WAIT`).
+
 ## Tests and deploys
 - `npm install && npx playwright install chromium` once, then `npm test`:
   - `tests/check.mjs`: every JS file and inline script parses; no secret keys committed.
