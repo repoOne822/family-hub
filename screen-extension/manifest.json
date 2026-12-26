@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Family Hub Screen History",
   "short_name": "Screen History",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Shares this browser's videos, searches, sites and time with your own parents, in the open, on their Family Hub page.",
   "permissions": ["tabs", "history", "alarms", "idle", "storage"],
   "background": { "service_worker": "background.js" },

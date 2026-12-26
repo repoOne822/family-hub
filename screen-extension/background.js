@@ -132,7 +132,8 @@ async function sync(all) {
 const wake = async () => { if (!(await chrome.alarms.get("tick"))) await chrome.alarms.create("tick", { periodInMinutes: 1 }); };
 wake();
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === "tick") inLine(async () => { await tick(); const { lastTry = 0 } = await st.get("lastTry"); if (Math.abs(Date.now() - lastTry) >= 285e3) await sync(); }); });
-chrome.runtime.onInstalled.addListener((d) => { if (d.reason === "install") chrome.runtime.openOptionsPage(); });
+// The code page opens by itself after installing. That fails while the browser has no window ready yet, so try for a few seconds.
+chrome.runtime.onInstalled.addListener(async (d) => { if (d.reason === "install") for (let i = 0; i < 8; i++) { try { return await chrome.runtime.openOptionsPage(); } catch { await new Promise((r) => setTimeout(r, 1000)); } } });
 chrome.runtime.onStartup.addListener(() => inLine(() => sync()));
 
 // from the settings page

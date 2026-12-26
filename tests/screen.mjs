@@ -15,7 +15,7 @@ function browser(db) {
     storage: { local: { get: async (k) => { const o = {}; for (const x of [].concat(k)) if (x in b.store) o[x] = copy(b.store[x]); await null; return o; }, set: async (o) => { await null; Object.assign(b.store, copy(o)); }, clear: async () => { b.store = {}; } }, session: { get: async () => copy(b.session), set: async (o) => { Object.assign(b.session, copy(o)); } } },
     tabs: { onUpdated: on("tab"), onActivated: on("front"), get: async (id) => b.all[id] }, history: { onVisitRemoved: on("removed") }, idle: { queryState: async (s) => (b.idle !== "idle" ? b.idle : b.now - b.since >= s * 1000 ? "idle" : "active") }, windows: { getLastFocused: async () => b.win },
     alarms: { get: async (n) => b.alarms[n], create: async (n, o) => { b.alarms[n] = { every: o.periodInMinutes * 60e3, at: b.now + o.periodInMinutes * 60e3 }; }, onAlarm: on("alarm") },
-    runtime: { onInstalled: on("installed"), onStartup: on("startup"), onMessage: on("msg"), openOptionsPage: () => { b.opened++; } } };
+    runtime: { onInstalled: on("installed"), onStartup: on("startup"), onMessage: on("msg"), openOptionsPage: async () => { if (b.noWindow) { b.noWindow--; throw new Error("no window"); } b.opened++; } } };
   // the browser stops the worker between alarms and runs the file again: do that before every event here
   b.start = async () => { vm.runInNewContext(fs.readFileSync(path.join(EXT, "background.js"), "utf8"), { chrome, navigator: { userAgent: "Mozilla/5.0 Chrome/143.0" }, URL, AbortSignal, Date: D, Math, JSON, Map, Object, Promise, Error, String, Number, encodeURIComponent, console,
     setTimeout: (f, ms) => { const t = { f, at: b.now + ms }; b.timers.push(t); return t; }, clearTimeout: (t) => { b.timers = b.timers.filter((x) => x !== t); },
@@ -27,14 +27,14 @@ function browser(db) {
   b.front = async (id) => { b.all[id].active = true; b.win = { focused: true, tabs: [b.all[id]] }; L.front({ tabId: id }); await b.go(3000); };
   b.removed = async (r) => { L.removed(r); await turns(); };
   b.ask = async (m) => { let out; L.msg(m, {}, (r) => { out = r; }); await turns(); return out; };
-  b.installed = () => L.installed({ reason: "install" });
+  b.installed = async () => { L.installed({ reason: "install" }); await turns(); };
   return b;
 }
 const find = (db, f) => db.rows.filter(f), sent = (db) => JSON.stringify(db.posts);
 
 { // before and at connecting
-  const db = standIn(), b = browser(db); await b.start(); b.installed();
-  ok(b.opened === 1, "the code page opens by itself after installing");
+  const db = standIn(), b = browser(db); await b.start(); await b.installed(); ok(b.opened === 1, "the code page opens by itself after installing");
+  const late = browser(standIn()); late.noWindow = 3; await late.start(); await late.installed(); await late.go(5000); ok(late.opened === 1, "even when the browser's window comes up late, and only once");
   await b.open("https://www.youtube.com/watch?v=aaaaaaaaaaa", "Before - YouTube"); await b.go(20 * 60e3);
   ok(db.posts.length === 0 && !b.store.q && !b.store.time, "nothing is kept or sent before a code is typed");
   ok((await b.ask({ type: "connect", code: "FFFF-FFFF-FFFF" })).error === "code" && !b.store.code, "a wrong code is refused and not kept");

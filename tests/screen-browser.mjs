@@ -25,14 +25,17 @@ const shot = async (p, n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: tru
 // 1) the downloaded zip, unzipped, loads as an extension and the code page opens
 const folder = path.join(tmp, "Family Hub Screen History"); execFileSync("unzip", ["-q", path.join(ROOT, "screen-extension.zip"), "-d", folder]);
 const load = [`--disable-extensions-except=${folder}`, `--load-extension=${folder}`];
-const ctx = await launch("a", load), ext = await ctx.newPage(); await ext.goto("chrome://extensions");
+// The browser may open the code page in the empty first tab, so look for it before opening anything else. Five fresh installs, to catch a page that opens only sometimes.
+const codePage = (c) => until(() => c.pages().find((p) => p.url().endsWith("/options.html")), 20000); let opened = 0;
+for (let i = 0; i < 4; i++) { const c = await launch("fresh" + i, load); if (await codePage(c)) opened++; else console.log("  no code page; tabs:", c.pages().map((p) => p.url())); await c.close(); }
+const ctx = await launch("a", load), page = await codePage(ctx); if (page) opened++;
+ok(opened === 5, `the code page opens by itself (${opened} of 5 fresh installs)`);
+const ext = await ctx.newPage(); await ext.goto("chrome://extensions");
 const info = (p) => p.evaluate(() => new Promise((r) => chrome.developerPrivate.getExtensionsInfo({}, r)));
 const item = await until(async () => (await info(ext)).find((e) => e.name === "Family Hub Screen History"));
 ok(item && item.state === "ENABLED" && !item.manifestErrors.length && !item.runtimeErrors.length, `it loads with no errors (${JSON.stringify([...(item?.manifestErrors || []), ...(item?.runtimeErrors || [])].map((e) => e.message))})`);
 if (item) console.log("  what the browser says it can do:", JSON.stringify(item.permissions?.simplePermissions?.map((x) => x.message)));
 await shot(ext, "extensions-page");
-const page = item && await until(() => ctx.pages().find((p) => p.url().endsWith("/options.html")));
-ok(!!page, "the code page opens by itself");
 if (page) {
   await page.bringToFront(); await shot(page, "code-page");
   await page.fill("#code", ""); await page.type("#code", CODE.replace(/-/g, "").toLowerCase()); ok(await page.inputValue("#code") === CODE, "he can type the code without dashes or capitals");
