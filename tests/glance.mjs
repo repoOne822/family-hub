@@ -30,6 +30,7 @@ fill(); X.viewGlance(); const html = view.innerHTML, t = text(html), eric = t.sl
 const order = ["Time today", "Today's work", "AMC 8 contest", "AMC minutes, last 7 days", "Tonight", "Log a behavior or chore", "Screen history"].map(x => eric.indexOf(x));
 ok(order.every((x, i) => x >= 0 && (!i || x > order[i - 1])), "time first, then today's work, AMC 8, the 7 days; the rest below");
 ok(/55m worked/.test(eric) && /50 \/ 90 min AMC/.test(eric) && /40 min to go, points goal met/.test(eric), "Eric's time comes from app_time, against his own goals");
+ok(/Journal writing, not in the total 12m/.test(eric), "journal minutes show, and don't change the total");
 ok(/10m worked/.test(ellis) && /10 \/ 60 min AMC/.test(ellis) && !/Eric/.test(ellis), "Ellis's card has his numbers only");
 const W = X.glWork("eric", D), row = l => [...W.amc, ...W.other].find(r => r.label === l), span = r => r.spans.map(s => `${clock(s[0])}-${clock(s[1])}`).join(",");
 ok(span(row("Daily exam")) === "10:00 AM-10:10 AM" && row("Daily exam").res === "7 of 10" && span(row("Practice")) === "1:00 PM-1:05 PM" && span(row("Journal")) === "9:18 AM-9:30 AM", "the timeline shows when he worked and how each part went");
