@@ -1,0 +1,45 @@
+// The parents' page, At a glance (Bobby, Dec 26 2026 "a bit too flashy. have the most information I inquire the most"). Run: node tests/glance.mjs
+// The whole app.js runs here with a stand-in for the browser and made-up data.
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+process.env.TZ = "America/Los_Angeles";
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), ".."), read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+let bad = 0; const ok = (c, m) => { if (c) console.log(`✓ ${m}`); else { bad++; console.log(`✗ ${m}`); } };
+const at = (d, t) => Date.parse(`${d}T${t}:00-08:00`), D = "2026-12-28", NOW = at(D, "15:00");
+class Fixed extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } }
+const any = () => new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => "" : k === "then" ? undefined : k === "length" ? 0 : k === Symbol.iterator ? function* () {} : k === "contains" ? () => false : any(), set: () => true, apply: () => any() });
+const view = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] }, other = { innerHTML: "", style: {}, querySelectorAll: () => [] }, store = {};
+const ctx = { console, Intl, URL, TextEncoder, crypto, Date: Fixed, setTimeout: () => 0, setInterval: () => 0, clearTimeout() {}, clearInterval() {}, addEventListener() {}, removeEventListener() {}, scrollTo() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
+  BroadcastChannel: class { postMessage() {} close() {} }, fetch: async () => any(), navigator: { language: "en", userAgent: "" }, history: { replaceState() {} }, location: { hash: "", search: "", pathname: "/", href: "http://x/" },
+  localStorage: { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } },
+  document: { querySelector: s => s === "#view" ? view : s.startsWith("#gl") ? other : any(), querySelectorAll: () => [], getElementById: () => null, addEventListener() {}, createElement: any, body: any(), documentElement: any(), hidden: false, visibilityState: "visible" } };
+ctx.window = ctx.self = ctx.globalThis = ctx; vm.createContext(ctx);
+vm.runInContext(read("shared/day.js"), ctx); vm.runInContext(read("i18n.js").replace(/^export /gm, "").replace(/^const STR/m, "var STR"), ctx);
+vm.runInContext(`(function () { const createClient = () => ({ auth: { getSession: async () => ({ data: {} }), onAuthStateChange() {} } }), Pix = { parse: () => null, svg: () => "" };\n${read("app.js").replace(/^import .*$/gm, "")}\n;window.X = { S, viewGlance, glWork, parentHome, lang: l => { lang = l; }, GL_FULL, AMC_GATE, AMC_FOR_APP }; })()`, ctx, { filename: "app.js" });
+const { X } = ctx, S = X.S, SECRET = "my private journal words";
+const answers = (from, n, m, right) => Array.from({ length: n }, (_, i) => ({ ts: from + (i + 1) * 60e3, s: 60, ok: i < right, m, t: "logic", id: `${m}${from}${i}` }));
+const fill = () => Object.assign(S, { user: { email: "parent@example.com" }, kids: [{ id: "eric", name: "Eric", weekly_goal: 600, journal_required: true, journal_min_words: 200 }, { id: "ellis", name: "Ellis", weekly_goal: 500, journal_required: true, journal_min_words: 200 }, { id: "jonah", name: "Jonah", weekly_goal: 300 }],
+  app_time: [["eric", D, "amc", 3000], ["eric", D, "grammar", 300], ["eric", "2026-12-27", "amc", 5400], ["eric", "2026-12-22", "amc", 21000], ["ellis", D, "amc", 600]].map(([kid, date, app, secs]) => ({ kid, date, app, secs })),
+  app_saves: [{ kid: "eric", app: "amc", data: { eric_amc_progress: { events: [...answers(at(D, "10:00"), 10, "daily", 7), ...answers(at(D, "13:00"), 5, "gym", 2)] } } }],
+  journal: [{ id: "j", kid: "eric", date: D, words: 230, body: SECRET, created_at: new Date(at(D, "09:30")).toISOString(), process: { active_min: 12 } }],
+  grammar: [], reading: [], mock: [], checkins: [], point_ledger: [], redemptions: [], integrity_flags: [], fencing_classes: [], app_idle: [], screen_devices: [], chore_cards: [{ id: "c", kid: "eric", title: "🧺 Laundry", lines: [{ en: "Folded" }], active: true, sort: 1 }],
+  behavior_rules: [{ kid: "eric", code: "chore_pass", kind: "reward", label: "Chore passed", points: 10, active: true, sort: 1 }] });
+const text = h => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "), clock = ms => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+fill(); X.viewGlance(); const html = view.innerHTML, t = text(html), eric = t.slice(t.indexOf("Eric"), t.indexOf("Ellis")), ellis = t.slice(t.indexOf("Ellis"), t.indexOf("Jonah"));
+const order = ["Time today", "Today's work", "AMC 8 contest", "AMC minutes, last 7 days", "Tonight", "Log a behavior or chore", "Screen history"].map(x => eric.indexOf(x));
+ok(order.every((x, i) => x >= 0 && (!i || x > order[i - 1])), "time first, then today's work, AMC 8, the 7 days; the rest below");
+ok(/55m worked/.test(eric) && /50 \/ 90 min AMC/.test(eric) && /40 min to go, points goal met/.test(eric), "Eric's time comes from app_time, against his own goals");
+ok(/10m worked/.test(ellis) && /10 \/ 60 min AMC/.test(ellis) && !/Eric/.test(ellis), "Ellis's card has his numbers only");
+const W = X.glWork("eric", D), row = l => [...W.amc, ...W.other].find(r => r.label === l), span = r => r.spans.map(s => `${clock(s[0])}-${clock(s[1])}`).join(",");
+ok(span(row("Daily exam")) === "10:00 AM-10:10 AM" && row("Daily exam").res === "7 of 10" && span(row("Practice")) === "1:00 PM-1:05 PM" && span(row("Journal")) === "9:18 AM-9:30 AM", "the timeline shows when he worked and how each part went");
+ok(/First work 9:18 AM, last 1:05 PM/.test(eric), "first and last work time");
+ok(/Journal 230 words, 12 min ✓ Done/.test(eric) && /Grammar Not yet/.test(eric) && /Chores you checked None yet/.test(eric), "today's work: done, not yet, chores checked");
+ok(!html.includes(SECRET), "the journal's text never shows");
+ok(!/\p{Extended_Pictographic}/u.test(html), "no emoji");
+ok(/class="old"/.test(html) && /class="met"/.test(html), "days on the old clock are gray, days that met the goal are darker");
+ok(X.GL_FULL.eric === X.AMC_GATE.eric.min && X.GL_FULL.ellis === X.AMC_FOR_APP.ellis.fencing, "the full AMC goals are the ones that open their games");
+ok(X.parentHome() === "glance", "the hub opens on this page for parents");
+X.lang("zh"); X.viewGlance(); { const z = text(view.innerHTML); ok(/今天的时间/.test(z) && /50 \/ 90 分钟/.test(z) && !/Time today|worked|Not yet/.test(z), "Chinese"); } X.lang("en");
+for (const k of Object.keys(S)) if (Array.isArray(S[k]) && k !== "kids") S[k] = []; X.viewGlance(); ok(/Nothing logged yet today/.test(text(view.innerHTML)) && !/undefined|NaN|Invalid Date/.test(view.innerHTML), "a day with nothing in it");
+console.log(bad ? `\n${bad} failed` : "\nall passed"); process.exit(bad ? 1 : 0);
