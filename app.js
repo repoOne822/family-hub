@@ -75,6 +75,12 @@ async function loadMe() {
   if (error) throw error; S.me = data || null;
 }
 const isKid = () => S.me?.role === "kid";
+// the database hands over 1,000 rows at a time: longer tables (the parents' point_ledger passed that in Dec 2026) are read page by page
+const PAGE = 1000;
+async function allRows(query, fallback) {
+  const rows = []; for (let p = 0; p < 30; p++) { const { data, error } = await query().range(p * PAGE, (p + 1) * PAGE - 1); if (error) return fallback; rows.push(...(data || [])); if (!data || data.length < PAGE) break; }
+  return rows;
+}
 async function loadAll() {
   if (isKid()) {
     const tables = ["kids", "entries", "goals", "metrics", "readings", "docs", "journal", "subjects", "calendar_events", "fencing_results", "fencing_lessons", "point_ledger", "rewards", "redemptions", "weekly_exams", "allowance_payouts"];
@@ -93,9 +99,9 @@ async function loadAll() {
   }
   const tables = ["kids", "entries", "goals", "metrics", "checkins", "readings", "docs", "journal", "subjects", "feedback", "insights", "assessments", "app_saves", "roadmap_items", "parent_checks", "fencing_lessons", "askfred_sync", "fencing_results", "calendar_events", "point_ledger", "rewards", "redemptions", "weekly_exams", "allowance_payouts"];
   const res = await Promise.all(tables.map(t => sb.from(t).select("*")));
-  res.forEach((r, i) => { if (r.error) throw r.error; S[tables[i]] = r.data || []; });
+  for (const [i, r] of res.entries()) { if (r.error) throw r.error; if ((r.data || []).length === PAGE) r.data = await allRows(() => sb.from(tables[i]).select("*").order("id"), r.data); }
+  res.forEach((r, i) => { S[tables[i]] = r.data || []; }); S.kids.sort((a, b) => (a.sort ?? 9) - (b.sort ?? 9)); // all at once and in order: a page opened during a refresh must not see half of it
   try { const jr = await sb.from("journal_replies").select("*"); S.jreplies = jr.data || []; } catch (e) { S.jreplies = []; }
-  S.kids.sort((a, b) => (a.sort ?? 9) - (b.sort ?? 9));
   S.metrics.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); S.subjects.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
   if (!coachKid || !S.kids.some(k => k.id === coachKid)) coachKid = S.kids[0]?.id || null;
   try { await lnLoad(); } catch (e) { S.skill_state = S.skill_state || []; S.learn_days = S.learn_days || []; } // 📚 nightly learning model
@@ -119,7 +125,7 @@ async function loadAll() {
   try { const r = await sb.from("brain_signals").select("*").gte("date", daysAgo(180)).order("date"); S.brain_signals = r.data || []; } catch (e) { S.brain_signals = []; }
   try { const r = await sb.from("body_log").select("*").gte("date", daysAgo(120)).order("date"); S.body_log = r.data || []; } catch (e) { S.body_log = []; }
   try { const r = await sb.from("home_ratings").select("*").order("month"); S.home_ratings = r.data || []; } catch (e) { S.home_ratings = []; }
-  S.app_idle = []; if (!isKid()) try { const r = await sb.from("app_idle").select("*").gte("date", daysAgo(14)).order("started_at"); S.app_idle = r.data || []; } catch (e) {} // 😴 drift log (parents only)
+  S.app_idle = []; if (!isKid()) try { const q = () => sb.from("app_idle").select("*").gte("date", daysAgo(14)).order("started_at"), r = await q(); S.app_idle = r.data || []; if (S.app_idle.length === PAGE) S.app_idle = await allRows(() => q().order("id"), S.app_idle); } catch (e) {} // 😴 drift log (parents only)
 }
 async function upsert(table, row, onConflict) { const { error } = await sb.from(table).upsert(row, onConflict ? { onConflict } : undefined); if (error) throw error; }
 async function del(table, match) { let q = sb.from(table).delete(); for (const [k, v] of Object.entries(match)) q = q.eq(k, v); const { error } = await q; if (error) throw error; }
@@ -432,8 +438,9 @@ function glanceKid(k) {
   else tip = L("Ask him what he learned today; let him teach you one thing.", "问问他今天学了什么，让他教你一件事。");
   // ---- time today
   const by = Object.entries((S.app_time || []).filter(x => x.kid === k.id && x.date === d).reduce((o, x) => (o[x.app] = (o[x.app] || 0) + (+x.secs || 0), o), {})).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-  const idle = glJoin((S.app_idle || []).filter(x => x.kid === k.id && x.date === d && x.kind === "idle").map(x => { const s = Date.parse(x.started_at); return [s, s + (+x.secs || 0) * 1000]; })).reduce((a, x) => a + (x[1] - x[0]) / 1000, 0);
-  const tl = glTimeline(k, d), drawn = tl ? glWork(k.id, d).drawn : null, undrawn = drawn ? by.filter(([a, v]) => !drawn.has(a) && v >= 60 && !(S.app_saves || []).some(s => s.kid === k.id && s.app === a && Object.values(s.data || {}).some(x => x && glAnswers(x.events || (Array.isArray(x.log) ? x.log : []), d).length))).map(([a]) => a) : [];
+  const W = glWork(k.id, d), busy = glJoin([...W.amc, ...W.other].flatMap(r => r.spans)); // a wait in which he then answered is work, not idle
+  const idle = glJoin((S.app_idle || []).filter(x => x.kid === k.id && x.date === d && x.kind === "idle").map(x => { const s = Date.parse(x.started_at); return [s, s + (+x.secs || 0) * 1000]; })).reduce((a, x) => a + (x[1] - x[0] - busy.reduce((n, b) => n + Math.max(0, Math.min(b[1], x[1]) - Math.max(b[0], x[0])), 0)) / 1000, 0);
+  const tl = glTimeline(k, d), drawn = tl ? W.drawn : null, undrawn = drawn ? by.filter(([a, v]) => !drawn.has(a) && v >= 60 && !(S.app_saves || []).some(s => s.kid === k.id && s.app === a && Object.values(s.data || {}).some(x => x && glAnswers(x.events || (Array.isArray(x.log) ? x.log : []), d).length))).map(([a]) => a) : [];
   const line = (a, b, cls = "") => `<div class="glrow ${cls}"><span>${a}</span><b>${b}</b></div>`;
   const timeRows = by.map(([a, v]) => line(esc(glPlain(appSubjName(k.id, a))) + (undrawn.includes(a) ? ` <small>${L("no time of day saved", "没有记录时间点")}</small>` : ""), hm(v))).join("") + (fc ? line(L("Fencing class", "击剑课"), hm(fc)) : "") + (jMin ? line(L("Journal writing, not in the total", "写日记，不算在总数里"), hm(jMin * 60), "dim") : "") + (idle >= 60 ? line(L("Open but not used, not counted", "开着但没在用，不计入"), hm(idle), "dim") : "");
   const left = goal ? (amcMin >= full ? L("Full goal met", "已达到完整目标") : L(`${full - amcMin} min to go`, `还差 ${full - amcMin} 分钟`) + (amcMin >= goal ? L(", points goal met", "，积分目标已达到") : L(`, ${goal - amcMin} for his points`, `，再 ${goal - amcMin} 分钟可拿积分`))) : "";
@@ -493,6 +500,7 @@ function viewGlance() {
   const tr = $("#glTrend details"); let drawn = false; tr.ontoggle = () => { if (tr.open && !drawn) { drawn = true; scoresRender(); } };
   if (was) { const now = [...box.querySelectorAll(".glp details")]; if (now.length === was.length) now.forEach((x, i) => { x.open = was[i]; }); }
   box.querySelectorAll("[data-gldt]").forEach(a => a.onclick = () => { dtKid = a.dataset.gldt; });
+  $("#glLang").onclick = toggleLang;
   $("#glHome").onclick = () => { try { localStorage.setItem("fh_parent_home", isHome ? "today" : "glance"); } catch (e) {} viewGlance(); };
   document.querySelectorAll("[data-kwpre]").forEach(sl => sl.onchange = () => { const p = KW_PRE[+sl.value], kid = sl.dataset.kwpre; if (!p) return; const zh = lang === "zh";
     document.querySelector(`[data-kwt="${kid}"]`).value = p.t; document.querySelector(`[data-kwb="${kid}"]`).value = p.b; });
