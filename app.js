@@ -99,10 +99,9 @@ async function loadAll() {
   }
   const tables = ["kids", "entries", "goals", "metrics", "checkins", "readings", "docs", "journal", "subjects", "feedback", "insights", "assessments", "app_saves", "roadmap_items", "parent_checks", "fencing_lessons", "askfred_sync", "fencing_results", "calendar_events", "point_ledger", "rewards", "redemptions", "weekly_exams", "allowance_payouts"];
   const res = await Promise.all(tables.map(t => sb.from(t).select("*")));
-  res.forEach((r, i) => { if (r.error) throw r.error; S[tables[i]] = r.data || []; });
-  for (const t of tables) if (S[t].length === PAGE) S[t] = await allRows(() => sb.from(t).select("*").order("id"), S[t]);
+  for (const [i, r] of res.entries()) { if (r.error) throw r.error; if ((r.data || []).length === PAGE) r.data = await allRows(() => sb.from(tables[i]).select("*").order("id"), r.data); }
+  res.forEach((r, i) => { S[tables[i]] = r.data || []; }); S.kids.sort((a, b) => (a.sort ?? 9) - (b.sort ?? 9)); // all at once and in order: a page opened during a refresh must not see half of it
   try { const jr = await sb.from("journal_replies").select("*"); S.jreplies = jr.data || []; } catch (e) { S.jreplies = []; }
-  S.kids.sort((a, b) => (a.sort ?? 9) - (b.sort ?? 9));
   S.metrics.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); S.subjects.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
   if (!coachKid || !S.kids.some(k => k.id === coachKid)) coachKid = S.kids[0]?.id || null;
   try { await lnLoad(); } catch (e) { S.skill_state = S.skill_state || []; S.learn_days = S.learn_days || []; } // 📚 nightly learning model

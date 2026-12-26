@@ -48,5 +48,7 @@ for (const k of Object.keys(S)) if (Array.isArray(S[k]) && k !== "kids") S[k] = 
 { // the database gives 1,000 rows at most per request
   ctx.window.table = t => { let rows = t === "point_ledger" ? Array.from({ length: 1132 }, (_, i) => ({ id: i, kid: "eric", date: D, points: 1, source: "app" })) : t === "app_idle" ? Array.from({ length: 1040 }, (_, i) => ({ id: i })) : [], a = 0, b = 999;
     const q = new Proxy({}, { get: (_, k) => k === "then" ? (f, g) => Promise.resolve({ data: rows.slice(a, Math.min(b + 1, a + 1000)), error: null }).then(f, g) : k === "range" ? (x, y) => { a = x; b = y; return q; } : () => q }); return q; };
-  await X.loadAll(); ok(S.point_ledger.length === 1132 && new Set(S.point_ledger.map(r => r.id)).size === 1132 && S.app_idle.length === 1040, "all point records load, past the first 1,000"); }
+  const base = ctx.window.table; let seen = null; ctx.window.table = t => { if (t === "journal_replies") seen = [S.kids.map(k => k.id).join(), S.point_ledger.length].join("/"); return t === "kids" ? { select: async () => ({ data: [{ id: "jonah", sort: 2 }, { id: "eric", sort: 0 }, { id: "ellis", sort: 1 }] }) } : base(t); };
+  await X.loadAll(); ok(seen === "eric,ellis,jonah/1132", "a page opened while the data loads sees the boys in order and all the points");
+  ok(S.point_ledger.length === 1132 && new Set(S.point_ledger.map(r => r.id)).size === 1132 && S.app_idle.length === 1040, "all point records load, past the first 1,000"); }
 console.log(bad ? `\n${bad} failed` : "\nall passed"); process.exit(bad ? 1 : 0);
