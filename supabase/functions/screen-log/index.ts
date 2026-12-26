@@ -21,7 +21,7 @@ async function sha(s: string) {
 const pacificDate = (ts: string) => { const t = new Date(ts).getTime(), o: Record<string, number> = {};
   new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric" }).formatToParts(new Date(t)).forEach((p) => { o[p.type] = +p.value; });
   return new Date(Date.UTC(o.year, o.month - 1, o.day, o.hour % 24) - (t < Date.UTC(2026, 11, 24, 13) ? 0 : 5 * 36e5)).toISOString().slice(0, 10); };
-const clip = (s: unknown, n: number) => (typeof s === "string" ? s.slice(0, n) : null);
+const clip = (s: unknown, n: number) => (typeof s === "string" ? s.replace(/\u0000/g, "").slice(0, n) : null);
 
 // what kind of site is it
 const LEARN = /(^|\.)(khanacademy\.org|artofproblemsolving\.com|aops\.com|brilliant\.org|ixl\.com|desmos\.com|wikipedia\.org|britannica\.com|quizlet\.com|duolingo\.com|onshape\.com|tinkercad\.com|code\.org|scratch\.mit\.edu|replit\.com|github\.com|classroom\.google\.com|docs\.google\.com|slides\.google\.com|sheets\.google\.com|drive\.google\.com|canvas\..*|instructure\.com|schoology\.com|basisindependent\.com|quarrylane\.org|repoone822\.github\.io|wolframalpha\.com|mathcounts\.org|maa\.org|nationalgeographic\.com|nasa\.gov|ted\.com|coursera\.org|edx\.org|usafencing\.org|fencingtimelive\.com|askfred\.net)$/i;
@@ -70,7 +70,8 @@ Deno.serve(async (req) => {
   let body: any; try { body = await req.json(); } catch { return out({ error: "bad json" }, 400); }
   const code = String(body?.code || "").trim().toUpperCase();
   if (!/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(code)) return out({ error: "bad code" }, 401);
-  const { data: dev } = await sb.from("screen_devices").select("id,kid,revoked").eq("token_hash", await sha(code)).maybeSingle();
+  const { data: dev, error: devErr } = await sb.from("screen_devices").select("id,kid,revoked").eq("token_hash", await sha(code)).maybeSingle();
+  if (devErr) return out({ error: "try again" }, 503); // a hiccup here isn't a code that was turned off
   if (!dev || dev.revoked) return out({ error: "unknown code" }, 401);
   await sb.from("screen_devices").update({ last_seen: new Date().toISOString(), browser: clip(body.browser, 40) }).eq("id", dev.id);
   if (body.ping) return out({ ok: true, kid: dev.kid });
@@ -95,8 +96,9 @@ Deno.serve(async (req) => {
   }
   if (rows.length) {
     const { error } = await sb.from("screen_activity").insert(rows);
-    // a resent batch hits the dedupe index → insert one by one so only the duplicates are skipped
-    if (error) for (const r of rows) await sb.from("screen_activity").insert(r);
+    // a resent batch hits the dedupe index → insert one by one: duplicates (23505) and rows the table can't take (22…, 23…) are skipped,
+    // anything else means the database had a problem, so the laptop keeps its list and tries again
+    if (error) for (const r of rows) { const { error: e } = await sb.from("screen_activity").insert(r); if (e && !/^2[23]/.test(e.code || "")) return out({ error: "try again" }, 503); }
   }
   return out({ ok: true, kid: dev.kid, n: rows.length });
 });

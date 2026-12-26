@@ -48,6 +48,15 @@ jobs:
         run: node tests/all7.mjs
       - name: Work time counts in full, once, and only while he works
         run: node tests/time.mjs
+      - name: Screen history extension (what it sends, what it leaves out, nothing lost)
+        run: node --no-warnings tests/screen.mjs
+      - name: Screen history in a real browser (load it, type the code, browse)
+        run: SHOTS=shots node --no-warnings tests/screen-browser.mjs
+        timeout-minutes: 5
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screen-history-pictures, path: shots, if-no-files-found: ignore, retention-days: 7 }
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'

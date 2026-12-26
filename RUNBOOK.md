@@ -35,6 +35,14 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
 - **Method lessons** (`METHODS` in `amc/index.html`): a kind he keeps missing is taught once, before the day's contest set. Tries are in `P.method.<id>.tries`, never in the answer log.
 - **Eric's free practice:** the choices open after 10 s on screen (`PR_WAIT`).
 
+## Screen history extension
+- `screen-extension/` is the browser extension; `screen-extension.zip` is the copy the setup page hands out. **Rebuild the zip after any change** (`tests/screen.mjs` fails if they differ):
+  `cd screen-extension && rm ../screen-extension.zip && zip -X ../screen-extension.zip manifest.json background.js options.html options.js popup.html popup.js icon*.png`, and raise `version` in `manifest.json`.
+- `screen-extension/setup.html` is the page a boy opens on his laptop. When the extension is in the Chrome Web Store, put the store address in `STORE` there: the page then shows one button.
+- Chrome lets a program on a Mac or a PC add an extension only if the extension is in the Chrome Web Store, so a separate installer app can't replace the store.
+- The extension must stay in the open: no hiding, no way round a browser's warnings, no page access (no `content_scripts`, no other `host_permissions`).
+- `tests/screen.mjs` runs it in a pretend browser against the real `screen-log` code; `tests/screen-browser.mjs` installs it in a real Chromium on GitHub.
+
 ## Tests and deploys
 - `npm install && npx playwright install chromium` once, then `npm test`:
   - `tests/check.mjs`: every JS file and inline script parses; no secret keys committed.
