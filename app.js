@@ -239,7 +239,7 @@ const PICON = {
 const pIcon = n => `<svg class="pico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PICON[n] || ""}</svg>`;
 const NAVGROUPS = [[null, ["glance", "today", "calendar", "rewards"]], [{ en: "Kids", zh: "孩子" }, ["daily", "dashboard", "learning", "brain", "subjects", "roadmap", "performance", "feedback"]], [{ en: "Records", zh: "记录" }, ["log", "plans", "reports"]], [{ en: "Home", zh: "家庭" }, ["family"]]];
 const TABS = ["glance", "today", "dashboard", "rewards"];
-const parentHome = () => { try { return localStorage.getItem("fh_parent_home") || "today"; } catch (e) { return "today"; } };
+const parentHome = () => { try { return localStorage.getItem("fh_parent_home") || "glance"; } catch (e) { return "glance"; } }; // Bobby 2026-12-26: what he asks about most comes first; a parent can pick Today on his own device
 function renderShell() {
   const t = T(), zh = lang === "zh", lk = (r, cls = "") => `<a href="#${r}" data-r="${r}" class="${cls}">${pIcon(r)}<span>${r === "dashboard" && cls.includes("tab") ? (zh ? "孩子" : "Kids") : navLabel(r)}</span></a>`;
   const tools = `<button class="pside-btn" id="langBtn">${pIcon("globe")}<span>${lang === "en" ? "中文" : "English"}</span></button>
@@ -266,7 +266,7 @@ function route() {
   if (!S.user || isKid()) return;
   if (!$("#view")) return;
   if (isLocked()) { document.querySelectorAll(".pside .pnav,.ptabs").forEach(n => n.style.display = "none"); openLobby(); return; }
-  let h = location.hash.slice(1) || (() => { try { return localStorage.getItem("fh_parent_home") || "today"; } catch (e) { return "today"; } })();
+  let h = location.hash.slice(1) || parentHome();
   let doc = null;
   if (h.startsWith("doc-")) { doc = h.slice(4); h = "doc"; }
   if (!ROUTES.includes(h) && h !== "doc") h = "today";
@@ -328,116 +328,172 @@ document.addEventListener("click", async e => {
   try { await del("fencing_classes", { id: b.dataset.fcdel }); refresh(); } catch (err) { setStatus(err.message, true); }
 }, true);
 
-/* ---------------- 👀 AT A GLANCE (Bobby 2026-11-26) ----------------
-   "A dashboard for my wife and I … user friendly. The daily email is a bit too complicated for Abby to read."
-   One card per boy, plain sentences, big text, traffic-light status. Each boy only vs his own goals; no ranking. */
+/* ---------------- 👀 AT A GLANCE (Bobby 2026-11-26, redone 2026-12-26) ----------------
+   Nov 26: "A dashboard for my wife and I … user friendly." Dec 26: "for parent view it's a bit too flashy. have the most information
+   I inquire the most in the parent view." So the order follows what he asks about: how long they really worked and when, whether today's
+   work is done, then AMC 8 scores and the last 7 days. Everything else opens with a tap below. Plain colors, no emoji (glPlain).
+   Each boy only vs his own goals; no ranking. The journal's text never shows here. */
 const GL_AMC = { eric: 45, ellis: 45 }; // daily AMC focus target (Bobby 2026-12-10: lowered so real daily practice earns the reward)
-const GL_MIN_JONAH = 20;
+const GL_FULL = { eric: 90, ellis: 60 }; // the full daily AMC goal, which also opens his games (same numbers as AMC_GATE and AMC_FOR_APP)
+const GL_MIN_JONAH = 20, GL_NEWCLOCK = "2026-12-23"; // minutes before this day came from the old clock, which ran high
+const glPlain = s => String(s).replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0E\uFE0F\u200D\u20E3]+ ?/gu, "");
+const glTime = ms => new Date(ms).toLocaleTimeString(lang === "zh" ? "zh-CN" : "en-US", { hour: "numeric", minute: "2-digit" });
+const glDate = (d, o) => new Date(d + "T12:00").toLocaleDateString(lang === "zh" ? "zh-CN" : "en-US", o || { weekday: "short", month: "short", day: "numeric" });
+/* When he worked: [start, end, estimated?] stretches, read from the answer logs the page already has. How long he worked is never taken from
+   here: that is always app_time (Bobby 2026-12-25: "Please be accurate about boys time on AMC and all other subjects"). */
+const GL_CAP = 180e3, GL_JOIN = 120e3;
+function glJoin(l) { const o = []; l.map(x => [...x]).sort((a, b) => a[0] - b[0]).forEach(x => { const p = o[o.length - 1]; if (p && x[0] - p[1] <= GL_JOIN) { p[1] = Math.max(p[1], x[1]); p[2] = p[2] && x[2]; } else o.push(x); }); return o; }
+function glAnswers(events, d) { // each answer covers the seconds before it, 3 minutes at most; a set handed in all at once is laid end to end
+  const out = []; let end = null, secs = 0; const flush = () => { if (end != null) out.push([end - secs, end]); };
+  (events || []).filter(e => +e.ts > 1.7e12 && fhDay(+e.ts) === d).sort((a, b) => a.ts - b.ts).forEach(e => { const s = Math.min(GL_CAP, Math.max(0, +(e.s ?? e.secs) || 0) * 1000);
+    if (end != null && e.ts - end <= 2000) secs += s; else { flush(); secs = s; } end = +e.ts; });
+  flush(); return out;
+}
+function glWork(kid, d) {
+  const zh = lang === "zh", L = (en, z) => zh ? z : en, amc = [], other = [], of = (r, n) => L(`${r} of ${n}`, `${r} / ${n}`);
+  const add = (to, label, res, spans) => { const s = glJoin(spans.filter(x => x[1] >= x[0] && fhDay(x[1]) === d)); if (s.length) to.push({ label, res, spans: s }); };
+  const secsOf = app => (S.app_time || []).filter(x => x.kid === kid && x.date === d && x.app === app).reduce((a, x) => a + (+x.secs || 0), 0);
+  // AMC
+  const save = (S.app_saves || []).find(a => a.kid === kid && a.app === "amc"), P = (save && save.data && save.data[`${kid}_amc_progress`]) || {};
+  const ev = (P.events || []).filter(e => e.ts && fhDay(+e.ts) === d), scored = amcRep(P.events || []).filter(e => e.ts && fhDay(+e.ts) === d && "ok" in e && typeof e.s === "number" && !e.blank && !e.rep && !["read", "ask", "scratch"].includes(e.m));
+  const kinds = [["plan", L("Topic and review", "专题和复习")], ["checkpoint", L("Checkpoints", "检测")], ["daily", L("Daily exam", "每日小考")], ["weekly", L("Weekly exam", "每周考试")], ["mixed", L("Mixed set", "混合练习")]], known = ["sprint", ...kinds.map(k => k[0])];
+  const mt = MOCK_KIDS.includes(kid) ? MOCK_TESTS.map(t => mockSave(kid, t.id)).filter(t => t && t.startedAt && fhDay(t.startedAt) === d) : [];
+  mt.forEach(t => add(amc, L("Practice test", "模拟考"), t.done ? of(t.score, t.total || 25) : L("in progress", "进行中"), [[t.startedAt, t.done ? t.startedAt + (t.used || 0) : Date.now()]]));
+  const sp = sprintDay(kid, d); if (sp && sp.start) add(amc, L("Contest set", "比赛练习"), sp.done ? of(sp.score, sp.of) : L("in progress", "进行中"), [[sp.start, sp.done ? sp.start + (sp.used || 0) : Math.min(Date.now(), sp.start + 9e5)]]);
+  const right = l => l.length ? of(l.filter(e => e.ok).length, l.length) : "";
+  kinds.forEach(([m, label]) => add(amc, label, right(scored.filter(e => e.m === m)), glAnswers(ev.filter(e => e.m === m), d)));
+  add(amc, L("Practice", "练习"), right(scored.filter(e => !known.includes(e.m))), glAnswers(ev.filter(e => !known.includes(e.m)), d));
+  const fixes = [(sp || {}).fix, (planDay(kid, d) || {}).fix, ...(P.fixLog || []).map(x => x.store), (P.fixq || {}).store, ...MOCK_TESTS.map(t => (MOCK_KIDS.includes(kid) && mockSave(kid, t.id) || {}).fix)].flatMap(x => x && typeof x === "object" ? Object.values(x) : []).filter(x => x && x.reasonAt);
+  add(amc, L("Fixing mistakes", "改错"), "", fixes.map(x => { const e = x.doneAt >= x.reasonAt ? x.doneAt : x.reasonAt; return [Math.max(x.reasonAt, e - GL_CAP), e]; }));
+  // everything else. A page can stay open longer than he worked, so when it did, only the counted minutes are drawn, ending when he finished
+  const j = jToday(kid), jm = d === today() && j ? +((j.process || {}).active_min) || 0 : 0;
+  if (jm) { const e = Date.parse(j.created_at); add(other, L("Journal", "日记"), L(`${j.words || 0} words`, `${j.words || 0} 字`), [[e - jm * 6e4, e, true]]); }
+  const paged = (app, label, x, res) => { if (!x || !x.t0) return; const s = secsOf(app) * 1000, at = Date.parse(x.at || "") || 0; if (!at) return s && add(other, label, res, [[x.t0, x.t0 + s, true]]); const wall = at - x.t0; add(other, label, res, [wall > s * 1.5 && s ? [at - s, at, true] : [x.t0, at]]); };
+  const g = GRAMMAR_KIDS.includes(kid) ? grammarDay(kid, d) : null, r = READING_KIDS.includes(kid) ? readingDay(kid, d) : null;
+  paged("grammar", L("Grammar", "语法"), g, g && g.done ? of(g.first, g.q.length) : L("started", "开始了"));
+  paged("reading", L("Reading", "阅读"), r, r && r.stage === "done" ? of(r.first, Object.keys(r.ans || {}).length || 5) : L("started", "开始了"));
+  (S.app_saves || []).filter(a => a.kid === kid && !["amc", "mock", "grammar", "reading"].includes(a.app)).forEach(a => { const x = Object.values(a.data || {}).find(v => v && typeof v === "object" && (Array.isArray(v.events) || Array.isArray(v.log))); if (!x) return;
+    const l = (Array.isArray(x.events) ? x.events : x.log).filter(e => e && e.ts); add(other, glPlain(appSubjName(kid, a.app)), "", glAnswers(l, d)); });
+  const drawn = new Set([...(amc.length ? ["amc", "mock"] : []), ...(g ? ["grammar"] : []), ...(r ? ["reading"] : [])]);
+  return { amc, other, drawn };
+}
+function glTimeline(k, d) {
+  const zh = lang === "zh", L = (en, z) => zh ? z : en, W = glWork(k.id, d), all = [...W.amc, ...W.other].flatMap(r => r.spans); if (!all.length) return "";
+  const H = 36e5, now = Date.now(), first = Math.min(...all.map(x => x[0])), last = Math.max(...all.map(x => x[1]));
+  const lo = Math.floor(first / H) * H, hi = Math.max(lo + 3 * H, Math.ceil(Math.max(last, now) / H) * H), x = t => (100 * (t - lo) / (hi - lo)).toFixed(2), n = (hi - lo) / H, step = n <= 5 ? 1 : n <= 10 ? 2 : n <= 15 ? 3 : 4;
+  const ticks = []; for (let i = 0; i < n; i += step) ticks.push(lo + i * H);
+  const grid = ticks.map(t => `<s style="left:${x(t)}%"></s>`).join("") + (now < hi ? `<s class="now" style="left:${x(now)}%"></s>` : "");
+  const lane = (label, res, spans, cls) => `<div class="gltl"><span>${esc(label)}${res ? `<small>${esc(res)}</small>` : ""}</span><div class="gllane">${grid}${spans.map(s => `<i class="${cls}${s[2] ? " est" : ""}" style="left:${x(s[0])}%;width:${Math.max(0, x(s[1]) - x(s[0])).toFixed(2)}%" title="${esc(label)}, ${glTime(s[0])}–${glTime(s[1])}"></i>`).join("")}</div></div>`;
+  const axis = `<div class="gltl glax"><span></span><div class="gllane">${ticks.map(t => `<em style="left:${x(t)}%">${new Date(t).toLocaleTimeString(zh ? "zh-CN" : "en-US", { hour: "numeric" })}</em>`).join("")}</div></div>`;
+  const sum = l => glJoin(l.flatMap(r => r.spans)), rows = (l, c) => l.map(r => lane(r.label, r.res, r.spans, c)).join("");
+  return `${axis}${GL_AMC[k.id] ? lane("AMC", "", sum(W.amc), "amc") : ""}${lane(L("Other work", "其他学习"), "", sum(W.other), "oth")}
+    <p class="glnote">${L(`First work ${glTime(first)}, last ${glTime(last)}.`, `最早 ${glTime(first)}，最近 ${glTime(last)}。`)}</p>
+    <details class="glacts"><summary>${L("Show each activity", "显示每项活动")}</summary>${axis}${rows(W.amc, "amc")}${rows(W.other, "oth")}
+      <p class="glnote">${L("Lighter bars: the start time is estimated. Blank means the hub logged nothing, for example work on paper.", "浅色：开始时间是估计的。空白表示 Hub 没有记录，比如在纸上做题。")}</p></details>`;
+}
 function glanceKid(k) {
-  const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today(), hr = fhHour();
+  const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today(), hr = fhHour(), min = L("min", "分钟"), of = (r, n) => L(`${r} of ${n}`, `${r} / ${n}`);
   const secsOn = (day, app) => (S.app_time || []).filter(x => x.kid === k.id && x.date === day && (!app || x.app === app)).reduce((a, x) => a + (+x.secs || 0), 0);
-  const fc = fcSecs(k.id, d), tot = secsOn(d) + fc, amc = secsOn(d, "amc"), goal = GL_AMC[k.id], minNow = Math.round(tot / 60), amcMin = Math.round(amc / 60);
-  const top = Object.entries((S.app_time || []).filter(x => x.kid === k.id && x.date === d).reduce((o, x) => (o[x.app] = (o[x.app] || 0) + (+x.secs || 0), o), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const fc = fcSecs(k.id, d), tot = secsOn(d) + fc, goal = GL_AMC[k.id], full = GL_FULL[k.id] || goal, amcMin = Math.round(secsOn(d, "amc") / 60), minNow = Math.round(tot / 60);
   const jt = jToday(k.id), bad = jBad(k), jReq = !!k.journal_required, minW = k.journal_min_words || 250;
   const flags = (S.integrity_flags || []).filter(f => f.kid === k.id && f.status === "open" && f.points > 0 && f.severity !== "low");
   const c = (S.checkins || []).find(x => x.kid === k.id && x.date === d) || {};
   const wkGoal = k.weekly_goal || 500, wk = mondayOf(d), stars = weekStars(k.id, wk), pct = Math.min(100, Math.round(100 * stars / wkGoal));
   const tdPts = (S.point_ledger || []).filter(r => r.kid === k.id && r.date === d && r.source !== "spend").reduce((a, r) => a + r.points, 0);
-  // journal line
-  let jLine = null, jState = "na";
-  if (jReq) {
-    if (bad) { jState = "bad"; jLine = L(`⚠️ Journal has too many mistakes. Points are paused until he fixes it.`, `⚠️ 日记错误太多，改正之前积分暂停。`); }
-    else if (jt && (jt.words || 0) >= minW) { jState = "ok"; jLine = L(`✅ Journal done (${jt.words} words)`, `✅ 日记写好了（${jt.words} 字）`); }
-    else if (jt) { jState = "part"; jLine = L(`✏️ Journal started: ${jt.words || 0} of ${minW} words`, `✏️ 日记写了 ${jt.words || 0} / ${minW} 字`); }
-    else { jState = "no"; jLine = L(`⏳ Journal not written yet (apps open after it)`, `⏳ 还没写日记（写完才能用 App）`); }
-  }
-  // 📐 grammar line (required daily for Eric and Ellis)
+  // ---- today's work: [name, "ok" | "part" | "no" | "bad", detail, required]
+  const todo = [];
+  const jState = !jReq ? "na" : bad ? "bad" : jt && (jt.words || 0) >= minW ? "ok" : jt ? "part" : "no", jMin = Math.round(+((jt || {}).process || {}).active_min || 0);
+  if (jReq) todo.push([L("Journal", "日记"), jState, bad ? L("too many mistakes, points paused until he fixes it", "错误太多，改正之前积分暂停") : jt ? L(jState === "ok" ? `${jt.words} words` : `${of(jt.words || 0, minW)} words`, jState === "ok" ? `${jt.words} 字` : `${jt.words || 0} / ${minW} 字`) + (jMin ? L(`, ${jMin} min`, `，${jMin} 分钟`) : "") : "", 1]);
   const gReq = GRAMMAR_KIDS.includes(k.id), gd = gReq ? grammarDay(k.id, d) : null, gOk = !!(gd && gd.done);
-  const gLine = !gReq ? null : gOk ? L(`✅ Grammar done (${gd.first}/${gd.q.length} first try)`, `✅ 语法做完了（一次答对 ${gd.first}/${gd.q.length}）`)
-    : gd && gd.q ? L(`✏️ Grammar started: ${Object.keys(gd.right || {}).length} of ${gd.q.length} right`, `✏️ 语法开始了：答对 ${Object.keys(gd.right || {}).length} / ${gd.q.length}`) : L("⏳ Grammar not done yet (required, about 10 min)", "⏳ 还没做语法（必做，约 10 分钟）");
-  // 📖 reading line (daily, not required)
+  if (gReq) todo.push([L("Grammar", "语法"), gOk ? "ok" : gd && gd.q ? "part" : "no", gOk ? L(`${of(gd.first, gd.q.length)} first try`, `一次答对 ${gd.first} / ${gd.q.length}`) : gd && gd.q ? L(`${of(Object.keys(gd.right || {}).length, gd.q.length)} right`, `答对 ${Object.keys(gd.right || {}).length} / ${gd.q.length}`) : "", 1]);
+  const mk = MOCK_KIDS.includes(k.id), cur = mk ? mockCur() : null, mt = cur ? mockSave(k.id, cur.id) : null, mOpen = !!cur && !(mt && mt.done && (!cur.fix || mt.fixDone));
+  if (mOpen) todo.unshift([L("AMC 8 practice test", "AMC 8 模拟考"), mt ? "part" : "no", !mt ? L("his other apps are locked until it's done", "做完之前其他功能都锁着") : mt.done ? L(`${of(mt.score, mt.total)}, fixing his mistakes`, `${mt.score} / ${mt.total}，正在改错`) : L(`started ${glTime(mt.startedAt)}`, `${glTime(mt.startedAt)} 开始`), 1]);
+  if (CT_KIDS.includes(k.id) && ctOnDay(d)) {
+    const sp = sprintDay(k.id, d), away = sp ? Math.round((sp.away || 0) / 60000) : 0;
+    todo.push([L("AMC contest set", "AMC 比赛练习"), !sp ? "no" : sp.done && sp.fixDone ? "ok" : "part", !sp ? "" : !sp.done ? "" : L(`${of(sp.score, sp.of)} in ${Math.round(sp.used / 60000)} min`, `${sp.score} / ${sp.of}，用时 ${Math.round(sp.used / 60000)} 分钟`) + (away ? L(`, off screen ${away} min`, `，离开屏幕 ${away} 分钟`) : "") + (sp.fixDone ? "" : L(", fixing his mistakes", "，正在改错")), 1]);
+    const pl = planDay(k.id, d), it = [].concat(((pl || {}).lad || {}).items || []), rv = [].concat(((pl || {}).rev || {}).items || []), r = a => a.filter(x => x.you === x.a).length;
+    if (pl || !mk || !MOCK_TESTS.some(t => fhDay(Date.parse(t.start)) === d)) todo.push([L("AMC topic and review", "AMC 专题和复习"), !pl ? "no" : pl.fixDone ? "ok" : "part", !pl ? "" : [it.length ? L(`topic ${of(r(it), it.length)}`, `专题 ${r(it)} / ${it.length}`) : "", rv.length ? L(`review ${of(r(rv), rv.length)}`, `复习 ${r(rv)} / ${rv.length}`) : "", pl.revDone && !pl.fixDone ? L("fixing his mistakes", "正在改错") : ""].filter(Boolean).join(L(", ", "，")), 1]);
+  }
   const rd = READING_KIDS.includes(k.id) ? readingDay(k.id, d) : null;
-  const rLine = !READING_KIDS.includes(k.id) ? null : rd && rd.stage === "done" ? L(`📖 Reading done (${rd.first} right first try)`, `📖 阅读完成（一次答对 ${rd.first} 题）`) : rd ? L("📖 Reading started, not finished", "📖 阅读开始了，还没做完") : L("📖 No reading yet today", "📖 今天还没阅读");
-  // 📝 AMC 8 practice test line (Eric + Ellis): score, time used and weak topics once done; "everything else locked" before
-  let mLine = null;
-  if (MOCK_KIDS.includes(k.id)) { const mt = mockSave(k.id);
-    if (mt && mt.done) { const weak = Object.entries(mt.byTopic || {}).filter(([, b]) => b.r / b.n < 0.5).map(([t]) => t);
-      const cur = mockCur(), nx = mockNextStart(), fx = cur && cur.fix ? (mt.fixDone ? " · mistakes fixed" : " · <b>fixing his mistakes now (hub locked)</b>") : "", nxt = nx ? ` · next test ${new Date(nx).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}` : "";
-      const tg = cur && (MOCK_TARGET[cur.id] || {})[k.id], tgs = tg ? (mt.score >= tg ? ` · target ${tg} ✅` : ` · target ${tg} (${tg - mt.score} short)`) : "";
-      mLine = L(`📝 AMC 8 practice test: <b>${mt.score} / ${mt.total}</b> in ${Math.round(mt.used / 60000)} of 40 min${tgs}${weak.length ? ` · weak: ${esc(weak.join(", "))}` : ""}${fx}${nxt}`, `📝 AMC 8 模拟考试：<b>${mt.score} / ${mt.total}</b>，用时 ${Math.round(mt.used / 60000)} / 40 分钟${weak.length ? ` · 弱项：${esc(weak.join("、"))}` : ""}`); }
-    else if (mt && mt.startedAt) mLine = L(`📝 AMC 8 practice test in progress (started ${new Date(mt.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`, `📝 AMC 8 模拟考试进行中（${new Date(mt.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} 开始）`);
-    else mLine = Date.now() >= MOCK_START ? L("⏳ AMC 8 practice test not taken yet. Everything else on his page is locked until he finishes it.", "⏳ 还没做 AMC 8 模拟考试。做完之前，他页面上的其他功能都锁着。") : L("⏳ AMC 8 practice test: required from 3 AM Wed Dec 23. Everything else locks until he takes it.", "⏳ AMC 8 模拟考试：12 月 23 日周三凌晨 3 点起必做，做完前其他功能都锁着。"); }
-  if (CT_KIDS.includes(k.id) && ctOnDay(d)) { const sp = sprintDay(k.id, d);
-    const sLn = !sp ? L("⏳ Contest set not done yet (required before his other AMC work)", "⏳ 还没做比赛练习（做完才能做其他 AMC）") : !sp.done ? L("🏁 Contest set in progress", "🏁 比赛练习进行中")
-      : L(`🏁 Contest set: <b>${sp.score} / ${sp.of}</b> in ${Math.round(sp.used / 60000)} of 15 min · screen away ${Math.round((sp.away || 0) / 60000)} min${sp.fixDone ? " · mistakes fixed" : " · <b>fixing his mistakes</b>"}`, `🏁 比赛练习：<b>${sp.score} / ${sp.of}</b>，用时 ${Math.round(sp.used / 60000)} / 15 分钟 · 离开屏幕 ${Math.round((sp.away || 0) / 60000)} 分钟${sp.fixDone ? " · 已改错" : " · 正在改错"}`);
-    mLine = mLine ? mLine + `<div style="margin-top:8px">${sLn}</div>` : sLn;
-    const pl = ["ellis", "eric"].includes(k.id) ? planDay(k.id, d) : null; // 📅 Ellis's daily plan (topic of the day + review)
-    if (pl) { const it = [].concat((pl.lad || {}).items || []), rv = [].concat((pl.rev || {}).items || []), r = a => a.filter(x => x.you === x.a).length;
-      mLine += `<div style="margin-top:4px">${L(`📅 Daily plan: ${it.length ? `climb ${r(it)}/${it.length}, top level ${(pl.lad || {}).top || 3} · ` : ""}review ${r(rv)}/${rv.length}${pl.fixDone ? " · mistakes fixed" : pl.revDone ? " · <b>fixing his mistakes</b>" : " · in progress"}`, `📅 每日计划：${it.length ? `进阶 ${r(it)}/${it.length}，最高 ${(pl.lad || {}).top || 3} 级 · ` : ""}复习 ${r(rv)}/${rv.length}${pl.fixDone ? " · 已改错" : ""}`)}</div>`; } }
-  if (MOCK_KIDS.includes(k.id) && mLine) { const cur = mockCur(); // 🔁 earlier practice tests next to the current one (e.g. this morning's first try beside the retake)
-    const prev = MOCK_TESTS.filter(x => cur && x.id !== cur.id && Date.parse(x.start) < Date.parse(cur.start)).map(x => [x, mockSave(k.id, x.id)]).filter(([, t]) => t && t.done);
-    if (prev.length) mLine += `<div style="font-size:14px;color:#666">${L("Earlier", "之前")}: ${prev.map(([x, t]) => `${new Date(t.startedAt || x.start).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ${t.score}/${t.total}${t.used ? ` (${Math.round(t.used / 60000)} min)` : ""}`).join(" · ")}</div>`; }
-  const mRow = mLine ? `${mLine}<div style="margin-top:6px"><button class="btn sm" data-app="mock/" data-appkid="${k.id}">${L(mockDone(k.id) ? "See every answer and time" : "Open the test page", mockDone(k.id) ? "查看每题答案和用时" : "打开考试页面")}</button></div>` : "";
-  // study line
+  if (READING_KIDS.includes(k.id)) todo.push([L("Reading (optional)", "阅读（选做）"), rd && rd.stage === "done" ? "ok" : rd ? "part" : "no", rd && rd.stage === "done" ? L(`${rd.first} right first try`, `一次答对 ${rd.first} 题`) : "", 0]);
+  const req = todo.filter(x => x[3]), reqOk = req.filter(x => x[1] === "ok").length, word = { ok: L("Done", "完成"), part: L("Started", "进行中"), no: L("Not yet", "还没做"), bad: L("Fix needed", "要改正") };
   const studyOk = goal ? amcMin >= goal : minNow >= GL_MIN_JONAH;
-  const sLine = goal ? L(`⏱️ Worked ${hm(tot) || "0m"} today${fc ? ` (fencing class ${hm(fc)})` : ""} · AMC ${amcMin} of ${goal} min`, `⏱️ 今天学习 ${hm(tot) || "0 分钟"}${fc ? `（击剑课 ${hm(fc)}）` : ""} · AMC ${amcMin} / ${goal} 分钟`)
-                     : L(`⏱️ Learning games today: ${hm(tot) || "0m"}`, `⏱️ 今天学习游戏 ${hm(tot) || "0 分钟"}`);
-  const sBar = goal ? Math.min(100, Math.round(100 * amcMin / goal)) : Math.min(100, Math.round(100 * minNow / 60));
-  // status
-  let st;
-  if (jState === "bad" || flags.length || (jReq && jState !== "ok" && hr >= 19) || (gReq && !gOk && hr >= 19)) st = ["warn", "⚠️", L("Needs a look", "需要关注"), "#fde2e1", "#b42318"];
-  else if ((!jReq || jState === "ok") && (!gReq || gOk) && studyOk) st = ["good", "😀", L("Great day", "今天很好"), "#dcfce7", "#166534"];
-  else st = ["mid", "🙂", L("In progress", "进行中"), "#fef3c7", "#92400e"];
-  // talk tip (one, plain)
+  // ---- status
+  const st = (jState === "bad" || flags.length || (jReq && jState !== "ok" && hr >= 19) || (gReq && !gOk && hr >= 19)) ? ["warn", L("Needs a look", "需要关注")] : (!jReq || jState === "ok") && (!gReq || gOk) && studyOk ? ["good", L("Great day", "今天很好")] : ["mid", L("In progress", "进行中")];
+  // ---- talk tip (one, plain)
   let tip;
   if (jState === "bad") tip = L("Sit with him for 5 minutes and fix the journal together. Praise the effort, not the mistakes.", "陪他坐 5 分钟一起改日记。夸他认真改，不要盯着错误说。");
   else if (flags.length) tip = L("Some points are on hold (looked like rushing or repeating). Ask him calmly how he practiced today.", "有些积分在核查（像是赶快乱做或重复做）。平静地问问他今天是怎么练习的。");
   else if (jReq && jState !== "ok") tip = L("Remind him gently: journal first, then apps.", "温柔提醒：先写日记，再用 App。");
   else if (gReq && !gOk && hr >= 17) tip = L("Grammar Gym isn't done yet. It's about 10 minutes; ask him to do it before games.", "语法还没做，大约 10 分钟。请他玩游戏前先做完。");
-  else if (goal && !studyOk) tip = L(`About ${goal - amcMin} more AMC minutes to reach today's goal.`, `离今天的 AMC 目标还差约 ${goal - amcMin} 分钟。`);
-  else if (pct >= 80 && pct < 100) tip = L(`Almost at his weekly star goal: only ${wkGoal - stars} to go!`, `快到本周星星目标了，只差 ${wkGoal - stars}！`);
+  else if (goal && !studyOk) tip = L(`About ${goal - amcMin} more AMC minutes earn today's points.`, `再做约 ${goal - amcMin} 分钟 AMC 就能拿到今天的积分。`);
+  else if (pct >= 80 && pct < 100) tip = L(`Almost at his weekly star goal: only ${wkGoal - stars} to go.`, `快到本周星星目标了，只差 ${wkGoal - stars}。`);
   else if (studyOk) tip = L("He hit today's goal. Tell him one specific thing he did well.", "他完成了今天的目标。具体地夸他一件做得好的事。");
   else tip = L("Ask him what he learned today; let him teach you one thing.", "问问他今天学了什么，让他教你一件事。");
-  // 7-day dots
-  const days = []; for (let i = 6; i >= 0; i--) days.push(daysAgo(i));
-  const dots = days.map(day => { const m = Math.round((goal ? secsOn(day, "amc") : secsOn(day)) / 60), tgt = goal || GL_MIN_JONAH, col = m >= tgt ? "#22c55e" : m > 0 ? "#facc15" : "#e5e7eb";
-    const lab = day === d ? L("Today", "今天") : new Date(day + "T12:00").toLocaleDateString(zh ? "zh-CN" : "en-US", { weekday: "short" });
-    return `<div style="text-align:center;flex:1"><div title="${m} min" style="height:30px;border-radius:9px;background:${col};display:grid;place-items:center;font-weight:800;font-size:13px;color:#333">${m || ""}</div><div style="font-size:12px;color:#666;margin-top:3px">${lab}</div>${fcSecs(k.id, day) ? `<div style="font-size:11px;color:#666" title="${L("Fencing class", "击剑课")}">🤺 ${hm(fcSecs(k.id, day))}</div>` : ""}</div>`; }).join("");
-  const bar = (v, col) => `<div style="height:12px;border-radius:9px;background:#0000000f;overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${v}%;background:${col};border-radius:9px"></i></div>`;
-  const row = (html, extra = "") => `<div style="padding:12px 0;border-top:1px solid #0000000d;font-size:18px;line-height:1.4">${html}${extra}</div>`;
-  return `<div class="card glk" style="border-top:6px solid ${KCOL[k.id] || "var(--k0)"};padding:18px 18px 12px">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><span style="width:56px;height:56px;border-radius:16px;background:#fff;display:grid;place-items:center;box-shadow:0 2px 0 #0001">${avatarHtml(k.avatar, 50)}</span>
-      <div style="flex:1"><div style="font-size:24px;font-weight:800">${esc(kidName(k.id))}</div><div style="font-size:15px;color:#666">${c.kid_mood ? L(`Feels ${FACES[c.kid_mood - 1]} today`, `今天心情 ${FACES[c.kid_mood - 1]}`) : L("No mood check-in yet", "今天还没打卡心情")}</div></div>
-      <span style="background:${st[3]};color:${st[4]};font-weight:800;font-size:17px;padding:8px 14px;border-radius:999px;white-space:nowrap">${st[1]} ${st[2]}</span></div>
-    ${mRow ? row(mRow) : ""}${jLine ? row(jLine) : ""}${gLine ? row(gLine) : ""}${rLine ? row(rLine) : ""}
-    ${row(sLine + (top.length ? `<div style="font-size:14px;color:#666">${top.map(([a, v]) => `${esc(appSubjName(k.id, a))} ${hm(v)}`).join(" · ")}</div>` : ""), bar(sBar, studyOk ? "#22c55e" : "#facc15"))}
-    ${fcParentHtml(k)}
-    ${row(L(`⭐ This week: ${stars} of ${wkGoal} stars${stars >= wkGoal ? " — goal reached! 🎉" : ` · +${tdPts} today`}`, `⭐ 本周星星 ${stars} / ${wkGoal}${stars >= wkGoal ? "，目标达成！🎉" : ` · 今天 +${tdPts}`}`) + `<div style="font-size:14px;color:#666">${L(stars >= wkGoal ? "He can take the weekly exam for his $20." : `Reach ${wkGoal} to unlock the weekly exam ($20).`, stars >= wkGoal ? "他可以参加每周考试赢 $20 零花钱。" : `到 ${wkGoal} 颗星就能考试赢 $20 零花钱。`)}</div>`, bar(pct, "#6d4aff"))}
-    ${kwParentHtml(k)}
-    ${dealParentHtml(k)}${choreParentHtml(k)}
+  // ---- time today
+  const by = Object.entries((S.app_time || []).filter(x => x.kid === k.id && x.date === d).reduce((o, x) => (o[x.app] = (o[x.app] || 0) + (+x.secs || 0), o), {})).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const idle = glJoin((S.app_idle || []).filter(x => x.kid === k.id && x.date === d && x.kind === "idle").map(x => { const s = Date.parse(x.started_at); return [s, s + (+x.secs || 0) * 1000]; })).reduce((a, x) => a + (x[1] - x[0]) / 1000, 0);
+  const tl = glTimeline(k, d), drawn = tl ? glWork(k.id, d).drawn : null, undrawn = drawn ? by.filter(([a, v]) => !drawn.has(a) && v >= 60 && !(S.app_saves || []).some(s => s.kid === k.id && s.app === a && Object.values(s.data || {}).some(x => x && glAnswers(x.events || (Array.isArray(x.log) ? x.log : []), d).length))).map(([a]) => a) : [];
+  const line = (a, b, cls = "") => `<div class="glrow ${cls}"><span>${a}</span><b>${b}</b></div>`;
+  const timeRows = by.map(([a, v]) => line(esc(glPlain(appSubjName(k.id, a))) + (undrawn.includes(a) ? ` <small>${L("no time of day saved", "没有记录时间点")}</small>` : ""), hm(v))).join("") + (fc ? line(L("Fencing class", "击剑课"), hm(fc)) : "") + (jMin ? line(L("Journal writing, not in the total", "写日记，不算在总数里"), hm(jMin * 60), "dim") : "") + (idle >= 60 ? line(L("Open but not used, not counted", "开着但没在用，不计入"), hm(idle), "dim") : "");
+  const left = goal ? (amcMin >= full ? L("Full goal met", "已达到完整目标") : L(`${full - amcMin} min to go`, `还差 ${full - amcMin} 分钟`) + (amcMin >= goal ? L(", points goal met", "，积分目标已达到") : L(`, ${goal - amcMin} for his points`, `，再 ${goal - amcMin} 分钟可拿积分`))) : "";
+  const timeSec = `<section><h4>${L("Time today", "今天的时间")}</h4>
+    <div class="glbig"><div><b>${hm(tot) || L("0m", "0 分钟")}</b><span>${goal ? L("worked", "学习") : L("in learning games", "学习游戏")}</span></div>${goal ? `<div><b>${amcMin}<small> / ${full} ${min}</small></b><span>AMC</span></div>` : ""}</div>
+    ${goal ? `<div class="glbar" title="${L(`Mark: ${goal} min, his points goal`, `刻度：${goal} 分钟，积分目标`)}"><i style="width:${Math.min(100, Math.round(100 * amcMin / full))}%"></i>${goal < full ? `<s style="left:${Math.round(100 * goal / full)}%"></s>` : ""}</div><p class="glnote">${left}</p>` : ""}
+    ${tl || `<p class="glnote">${L("Nothing logged yet today.", "今天还没有记录。")}</p>`}${timeRows ? `<div class="glrows">${timeRows}</div>` : ""}</section>`;
+  // ---- chores a parent has checked today
+  const chore = (S.point_ledger || []).filter(r => r.kid === k.id && r.date === d && /^beh:chore_(pass|fixed):/.test(r.ref || "")), hasChores = (S.chore_cards || []).some(x => x.kid === k.id && x.active);
+  const todoSec = todo.length || hasChores ? `<section><h4>${L("Today's work", "今天的任务")}${req.length ? `<span>${reqOk === req.length ? L("all required work done", "必做的都完成了") : L(`${of(reqOk, req.length)} required done`, `必做完成 ${reqOk} / ${req.length}`)}</span>` : ""}</h4><div class="glrows">
+    ${todo.map(([n, s, t]) => `<div class="glrow ${s}"><span>${n}${t ? ` <small>${t}</small>` : ""}</span><b>${s === "ok" ? "✓ " : ""}${word[s]}</b></div>`).join("")}
+    ${hasChores ? line(L("Chores you checked", "家长检查过的家务"), chore.length ? L(`${chore.length} passed`, `${chore.length} 项通过`) : L("None yet", "还没有"), chore.length ? "" : "no") : ""}</div></section>` : "";
+  // ---- AMC 8 scores
+  let amcSec = "";
+  if (mk) {
+    const done = MOCK_TESTS.map(t => [t, mockSave(k.id, t.id)]).filter(([, t]) => t && t.done), last = done[done.length - 1], prev = done.slice(0, -1), nx = mockNextStart(), nt = nx ? MOCK_TESTS.find(t => Date.parse(t.start) === nx) : null, tg = nt ? (MOCK_TARGET[nt.id] || {})[k.id] : null;
+    const A = dtAmcDays(k.id, [...Array(7)].map((_, i) => daysAgo(6 - i))).days.filter(x => x.n), n = A.reduce((a, x) => a + x.n, 0), ok = A.reduce((a, x) => a + x.ok, 0), toGo = dayDiff(d, DT_CONTEST), when = t => glDate(fhDay(t[1].startedAt || Date.parse(t[0].start)), { month: "short", day: "numeric" });
+    const weak = last ? Object.entries(last[1].byTopic || {}).filter(([, b]) => b.n && b.r / b.n < 0.5).sort((a, b) => a[1].r / a[1].n - b[1].r / b[1].n).slice(0, 4).map(([t]) => glPlain(amcTopic(t))) : [];
+    amcSec = `<section><h4>AMC 8${toGo >= 0 ? `<span>${L(`contest ${glDate(DT_CONTEST)}, ${toGo === 0 ? "today" : `in ${toGo} day${toGo === 1 ? "" : "s"}`}`, `${glDate(DT_CONTEST)}比赛，${toGo === 0 ? "就是今天" : `还有 ${toGo} 天`}`)}</span>` : ""}</h4><div class="glrows">
+      ${last ? line(L("Latest practice test", "最近一次模拟考") + ` <small>${when(last)}, ${Math.round((last[1].used || 0) / 60000)} ${min}</small>`, of(last[1].score, last[1].total || 25)) : ""}
+      ${prev.length ? line(L("Before that", "之前"), prev.map(p => of(p[1].score, p[1].total || 25)).reverse().join(L(", ", "，"))) : ""}
+      ${nx ? line(L("Next practice test", "下一次模拟考") + (tg ? ` <small>${L(`target ${tg}`, `目标 ${tg}`)}</small>` : ""), glDate(new Date(nx).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))) : ""}
+      ${n ? line(L("Right first try, last 7 days", "近 7 天一次答对") + ` <small>${L(`${n} problems`, `${n} 题`)}</small>`, `${Math.round(100 * ok / n)}%`) : ""}</div>
+      ${weak.length ? `<p class="glnote">${L("Weakest on the last test", "上次考试的弱项")}: ${esc(weak.join(L(", ", "、")))}.</p>` : ""}
+      <div class="glbtns">${last ? `<button class="btn sm" data-app="mock/" data-appkid="${k.id}">${L("Every answer and time", "每题答案和用时")}</button>` : ""}<a class="btn sm" href="#daily" data-gldt="${k.id}">${L("Day-by-day charts", "每天的图表")}</a></div></section>`;
+  }
+  // ---- last 7 days
+  const days = [...Array(7)].map((_, i) => daysAgo(6 - i)), mins = days.map(x => Math.round((goal ? secsOn(x, "amc") : secsOn(x)) / 60)), old = days.map(x => x < GL_NEWCLOCK), tgt = goal || GL_MIN_JONAH, top = Math.max(goal ? full : 60, ...mins.filter((_, i) => !old[i]));
+  const weekSec = `<section><h4>${goal ? L("AMC minutes, last 7 days", "近 7 天 AMC 分钟") : L("Learning minutes, last 7 days", "近 7 天学习分钟")}</h4><div class="glweek">${days.map((x, i) => `<div class="${old[i] ? "old" : mins[i] >= tgt ? "met" : ""}"><b>${mins[i] || (x === d ? "0" : "–")}</b><span><i style="height:${Math.min(100, Math.round(100 * mins[i] / top))}%"></i></span><small>${x === d ? L("Today", "今天") : glDate(x, { weekday: "short" })}</small>${fcSecs(k.id, x) ? `<small title="${L("Fencing class", "击剑课")}">+${hm(fcSecs(k.id, x))}</small>` : ""}</div>`).join("")}</div>
+    <p class="glnote">${L(`Darker: at least ${tgt} min.`, `深色：至少 ${tgt} 分钟。`)}${old.some((o, i) => o && mins[i]) ? L(" Gray: before Dec 23 the old clock ran high.", " 灰色：12 月 23 日前的旧计时偏高。") : ""}${days.some(x => fcSecs(k.id, x)) ? L(" Plus sign: fencing class.", " 加号：击剑课。") : ""}</p></section>`;
+  // ---- the rest, one tap away
+  const more = (t, right, body, open) => body ? `<div class="glmore"><details ${open ? "open" : ""}><summary><b>${t}</b><span class="meta">${right}</span></summary><div class="glin">${body}</div></details></div>` : "";
+  const warnN = (S.kid_warnings || []).filter(w => w.kid === k.id && w.active && (!w.expires_on || w.expires_on >= d)).length;
+  return glPlain(`<div class="card glk" data-glk="${esc(k.id)}">
+    <div class="glhead"><h3>${esc(kidName(k.id))}</h3><span class="glst ${st[0]}">${st[1]}</span></div>
+    ${flags.length ? `<p class="glalert">${L(`${flags.length} point item${flags.length > 1 ? "s are" : " is"} on hold for you to check.`, `有 ${flags.length} 项积分等你核查。`)} <a href="#dashboard">${L("See why", "看原因")}</a></p>` : ""}
+    ${timeSec}${todoSec}${amcSec}${weekSec}
+    <p class="gltip"><b>${L("Tonight", "今晚")}:</b> ${tip}</p>
+    ${more(L("Log a behavior or chore", "记录行为或家务"), chore.length ? L(`${chore.length} chore${chore.length > 1 ? "s" : ""} passed today`, `今天 ${chore.length} 项家务通过`) : "", dealParentHtml(k, true) + choreParentHtml(k))}
     ${shParentHtml(k)}
-    ${flags.length ? row(L(`🛡️ ${flags.length} point item${flags.length > 1 ? "s" : ""} on hold for review`, `🛡️ 有 ${flags.length} 项积分在核查`) + ` <a href="#dashboard" style="font-size:15px">${L("see why →", "看原因 →")}</a>`) : ""}
-    ${row(`<div style="font-size:15px;color:#666;margin-bottom:6px">${goal ? L(`Last 7 days · AMC minutes (green = goal met)`, `最近 7 天 · AMC 分钟（绿色 = 达标）`) : L(`Last 7 days · learning minutes (green = ${GL_MIN_JONAH}+)`, `最近 7 天 · 学习分钟（绿色 = ${GL_MIN_JONAH} 分钟以上）`)}</div><div style="display:flex;gap:6px">${dots}</div>`)}
-    <div style="margin-top:6px;padding:12px 14px;border-radius:14px;background:#f5f3ff;font-size:17px;line-height:1.45">💬 <b>${L("Tonight", "今晚")}:</b> ${tip}</div>
-  </div>`;
+    ${more(L("Fencing class", "击剑课"), fc ? L(`${hm(fc)} today`, `今天 ${hm(fc)}`) : L("add a class", "添加课程"), fcParentHtml(k))}
+    ${more(L("Stars and mood", "星星和心情"), L(`${of(stars, wkGoal)} this week`, `本周 ${stars} / ${wkGoal}`), `<div class="glrows">${line(L("Points today", "今天的积分"), `+${tdPts}`)}${line(L("Stars this week", "本周星星"), of(stars, wkGoal))}${line(L("His mood today", "今天的心情"), c.kid_mood ? esc((T().faces || [])[c.kid_mood - 1] || of(c.kid_mood, 5)) : L("No check-in yet", "还没打卡"))}</div>
+      <p class="glnote">${stars >= wkGoal ? L("He can take the weekly exam for his $20.", "他可以参加每周考试赢 $20 零花钱。") : L(`${wkGoal} stars open the weekly exam ($20).`, `到 ${wkGoal} 颗星就能考试赢 $20 零花钱。`)}</p>`)}
+    ${more(L("Warning on his screen", "他屏幕上的提醒"), warnN ? L(`${warnN} showing`, `${warnN} 条显示中`) : L("none", "没有"), kwParentHtml(k))}
+  </div>`);
 }
 function viewGlance() {
-  const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today();
-  const waiting = (S.redemptions || []).filter(r => r.status === "requested");
-  let isHome = false; try { isHome = localStorage.getItem("fh_parent_home") === "glance"; } catch (e) {}
-  const dstr = new Date(d + "T12:00").toLocaleDateString(zh ? "zh-CN" : "en-US", { weekday: "long", month: "long", day: "numeric" });
-  $("#view").innerHTML = `
-    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:4px 0 12px">
-      <div><h2 style="margin:0;font-size:28px">👀 ${L("Kids at a glance", "孩子们今天怎么样")}</h2><div style="font-size:17px;color:#666">${dstr}</div></div>
-      <div class="row" style="gap:8px"><button class="btn sm" id="glLang">${zh ? "English" : "中文"}</button><button class="btn sm ${isHome ? "" : "primary"}" id="glHome">${isHome ? L("✓ My start page", "✓ 已设为首页") : L("Make this my start page", "设为我的首页")}</button></div></div>
-    ${waiting.length ? `<a class="reqbanner" href="#rewards" style="font-size:18px">🎁 <b>${L(`${waiting.length} reward request${waiting.length > 1 ? "s" : ""} waiting for you`, `${waiting.length} 个奖励兑换等你确认`)}</b><em>→</em></a>` : ""}
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;font-size:15px"><span style="background:#dcfce7;color:#166534;padding:5px 10px;border-radius:999px">😀 ${L("Great day", "今天很好")}</span><span style="background:#fef3c7;color:#92400e;padding:5px 10px;border-radius:999px">🙂 ${L("In progress", "进行中")}</span><span style="background:#fde2e1;color:#b42318;padding:5px 10px;border-radius:999px">⚠️ ${L("Needs a look", "需要关注")}</span></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;align-items:start">${S.kids.map(glanceKid).join("")}</div>
-    <p class="meta" style="margin-top:12px;font-size:14px">${L("Each boy is compared only with his own goals. Updates when you open or refresh this page. More detail: Kids → Dashboard.", "每个孩子只和自己的目标比，不和兄弟比较。打开或刷新页面就会更新。想看更多：孩子 → 总览。")}</p>
-    <div id="glScores" style="margin-top:18px"></div>`;
-  scoresRender();
-  $("#glHome").onclick = () => { try { if (localStorage.getItem("fh_parent_home") === "glance") localStorage.removeItem("fh_parent_home"); else localStorage.setItem("fh_parent_home", "glance"); } catch (e) {} viewGlance(); };
-  $("#glLang").onclick = () => { const b = document.getElementById("langBtn"); if (b) b.click(); };
+  const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today(), box = $("#view");
+  const waiting = (S.redemptions || []).filter(r => r.status === "requested"), isHome = parentHome() === "glance";
+  const was = box.querySelector(".glp") ? [...box.querySelectorAll(".glp details")].map(x => x.open) : null; // the page redraws itself: what a parent opened stays open
+  box.innerHTML = `<div class="glp">
+    <div class="gltop"><div><h2>${L("At a glance", "一眼看懂")}</h2><p>${glDate(d, { weekday: "long", month: "long", day: "numeric" })} · ${L(`updated ${glTime(Date.now())}`, `${glTime(Date.now())} 更新`)}</p></div><button class="btn sm" id="glLang">${zh ? "English" : "中文"}</button></div>
+    ${waiting.length ? `<p class="glalert"><a href="#rewards">${L(`${waiting.length} reward request${waiting.length > 1 ? "s" : ""} waiting for you`, `${waiting.length} 个奖励兑换等你确认`)}</a></p>` : ""}
+    <div class="glgrid">${S.kids.map(glanceKid).join("")}</div>
+    <div class="glmore card" id="glTrend"><details><summary><b>${L("Subject scores and trends", "各科分数和趋势")}</b></summary><div id="glScores"></div></details></div>
+    <p class="glnote">${L("Each boy is compared only with his own goals. Minutes count only while he is working in the hub, plus fencing classes you add.", "每个孩子只和自己的目标比。分钟只算他在 Hub 里真正学习的时间，加上你添加的击剑课。")} <button class="linkbtn" id="glHome">${isHome ? L("Open the hub on the Today page instead", "改为打开时显示“今天”页面") : L("Open the hub on this page", "打开时先显示这个页面")}</button></p></div>`;
+  const tr = $("#glTrend details"); let drawn = false; tr.ontoggle = () => { if (tr.open && !drawn) { drawn = true; scoresRender(); } };
+  if (was) { const now = [...box.querySelectorAll(".glp details")]; if (now.length === was.length) now.forEach((x, i) => { x.open = was[i]; }); }
+  box.querySelectorAll("[data-gldt]").forEach(a => a.onclick = () => { dtKid = a.dataset.gldt; });
+  $("#glHome").onclick = () => { try { localStorage.setItem("fh_parent_home", isHome ? "today" : "glance"); } catch (e) {} viewGlance(); };
   document.querySelectorAll("[data-kwpre]").forEach(sl => sl.onchange = () => { const p = KW_PRE[+sl.value], kid = sl.dataset.kwpre; if (!p) return; const zh = lang === "zh";
     document.querySelector(`[data-kwt="${kid}"]`).value = p.t; document.querySelector(`[data-kwb="${kid}"]`).value = p.b; });
   document.querySelectorAll("[data-beh]").forEach(b => b.onclick = async () => { const r = (S.behavior_rules || []).find(x => x.kid === b.dataset.bk && x.code === b.dataset.beh); if (!r) return;
@@ -761,19 +817,19 @@ function viewBrain() {
 /* ---------------- TODAY ---------------- */
 function viewToday() {
   const d = today();
-  $("#view").innerHTML = `<div class="headline">${T().heroHtml}</div>${heroPills()}<div class="hero">
-      <button class="herobtn" style="background:var(--lime)" id="goKids">🧒 ${T().kidsTapIn}<small>${T().kidsTapInSub}</small></button>
-      <button class="herobtn" style="background:var(--pink)" id="goQuick">⚡ ${T().parentCheckin}<small>${T().parentCheckinSub}</small></button>
+  $("#view").innerHTML = `<div class="tdacts">
+      <button class="btn" id="goKids"><b>${T().kidsTapIn}</b><small>${T().kidsTapInSub}</small></button>
+      <button class="btn" id="goQuick"><b>${T().parentCheckin}</b><small>${T().parentCheckinSub}</small></button>
     </div>
     ${(() => { const w = (S.redemptions || []).filter(r => r.status === "requested"); return w.length ? `<a class="reqbanner" href="#rewards">🎁 <b>${lang === "zh" ? `${w.length} 个奖励兑换等你确认` : `${w.length} reward request${w.length > 1 ? "s" : ""} waiting for you`}</b><span>${w.slice(0, 3).map(r => `${esc(kidName(r.kid))}: ${esc(r.title)}`).join(" · ")}</span><em>→</em></a>` : ""; })()}
     <div class="section-h"><h3>${T().todayStatus} · ${fmtDate(d)}</h3><button class="btn sm" id="goLog">${T().logEntry}</button></div>
     <div class="todayrow">${S.kids.map((k, i) => { const c = S.checkins.find(c => c.kid === k.id && c.date === d) || {};
       const habits = S.metrics.filter(m => m.kid === k.id && m.type === "rate").map(m => { const r = S.readings.find(r => r.metric === m.id && r.date === d); return r && +r.value ? mKidLabel(m) : null; }).filter(Boolean);
-      return `<div class="tcard" style="border-top:4px solid ${KC[i % 3]};display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center"><span style="width:52px;height:52px;border-radius:14px;background:#fff;display:grid;place-items:center">${avatarHtml(k.avatar, 46)}</span><div><b>${esc(kidName(k.id))}</b>
+      return `<div class="tcard" style="display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center"><span style="width:52px;height:52px;border-radius:14px;background:#fff;display:grid;place-items:center">${avatarHtml(k.avatar, 46)}</span><div><b>${esc(kidName(k.id))}</b>
         <div class="meta">${c.kid_mood ? `${T().heSaid} ${FACES[c.kid_mood - 1]}` : T().notYet} · ${c.focus ? `${T().parentRated} ✓` : `${T().parentRated} —`}</div>
         ${habits.length ? `<div class="meta">${esc(habits.join(" · "))}</div>` : ""}${(() => { const q = ptsOf(k.id), td = (S.point_ledger || []).filter(r => r.kid === k.id && r.date === d && r.source !== "spend").reduce((a, r) => a + r.points, 0); return `<div class="meta">⭐ ${lang === "zh" ? `今天 +${td} · 可用 ${q.balance}` : `+${td} today · ${q.balance} to spend`}</div>`; })()}${(() => { const w7 = addDays(today(), -6), nf = (S.jreplies || []).filter(r => r.kid === k.id && r.flag && String(r.created_at).slice(0, 10) >= w7).length; return nf ? `<div class="meta jbflag" style="margin-top:6px">⚠️ ${lang === "zh" ? `Buddy 提醒：有 ${nf} 篇日记值得看看（家庭 → 日记）` : `Buddy flagged ${nf} journal entr${nf > 1 ? "ies" : "y"} for you (Family → Journals)`}</div>` : ""; })()}<button class="btn sm" style="margin-top:8px" data-pv="${esc(k.id)}">👀 ${T().viewHisPage}</button></div></div>`; }).join("")}</div>
     <div class="section-h" style="margin-top:22px"><h3>📖 ${lang === "zh" ? "Abby 的英语学习" : "Abby's English"}</h3><a class="btn sm" href="abby/" target="_blank" rel="noopener">${lang === "zh" ? "打开 →" : "Open →"}</a></div><div class="tcard" id="abbyCard"><span class="meta">…</span></div>
-    <div class="section-h" style="margin-top:22px"><h3>📅 ${CL().upcoming}</h3><a class="btn sm" href="#calendar">${CL().h} →</a></div><div class="tcard">${calUpcoming("all", 14, true)}</div>${marquee()}`;
+    <div class="section-h" style="margin-top:22px"><h3>📅 ${CL().upcoming}</h3><a class="btn sm" href="#calendar">${CL().h} →</a></div><div class="tcard">${calUpcoming("all", 14, true)}</div>`;
   $("#goKids").onclick = openKidMode; $("#goQuick").onclick = openQuick; $("#goLog").onclick = () => openEntry();
   fillAbbyCard();
 }
@@ -3531,7 +3587,7 @@ function dealKidHtml(k) {
     ${W.ded.length ? `<div style="margin-top:8px;font-size:14px">${W.ded.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 5).map(x => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><span>${esc(scrLabel(x, zh))}${x.practice ? ` · 🧪 ${zh ? "练习，没有扣" : "practice, not taken"}` : ""}${x.repaired_at ? ` · 🔧 ${zh ? "补救了" : "fixed"} +${x.back_minutes}` : ""}</span><b style="color:${x.bonus ? "#16a34a" : x.practice ? "#94a3b8" : "#c2410c"}">${x.bonus ? "+" : "−"}${x.minutes} ${zh ? "分钟" : "min"}</b></div>`).join("")}</div>` : ""}
     ${recent.length ? `<div style="margin-top:10px;font-size:14px">${recent.map(r => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><span>${esc(zh && r.label_zh ? r.label_zh : r.label)}</span><b style="color:${r.points > 0 ? "#16a34a" : "#c2410c"}">${r.points > 0 ? "+" : ""}${r.points}</b></div>`).join("")}</div>` : ""}</details></section>`;
 }
-function dealParentHtml(k) {
+function dealParentHtml(k, open) {
   const rules = (S.behavior_rules || []).filter(r => r.kid === k.id && r.active); if (!rules.length) return "";
   const zh = lang === "zh", L = (en, z) => zh ? z : en, tx = (r, f) => zh && r[f + "_zh"] ? r[f + "_zh"] : r[f] || "", W = dealWeek(k.id), lv = DEAL_LV[W.lv];
   const man = rules.filter(r => !r.auto), d = today();
@@ -3542,7 +3598,7 @@ function dealParentHtml(k) {
     ${(() => { const rw = (S.point_ledger || []).filter(r => r.kid === k.id && r.source === "behavior" && r.points > 0 && r.date === d && !/^beh:focus:/.test(r.ref)).length, pn = (S.screen_deductions || []).filter(x => x.kid === k.id && !x.bonus && String(x.created_at || "").slice(0, 10) >= daysAgo(0) && (x.date === d || x.date === addDays(d, 1))).length;
       return `<div style="font-size:14px;margin-top:4px;color:${pn && rw < pn * 4 ? "#b45309" : "#166534"}">${L(`Today: ${rw} reward${rw === 1 ? "" : "s"} · ${pn} penalt${pn === 1 ? "y" : "ies"}`, `今天：${rw} 次奖励 · ${pn} 次扣时`)}${pn && rw < pn * 4 ? L(` — look for ${pn * 4 - rw} more things to reward today (aim 4:1)`, `，今天再找 ${pn * 4 - rw} 件可以奖励的事（目标 4:1）`) : ""}</div>`; })()}
     ${scrPractice(k.id) ? `<div style="font-size:14px;margin-top:4px;color:#1d4ed8">🧪 ${L(`Practice days until ${fmtDate(k.deal_practice_until)}: penalties are logged and shown to him, but no time comes off.`, `练习期到 ${fmtDate(k.deal_practice_until)}：扣时会记录并显示给他看，但不会真的扣。`)}</div>` : ""}
-    <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;color:#6d4aff">+ ${L("Log a behavior (one tap)", "记录一个行为（点一下）")}</summary>
+    <details style="margin-top:6px" ${open ? "open" : ""}><summary style="cursor:pointer;font-weight:700;color:#6d4aff">+ ${L("Log a behavior (one tap)", "记录一个行为（点一下）")}</summary>
       <div style="display:grid;gap:6px;margin-top:8px">${man.filter(r => r.kind === "reward").map(btn).join("")}</div>
       <div style="display:grid;gap:6px;margin-top:10px">${man.filter(r => r.kind === "penalty").map(btn).join("")}<input data-behnote="${k.id}" placeholder="${L("What happened? (optional, he sees it)", "发生了什么？（可选，他能看到）")}" maxlength="100"></div>
       <div class="meta" style="font-size:13px;margin-top:6px">${L("Penalties take screen time (before 6 pm: today; after: tomorrow; max 30 min a day) and need a second tap. Say it calmly, name the behavior, and tell him how to fix it. Aim for about 4 rewards for every penalty.", "扣的是屏幕时间（下午 6 点前扣今天，之后扣明天，每天最多 30 分钟），需要点两次确认。平静地说出具体行为，并告诉他怎么补救。尽量每扣一次，就有 4 次奖励。")}</div></details>
@@ -3579,7 +3635,7 @@ function choreParentHtml(k) {
   return `<div style="padding:12px 0;border-top:1px solid #0000000d;font-size:16px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>🧽 ${L("Chores to the card", "按完成卡做家务")}</b>
     <span class="meta" style="font-size:14px">${L("This week", "本周")}: ${L("first-check passes", "第一次就通过")} <b>${pass}</b> · ${L("after a fix", "改后通过")} <b>${fixd}</b> · ${L("reminders", "提醒")} <b>${rWeek.length}</b></span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><button class="btn sm" data-remind="${k.id}">🔔 ${L("I had to remind him", "我提醒了他一次")}</button><span class="meta" style="font-size:14px">${L(`Today: ${rToday.length}`, `今天：${rToday.length} 次`)} · ${L("counted only, no points, he doesn't see it", "只计数，不扣分，他看不到")}</span>${rToday[0] && (Date.now() - new Date(rToday[0].created_at).getTime()) < 3600e3 ? `<button class="btn sm" data-remundo="${rToday[0].id}">↩︎ ${L("Undo last", "撤销上一次")}</button>` : ""}</div>
-    <div class="meta" style="font-size:13px;margin-top:6px">${L("One clear instruction, wait 10 seconds, then one when-then. He calls you to check against the card: pass → tap 🧽 in his deal; not yet → point to the line, he fixes it, then tap 🔧.", "说一次清楚的指令，等 10 秒，再说一次“做完了……就可以……”。他请你对照完成卡检查：通过 → 在约定里点 🧽；还没 → 指出是哪一行，他改好后点 🔧。")}</div>
+    <div class="meta" style="font-size:13px;margin-top:6px">${L("One clear instruction, wait 10 seconds, then one when-then. He calls you to check against the card: pass → tap “Chore passed the done card on the first check” above; not yet → point to the line, he fixes it, then tap “Chore passed after one fix”.", "说一次清楚的指令，等 10 秒，再说一次“做完了……就可以……”。他请你对照完成卡检查：通过 → 点上面的“家务第一次检查就符合完成卡”；还没 → 指出是哪一行，他改好后点“改了一次后家务符合完成卡”。")}</div>
     <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;color:#6d4aff">🗂️ ${L("Done cards", "完成卡")} (${cards.filter(c => c.active).length})</summary>
       ${cards.map(c => `<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed #0001;${c.active ? "" : "opacity:.5"}"><div style="flex:1"><b>${esc(choreTx(c, "title"))}</b><div style="font-size:14px">${choreLines(c).map(l => `• ${esc(zh && l.zh ? l.zh : l.en || "")}`).join("<br>")}</div></div><button class="btn sm" data-chtog="${c.id}" data-on="${c.active ? 1 : 0}">${c.active ? L("Hide", "隐藏") : L("Show", "显示")}</button></div>`).join("")}
       <div style="display:grid;gap:6px;margin-top:8px"><input data-chnew-t="${k.id}" placeholder="${L("New chore, e.g. 🧺 Laundry put away", "新家务，例如 🧺 收好洗好的衣服")}" maxlength="60">

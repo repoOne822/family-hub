@@ -23,9 +23,14 @@ The hub's day starts at **5 AM Pacific** (since Dec 24, 2026): work between midn
 5 AM Monday. Apps ask `shared/day.js` (`fhDay()`, `fhNow()`, `fhHour()`); the database asks `private.la_today()` / `private.hub_day(ts)`. Never write
 `new Date().toLocaleDateString(...)` or `(now() at time zone ...)::date` for a day; `tests/day.mjs` fails if an app does. Days before Dec 24 keep the date they were recorded with.
 
+## The parents' page (At a glance)
+The hub opens here for parents. Order, from what they ask most: time worked today and when, today's work, AMC 8 scores, AMC minutes for 7 days; the rest opens
+with a tap. How long he worked is always `app_time.secs`; the timeline only shows when, from the answer logs. Keep it plain: no emoji (`glPlain`), two bar colors,
+each boy only against his own goals, never the journal's text. `tests/glance.mjs` checks these with made-up data.
+
 ## Fencing classes as work time
 A parent adds each real class (group or private, minutes) on At a glance; it's saved in `public.fencing_classes`, apart from `app_time`. The minutes join
-"Worked … today", "Time by subject" and the Daily tracker. Points, AMC goals, game locks and the 15-minute Piste Duel limit don't read it. Kids can only read
+today's "worked" time, "Time by subject" and the Daily tracker. Points, AMC goals, game locks and the 15-minute Piste Duel limit don't read it. Kids can only read
 their own rows; the database takes 15 to 240 minutes, one row per type and day (a second one replaces the first), today or up to 7 days back.
 
 ## AMC rules added Dec 25, 2026

@@ -18,7 +18,7 @@ w.eval([fs.readFileSync(path.join(ROOT, "shared/day.js"), "utf8"),
   "let lang = 'en', preview = null, kidRole = false; let S = window.S; let lockedRole = false; const isKid = () => kidRole, isLocked = () => lockedRole; const T = () => ({ del: 'Delete', confirm: 'Sure?' });",
   line("const $ = s =>"), line("const esc = s =>"), line("const today = () =>"), line("const addDays = (s, n) =>"), line("const daysAgo = n =>"), line("const fmtDate = s =>"), line("function setStatus("), line("const hm = s =>"), line("const kidName = id =>"), line("const mondayOf = "),
   // stand-ins for parts of the card this test isn't about
-  "const KCOL = {}, FACES = [], GRAMMAR_KIDS = [], READING_KIDS = [], MOCK_KIDS = [], CT_KIDS = []; const jToday = () => null, jBad = () => false, weekStars = () => 0, avatarHtml = () => '', appSubjName = (k, a) => a, kwParentHtml = () => '', dealParentHtml = () => '', choreParentHtml = () => '', shParentHtml = () => '', idlePanel = () => '';",
+  "const KCOL = {}, FACES = [], GRAMMAR_KIDS = [], READING_KIDS = [], MOCK_KIDS = [], CT_KIDS = []; const jToday = () => null, jBad = () => false, weekStars = () => 0, avatarHtml = () => '', appSubjName = (k, a) => a, kwParentHtml = () => '', dealParentHtml = () => '', choreParentHtml = () => '', shParentHtml = () => '', idlePanel = () => ''; const amcRep = l => l, sprintDay = () => null, planDay = () => null, mockSave = () => null, MOCK_TESTS = [];",
   "async function upsert(t, row, c) { calls.push(['upsert', t, row, c]); const o = S.fencing_classes.find(x => x.kid === row.kid && x.date === row.date && x.kind === row.kind); if (o) Object.assign(o, row); else S.fencing_classes.push({ id: 'n' + calls.length, ...row }); }",
   "async function del(t, m) { calls.push(['del', t, m]); S.fencing_classes = S.fencing_classes.filter(x => x.id !== m.id); }",
   "async function refresh() { render(); } function render() { document.querySelector('#view').innerHTML = S.kids.map(k => `<div id=\"g-${k.id}\">${glanceKid(k)}</div><div id=\"t-${k.id}\">${timePanel(k.id)}</div><div id=\"k-${k.id}\">${fcKidHtml(k)}</div>`).join(''); }",
@@ -29,13 +29,13 @@ const pick = (name, v, ev) => { const el = q("#g-ellis .fcform").elements[name];
 const add = async (kind, minutes, date = td) => { const f = q("#g-ellis .fcform"); f.elements.kind.value = kind; f.elements.kind.dispatchEvent(new w.Event("change", { bubbles: true })); const pre = f.elements.minutes.value; f.elements.minutes.value = minutes; f.elements.date.value = date; f.dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true })); await sleep(); return pre; };
 w.render();
 const before = { eric: q("#g-eric").innerHTML + q("#t-eric").innerHTML, jonah: q("#g-jonah").innerHTML + q("#t-jonah").innerHTML };
-ok(/Worked 1h 05m today · AMC 50 of 45 min/.test(t("#g-ellis")), "no class: his work today is app time only");
+ok(/1h 05m\s*worked\s*50 \/ 60 min\s*AMC/.test(t("#g-ellis")), "no class: his work today is app time only");
 ok(q("#g-ellis .fcform") && !q("#g-eric .fcform") && !q("#g-jonah .fcform"), "only Ellis's card has the class form");
 ok(!q("#k-ellis").innerHTML, "nothing on his own page before a class is added");
 await add("group", 90);
 ok(w.calls.length === 1 && JSON.stringify(w.calls[0]) === JSON.stringify(["upsert", "fencing_classes", { kid: "ellis", date: td, kind: "group", minutes: 90 }, "kid,date,kind"]), "a parent adds a 90-minute group class");
 await add("private", 30);
-ok(/Worked 3h 05m today \(fencing class 2h 00m\) · AMC 50 of 45 min/.test(t("#g-ellis")), "both classes join his work today; AMC minutes don't change");
+ok(/3h 05m\s*worked\s*50 \/ 60 min\s*AMC/.test(t("#g-ellis")) && /Fencing class\s*2h 00m/.test(t("#g-ellis")), "both classes join his work today; AMC minutes don't change");
 ok(/🤺 Fencing class.*2h 00m/.test(t("#t-ellis")) && /Total.*3h 05m/.test(t("#t-ellis")), "Time by subject has a class row and the total includes it");
 ok(/Fencing counted as work today: 2h 00m/.test(t("#k-ellis")) && /Group class 1h 30m · Private lesson 30m/.test(t("#k-ellis")), "his own page says it counted");
 ok(before.eric === q("#g-eric").innerHTML + q("#t-eric").innerHTML && before.jonah === q("#g-jonah").innerHTML + q("#t-jonah").innerHTML, "Eric's and Jonah's cards are the same as before");
@@ -58,7 +58,7 @@ ok(/minutes between 15 and 240/.test(sql) && /unique \(kid, date, kind\)/.test(s
 ok(/for all to authenticated\s+using \(private\.is_family\(\) and private\.my_kid\(\) is null\)/.test(sql) && /for select to authenticated using \(kid = private\.my_kid\(\)\)/.test(sql), "database: parents write, he can only read his own");
 ok(/enable row level security/.test(sql) && /^create trigger fencing_classes_guard before insert or update/m.test(sql) && /new\.author := coalesce\(auth\.jwt\(\)/.test(sql), "database: row security and the date check are switched on, and it records who entered a class");
 ok((src.match(/sb\.from\("fencing_classes"\)\.select/g) || []).length === 2 && /S\.fencing_classes = r\.data/.test(src) && src.includes("${fcKidHtml(k)}"), "both the parents' and his own page load the classes, and his page shows them");
-{ w.setLang("en"); w.S.app_time[0].secs = 600; w.S.fencing_classes.splice(0, 99, { id: "z", kid: "ellis", date: td, kind: "group", minutes: 120 }); w.render(); ok(/In progress/.test(t("#g-ellis")) && /AMC 10 of 45 min/.test(t("#g-ellis")) && !/#22c55e/.test(q("#g-ellis").innerHTML), "a 2-hour class doesn't turn the AMC goal or its dots green"); }
+{ w.setLang("en"); w.S.app_time[0].secs = 600; w.S.fencing_classes.splice(0, 99, { id: "z", kid: "ellis", date: td, kind: "group", minutes: 120 }); w.render(); ok(/In progress/.test(t("#g-ellis")) && /10 \/ 60 min\s*AMC/.test(t("#g-ellis")) && !q("#g-ellis .glweek .met"), "a 2-hour class doesn't meet the AMC goal, today or in the 7 days"); }
 // class minutes stay out of everything that gives points or opens games
 const gates = block("const AMC_GATE = ", "\n// lets a game (e.g. the fencing app");
 ok(!/fcSecs|fcRows|fencing_classes/.test(gates) && /eric: \{ apps: \["quest"\], min: 90 \}/.test(gates) && /ellis: \{ fencing: 60 \}/.test(gates), "game locks don't look at class minutes, and their limits are unchanged");
