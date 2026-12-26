@@ -547,7 +547,7 @@ body.duelfocus main{padding-top:6px}
     <div id="pdLevels" style="margin-top:12px"></div>
   </div>
   <div class="card" id="pdGame" style="display:none;position:relative">
-    <div class="pauseov" id="pdPauseOv"><div class="modalBox"><div style="font-size:54px">⏸️</div><h2>Paused</h2><p class="small">Take a breath. Look at the steps on the right to see what happened.</p><button class="btn" id="pdResumeBtn">▶️ Resume</button></div></div>
+    <div class="pauseov" id="pdPauseOv"><div class="modalBox"><div style="font-size:54px">⏸️</div><h2 id="pdPauseH">Paused</h2><p class="small" id="pdPauseP">Take a breath. Look at the steps on the right to see what happened.</p><button class="btn" id="pdResumeBtn">▶️ Resume</button></div></div>
     <div class="row pdtop"><button class="btn ghost sm" id="pdQuit">← Menu</button><b id="pdName" class="pdname"></b><div class="dscore" id="pdScore"></div><button class="btn sm" id="pdPauseBtn">⏸️ Pause</button><button class="btn ghost sm" id="pdHintBtn"></button></div>
     <div class="pdlayout">
       <div class="pdA">
@@ -1923,7 +1923,7 @@ let pdTime=store.get('pdTime',{d:'',s:0});
 const pdT=()=>{const t=evoToday();if(pdTime.d!==t)pdTime={d:t,s:0};return pdTime};
 const pdLeft=()=>PD_PARENT?99999:Math.max(0,PD_DAY_MIN*60-pdT().s);
 const pdOverBy=()=>Math.max(0,pdT().s-PD_DAY_MIN*60);
-let pdLastIn=Date.now();['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{pdLastIn=Date.now()},true));
+let pdLastIn=Date.now();['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{pdLastIn=Date.now();if(PD)PD.idleN=0},true));
 setInterval(()=>{
   if(PD_PARENT||document.hidden||!PD||PD.over||PD.paused)return;
   const g=$('pdGame');if(!g||g.style.display==='none'||Date.now()-pdLastIn>90000)return;
@@ -2199,7 +2199,9 @@ function pdTimer(remain){
   clearInterval(pdTimerI);const T=Math.max(3,PD.L.t*DF().t)*1000+((hasPerk('cool')?3:0)+(hasPerk('focus')&&PD.L.final?2:0))*1000,t0=performance.now()-(remain!=null?T-remain:0);
   PD.tT=T;PD.t0=t0;PD.timing=true;
   pdTimerI=setInterval(()=>{if(PD.paused)return;const left=1-(performance.now()-t0)/T;$('pdTbar').style.width=Math.max(0,left*100)+'%';
-    $('pdTbar').style.background=left<.3?'var(--hit)':'var(--ok)';if(left<=0){clearInterval(pdTimerI);PD.timing=false;pdChoose('freeze')}},60);
+    $('pdTbar').style.background=left<.3?'var(--hit)':'var(--ok)';if(left<=0){clearInterval(pdTimerI);PD.timing=false;PD.idleN=(PD.idleN||0)+1;pdChoose('freeze')}},60);
+  // (12/25) 3 timed-out touches in a row = he probably looked away: pause instead of fencing for him
+  if(remain==null&&(PD.idleN||0)>=3)pdPause('idle');
 }
 // ----- ADAPTIVE OPPONENT BRAIN -----
 // Learns P(Ellis's move | distance, the clue he saw, who is off-balance), then picks the move (and the clue to show)
@@ -2264,8 +2266,10 @@ function closeAtk(){const p=$('atkPick');if(p)p.style.display='none'}
 // ----- pause -----
 let pdLaterT=null;
 function pdLater(fn,ms){clearTimeout(pdLaterT);PD.later={fn,end:performance.now()+ms};pdLaterT=setTimeout(()=>{PD.later=null;fn()},ms)}
-function pdPause(){
-  if(!PD||PD.over||PD.paused)return;PD.paused=true;
+function pdPause(why){
+  if(!PD||PD.over||PD.paused)return;PD.paused=true;const idle=why==='idle';PD.idleN=0;
+  $('pdPauseH').textContent=idle?'Still there? 👋':'Paused';
+  $('pdPauseP').innerHTML=idle?`The timer ran out 3 times in a row, so I paused the bout for you. No touches can happen while it's paused. Score: <b>${PD.score[0]}–${PD.score[1]}</b>. Tap Resume when you're ready, and pick your move before the bar runs out.`:'Take a breath. Look at the steps on the right to see what happened.';
   if(PD.timing){clearInterval(pdTimerI);PD.tRemain=PD.tT-(performance.now()-PD.t0)}
   if(PD.later){clearTimeout(pdLaterT);PD.laterRemain=Math.max(300,PD.later.end-performance.now())}
   $('pdPauseOv').style.display='flex';$('pdPauseBtn').textContent='▶️ Resume';
@@ -2458,6 +2462,7 @@ function pdCoach(e,o,S,pt,grade){
 }
 function pdChoose(e,tgt){
   if(PD.locked||PD.over||PD.paused)return;PD.timing=false;closeAtk();PD.atk=e==='lunge'?(tgt||'chest'):null;if(PD.atk)PD.tgtHist.push(PD.atk);PD.locked=true;clearInterval(pdTimerI);
+  if(e!=='freeze')PD.idleN=0;
   let o=PD.o;const d0=D();PD.hist.push({e,d:d0});
   pdLearn(pdKey(d0,PD.tellWasRead?'R'+o:PD.tellShown,PD.vulE,PD.vulO),e);
   if(PD.L.champ&&Math.random()<PD.L.champ.react){
