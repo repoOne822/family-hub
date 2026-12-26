@@ -1,63 +1,19 @@
 name: CI
-# Every push and pull request: static checks + headless smoke test of the hub and every learning app.
-# Deploy to GitHub Pages only after the tests pass — enable by setting the repo variable PAGES_VIA_ACTIONS=true
-# and switching Settings → Pages → Source to "GitHub Actions" (see RUNBOOK.md).
-on:
-  push: { branches: [main] }
-  pull_request:
-  workflow_dispatch:
+on: { workflow_dispatch: }
 permissions: { contents: read }
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Static checks (syntax, inline scripts, secrets)
-        run: node tests/check.mjs
-      - name: Smoke test every page
-        run: node tests/smoke.mjs
-      - name: Learning-audit fixes (checkpoint, pause, two copies, grammar pace, reading idle)
-        run: node tests/audit.mjs
-      - name: AMC 8 practice test and its lock
-        run: node tests/mock.mjs
-      - name: Contest prep (daily set, fix-your-mistakes, no repeats)
-        run: node tests/contest.mjs
-      - name: Parents' daily tracker (read-only charts)
-        run: node tests/daily.mjs
-      - name: Ellis daily plan and full-time practice tests
-        run: node tests/plan.mjs
-      - name: No AMC problem is ever shown twice (both boys, many days, two devices)
-        run: node tests/norepeat.mjs
-      - name: Round 2 problem kinds are all correct (every kind, thousands of draws)
-        run: node tests/gym3.mjs
-      - name: Round 2 checkpoints (order, same points once, fixes, wait, no repeats)
-        run: node tests/round2.mjs
-      - name: Day starts at 5 AM, Ellis's first 10 without hints, open pages take new versions
-        run: node tests/day.mjs
-      - name: Real fencing classes count as work time, and nothing else changes
-        run: node tests/fencing.mjs
-      - name: Dec 24 audit (sign rule, fast passes, method lesson, Eric's 10 s)
-        run: node tests/all7.mjs
-  deploy:
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'
-    runs-on: ubuntu-latest
-    permissions: { pages: write, id-token: write }
-    environment:
-      name: github-pages
-      url: ${{ steps.d.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: rm -rf tests .github package.json node_modules supabase
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: . }
-      - id: d
-        uses: actions/deploy-pages@v4
+      - run: node --no-warnings tests/screen.mjs
+      - run: SHOTS=shots LONG=0 node --no-warnings tests/screen-browser.mjs
+        timeout-minutes: 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }

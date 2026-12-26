@@ -4382,7 +4382,7 @@ document.addEventListener("change", async e => {
 
 /* ---- 🛡️ Screen history (Bobby 2026-11-28: "the history, such as are they on youtube, if so, what did they watch? or on google,
    what did they search?" → "I want to track that as part of their behaviors in this hub"). The Family Hub browser extension
-   (screen-extension/, Chrome/Edge/Brave/Arc/Opera/Firefox) sends pages, YouTube titles, searches, active minutes per site,
+   (screen-extension/, Chrome/Edge/Brave/Arc/Opera) sends pages, YouTube titles, searches, active minutes per site,
    history deletions and pauses to the screen-log edge function. Parents only; the boy sees that it is on (his page + the
    extension), never the log. Flags are things to talk about, not automatic penalties: the deal stays parent-decided. ---- */
 const SH_CAT = { learning: ["📚", "Learning", "学习", "#16a34a"], entertainment: ["📺", "Videos & fun", "视频娱乐", "#f59e0b"], gaming: ["🎮", "Games", "游戏", "#ef4444"], social: ["💬", "Social", "社交", "#a855f7"], other: ["🌐", "Other sites", "其他网站", "#94a3b8"] };
@@ -4416,7 +4416,7 @@ function shParentHtml(k) {
   const hubDaySecs = (S.app_time || []).filter(x => x.kid === k.id && x.date === day).reduce((a, x) => a + (x.secs || 0), 0);
   // the whole-device picture for the chosen day: hub + browser are measured here; native apps (game apps, Discord) are not
   const picture = `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#f8fafc;font-size:14px;line-height:1.5"><b>📊 ${L("This day on his laptop", "这一天他的电脑")}</b><br>
-    📚 ${L("In the hub", "在 Family Hub")} <b>${hm(hubDaySecs) || "0m"}</b> · 🌐 ${L("In the browser", "在浏览器")} <b>${hm(T.secs) || "0m"}</b> ${T.secs ? L("(videos, searches and sites below)", "（视频、搜索和网站见下方）") : ""}
+    📚 ${L("In the hub", "在 Family Hub")} <b>${hm(hubDaySecs) || "0m"}</b> · 🌐 ${L("In the browser, the hub included", "在浏览器（包括 Family Hub）")} <b>${hm(T.secs) || "0m"}</b> ${T.secs ? L("(videos, searches and sites below)", "（视频、搜索和网站见下方）") : ""}
     <div style="margin-top:4px;color:#64748b">🎮 ${L("Game apps and chat apps (Minecraft app, Roblox app, Discord) aren't browser, so they don't show here. For those, check Screen Time on your iPhone (Family Sharing) or Windows Family Safety — it lists time per app.", "游戏 App 和聊天 App（Minecraft、Roblox、Discord 客户端）不是浏览器，所以这里看不到。那些请在你 iPhone 的“屏幕使用时间”（家人共享）或 Windows Family Safety 里看——会按 App 列出时间。")}</div></div>`;
   return `<div style="padding:12px 0;border-top:1px solid #0000000d;font-size:16px"><details ${open.length || gap ? "open" : ""}><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>🛡️ ${L("Screen history", "屏幕记录")}</b>
       <span class="meta" style="font-size:14px">${devs.length ? `${L("Last 7 days", "最近 7 天")} <b>${hm(W.secs) || "0m"}</b> · 📚 ${pct("learning", W)}% · 🎮 ${pct("gaming", W)}%${P.secs ? ` · ${L("week before", "前一周")} ${hm(P.secs)}` : ""}` : L("Not connected yet", "还没连接")}</span></summary>
@@ -4432,22 +4432,25 @@ function shParentHtml(k) {
       ${sites.length ? `<div style="margin-top:10px"><b>🌐 ${L("Sites by time", "按时间排列的网站")}</b>${list(sites, ([dm, s]) => line(`${tag((T.rows.find(x => x.domain === dm && x.kind === "time") || {}).category)} ${esc(dm)}`, hm(s)), 6)}</div>` : ""}
       ${T.rows.some(x => x.kind === "deleted") ? `<div style="margin-top:8px;font-size:14px;color:#9a3412">🧹 ${L("History was deleted on this day. What was deleted can't be seen, but anything opened after the extension was on was already sent.", "这一天有删除浏览记录。删掉的内容看不到，但扩展开着时打开过的页面已经发过来了。")}</div>` : ""}`
       : `<div class="meta" style="font-size:14px;margin-top:6px">${L("Nothing logged on this day.", "这一天没有记录。")}</div>`}
-      <div class="meta" style="font-size:13px;margin-top:8px">${devs.map(x => `💻 ${esc(x.label || L("Laptop", "电脑"))}${x.browser ? ` (${esc(x.browser)})` : ""}: ${x.last_seen ? L(`last sent ${shAgo(x.last_seen, zh)}`, `最后发送 ${shAgo(x.last_seen, zh)}`) : L("waiting for first send", "等待第一次发送")}`).join(" · ")}</div>` : `<div style="font-size:14px;margin-top:6px">${L("See the YouTube videos he watches, what he searches and which sites he uses, on his laptop. It takes about 3 minutes per browser.", "可以看到他在电脑上看的 YouTube 视频、搜索的内容和用的网站。每个浏览器大约 3 分钟设置好。")}</div>`}
+      <div class="meta" style="font-size:13px;margin-top:8px">${devs.map(x => `💻 ${esc(x.label || L("Laptop", "电脑"))}${x.browser ? ` (${esc(x.browser)})` : ""}: ${x.last_seen ? L(`last sent ${shAgo(x.last_seen, zh)}`, `最后发送 ${shAgo(x.last_seen, zh)}`) : L("waiting for first send", "等待第一次发送")} <button class="btn sm" data-shoff="${x.id}" style="padding:2px 8px;font-size:13px">${L("Turn off this code", "停用这个配对码")}</button>`).join(" · ")}</div>` : `<div style="font-size:14px;margin-top:6px">${L("See the YouTube videos he watches, what he searches and which sites he uses, on his laptop. It takes a few minutes per browser.", "可以看到他在电脑上看的 YouTube 视频、搜索的内容和用的网站。每个浏览器大约 3 分钟设置好。")}</div>`}
     <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:#6d4aff">+ ${L("Connect a laptop / browser", "连接一台电脑 / 浏览器")}</summary>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input data-shlabel="${k.id}" placeholder="${L("Name, e.g. MacBook Chrome", "名字，例如 MacBook Chrome")}" maxlength="40" style="flex:1 1 180px"><button class="btn sm primary" data-shcode="${k.id}">${L("Make a pairing code", "生成配对码")}</button></div>
       <div id="shcode_${k.id}"></div>
       <ol style="font-size:14px;margin:8px 0 0 18px;padding:0;line-height:1.5">
-        <li>${L(`On his laptop, download <a href="screen-extension.zip" download>screen-extension.zip</a> and unzip it.`, `在他的电脑上下载 <a href="screen-extension.zip" download>screen-extension.zip</a> 并解压。`)}</li>
-        <li>${L("Chrome / Edge / Brave / Arc: open chrome://extensions (edge://extensions in Edge), turn on Developer mode, click Load unpacked, pick the unzipped folder.", "Chrome / Edge / Brave / Arc：打开 chrome://extensions（Edge 用 edge://extensions），打开“开发者模式”，点“加载已解压的扩展程序”，选解压后的文件夹。")}</li>
-        <li>${L("Firefox: open about:debugging → This Firefox → Load Temporary Add-on → pick manifest.json. (Firefox removes it on restart until it's signed, so block Firefox instead if he doesn't need it.)", "Firefox：打开 about:debugging → 此 Firefox → 临时载入附加组件 → 选 manifest.json。（未签名前 Firefox 重启后会移除，如果他不需要 Firefox，最好直接屏蔽。）")}</li>
-        <li>${L("The settings page opens: type the code and click Save and test.", "设置页面会打开：输入配对码，点“保存并测试”。")}</li>
-        <li>${L("Close the gaps: block Safari and other browsers (Mac: Screen Time → Content & Privacy → Allowed apps / App Limits; Windows: Family Safety → Apps & games). On a Chromebook, Family Link can block incognito and removing the extension.", "堵住漏洞：屏蔽 Safari 和其他浏览器（Mac：屏幕使用时间 → 内容与隐私 / App 限额；Windows：Family Safety → 应用和游戏）。Chromebook 上可以用 Family Link 禁止无痕模式和删除扩展。")}</li>
+        <li>${L("Make a code here and write it on paper. It shows only once.", "在这里生成配对码，写在纸上。只显示一次。")}</li>
+        <li>${L(`On his laptop he opens his own hub page and taps "Set up this laptop" on the Screen history note (or open <a href="screen-extension/setup.html" target="_blank" rel="noopener">the setup page</a> there). It shows the steps for that laptop's browser.`, `他在自己的电脑上打开自己的 Family Hub 页面，点“屏幕记录”提示里的“设置这台电脑”（或在那里打开<a href="screen-extension/setup.html" target="_blank" rel="noopener">设置页面</a>）。页面会显示适合那台电脑浏览器的步骤。`)}</li>
+        <li>${L("He reads what you will see, types the code and presses Connect. Sites show here within about 5 minutes, minutes within about 20.", "他读完你会看到哪些内容，输入配对码，点 Connect。网站大约 5 分钟内显示，时间大约 20 分钟内显示。")}</li>
+        <li>${L("Works in Chrome, Edge, Brave and Arc. Close the gaps: block Safari, Firefox and other browsers (Mac: Screen Time; Windows: Family Safety).", "支持 Chrome、Edge、Brave 和 Arc。堵住漏洞：屏蔽 Safari、Firefox 和其他浏览器（Mac：屏幕使用时间；Windows：Family Safety）。")}</li>
         <li>${L("Tell him it's on and why. It works best when it's out in the open: it's part of the deal, not a trap.", "告诉他已经打开了，以及为什么。公开透明效果最好：这是约定的一部分，不是陷阱。")}</li></ol></details>
   </details></div>`;
 }
 function shBind() {
   document.querySelectorAll("[data-shday]").forEach(b => b.onclick = (e) => { e.preventDefault(); shDay[b.dataset.shk] = b.dataset.shday; viewGlance(); });
   document.querySelectorAll("[data-shrev]").forEach(b => b.onclick = async () => { const { error } = await sb.from("screen_activity").update({ reviewed_at: new Date().toISOString() }).eq("id", b.dataset.shrev); if (error) return setStatus(error.message, true); const x = (S.screen_activity || []).find(r => String(r.id) === b.dataset.shrev); if (x) x.reviewed_at = new Date().toISOString(); viewGlance(); });
+  document.querySelectorAll("[data-shoff]").forEach(b => b.onclick = async () => { const x = (S.screen_devices || []).find(r => String(r.id) === b.dataset.shoff), zh = lang === "zh"; if (!x || !confirm(zh ? "停用后，那个浏览器不会再发送记录。要继续吗？" : "That browser will stop sending. To start again, make a new code. Turn it off?")) return;
+    const { error } = await sb.from("screen_devices").update({ revoked: true }).eq("id", x.id); if (error) return setStatus(error.message, true); x.revoked = true;
+    if (!(S.screen_devices || []).some(d => d.kid === x.kid && !d.revoked)) await sb.from("kids").update({ screen_history: false }).eq("id", x.kid);
+    viewGlance(); });
   document.querySelectorAll("[data-shcode]").forEach(b => b.onclick = async () => {
     const kid = b.dataset.shcode, label = (document.querySelector(`[data-shlabel="${kid}"]`) || {}).value || null, zh = lang === "zh";
     const { data, error } = await sb.rpc("make_screen_code", { p_kid: kid, p_label: label }); if (error) return setStatus(error.message, true);
@@ -4461,7 +4464,7 @@ function shBind() {
 function shKidNote(k) {
   if (!k || !k.screen_history) return "";
   const zh = lang === "zh";
-  return `<section class="kw-sec"><div style="background:#fff;border-radius:18px;padding:12px 16px;color:#1f2937;font-size:15px">🛡️ <b>${zh ? "屏幕记录已打开" : "Screen history is on"}</b> · ${zh ? "爸爸妈妈能看到你电脑浏览器里的视频、搜索和网站。这是我们约定的一部分。" : "Mom and Dad can see the videos, searches and sites in your laptop's browser. It's part of our deal."}</div></section>`;
+  return `<section class="kw-sec"><div style="background:#fff;border-radius:18px;padding:12px 16px;color:#1f2937;font-size:15px">🛡️ <b>${zh ? "屏幕记录已打开" : "Screen history is on"}</b> · ${zh ? "爸爸妈妈能看到你电脑浏览器里的视频、搜索和网站。这是我们约定的一部分。" : "Mom and Dad can see the videos, searches and sites in your laptop's browser. It's part of our deal."} <a href="screen-extension/setup.html" target="_blank" rel="noopener" style="color:#5b3df5;font-weight:600">${zh ? "设置这台电脑" : "Set up this laptop"}</a></div></section>`;
 }
 // At a glance refreshes itself every 5 minutes while it's open and on screen (screen history arrives every 5 min),
 // unless a parent is typing in it.

@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Set up screen history on this laptop</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:light}body{font:18px/1.5 system-ui,sans-serif;max-width:680px;margin:0 auto;padding:24px 18px 60px;color:#1f2937;background:#faf9ff}h1{font-size:28px;line-height:1.2;margin:8px 0}h2{font-size:20px;margin:0 0 8px}
+.card{background:#fff;border-radius:18px;padding:16px 20px;margin:16px 0;box-shadow:0 1px 3px #0000001a}.big{display:inline-block;font:700 19px system-ui,sans-serif;padding:14px 22px;border-radius:14px;border:0;background:#6d4aff;color:#fff;text-decoration:none;cursor:pointer}
+ol{padding-left:26px;margin:8px 0}li{margin:12px 0}li::marker{font-weight:800;color:#6d4aff}code{font:600 17px ui-monospace,Menlo,Consolas,monospace;background:#f1efff;padding:2px 7px;border-radius:7px}button.copy{font:600 15px system-ui,sans-serif;padding:6px 12px;border-radius:9px;border:1px solid #c7c2ff;background:#fff;cursor:pointer}
+.meta{color:#4b5563;font-size:16px}.warn{background:#fff7ed}[hidden]{display:none}a{color:#5b3df5}</style></head><body>
+<h1>Set up screen history on this laptop</h1>
+<p>You need the code from your parent. It looks like <code>XXXX-XXXX-XXXX</code>.</p>
+<div class="card"><h2>What this does</h2>Your parents will see the videos you watch, what you search, the sites you open and how many minutes you spend on them, in this browser. It never takes passwords, what you type on pages, or your messages. It isn't a secret: the button stays in your browser, and you can open it to check.
+<p class="meta" lang="zh" style="margin-bottom:0">爸爸妈妈会看到你在这个浏览器里看的视频、搜索的词、打开的网站和用的时间。不会拿走密码、你输入的内容或消息。</p></div>
+<div class="card warn" id="wrong" hidden></div>
+<div class="card" id="store" hidden><h2 id="storeT"></h2><p><a class="big" id="storeA" rel="noopener"></a></p>
+<ol><li>Press the button above. On the store page, press <b id="storeB"></b>, then <b>Add extension</b>.</li><li>A page opens and asks for your code. Read it, type the code, and press <b>I've read this. Connect.</b></li></ol></div>
+<div class="card" id="hand" hidden><h2>4 steps in <span class="br"></span></h2>
+<ol><li><a class="big" href="../screen-extension.zip" download="Family Hub Screen History.zip">Download</a><br><span class="meta">Leave the file zipped.</span></li>
+<li>Open a new tab, paste <code class="addr"></code> in the address bar and press Enter. <button class="copy" id="copy">Copy it</button></li>
+<li>Turn on <b>Developer mode</b> (<span class="where"></span>). Then drag <b>Family Hub Screen History.zip</b> from your <b>Downloads</b> folder and drop it on that page.</li>
+<li>A page opens and asks for your code. Read it, type the code, and press <b>I've read this. Connect.</b></li></ol>
+<details><summary><b>Nothing happened when I dropped it</b></summary><p id="unzip"></p><p>On the extensions page, press <b>Load unpacked</b> and pick that folder. Keep the folder where it is: the browser needs it.</p></details></div>
+<div class="card"><h2>If something gets in the way</h2><ul style="padding-left:22px;margin:0"><li>It asks for a parent, or says it's blocked: get your parent. Don't look for a way around it.</li><li>Use your own profile in the browser, not your school's.</li><li>Leave Developer mode on, or the browser turns this off.</li><li>You use two browsers? Do this in each one. Each needs its own code.</li></ul></div>
+<p class="meta"><a href="privacy.html">Privacy: what is collected and who can see it</a></p>
+<script>
+// Once the extension is in the Chrome Web Store, put its address here: the page then shows one button instead of the four steps.
+const STORE = "";
+const ua = navigator.userAgent, $ = (id) => document.getElementById(id);
+const mac = /Macintosh/.test(ua), edge = /Edg\//.test(ua), ff = /Firefox\//.test(ua), chromium = /Chrome\//.test(ua) && !ff, name = edge ? "Edge" : "Chrome";
+document.querySelectorAll(".br").forEach((e) => { e.textContent = name; });
+document.querySelectorAll(".addr").forEach((e) => { e.textContent = edge ? "edge://extensions" : "chrome://extensions"; });
+document.querySelectorAll(".where").forEach((e) => { e.textContent = edge ? "a switch on the left side of the page" : "a switch in the top right corner"; });
+$("unzip").textContent = mac ? "In Downloads, double-click Family Hub Screen History.zip. A folder with the same name appears." : "In Downloads, right-click Family Hub Screen History.zip, choose Extract All, then Extract. A folder with the same name appears.";
+if (/Mobi|Android|iPad|iPhone/.test(ua) || (mac && navigator.maxTouchPoints > 1)) { $("wrong").hidden = false; $("wrong").textContent = "This is for a laptop. Open this page on the laptop."; }
+else if (!chromium) { $("wrong").hidden = false; $("wrong").innerHTML = `<h2>Open this page in ${mac ? "Chrome" : "Chrome or Edge"}</h2>It doesn't work in ${ff ? "Firefox" : "Safari"}. Copy this page's address, open ${mac ? "Chrome" : "Chrome or Edge"}, and paste it there.`; }
+else if (STORE) { $("store").hidden = false; $("storeT").textContent = `2 steps in ${name}`; $("storeA").href = STORE; $("storeA").textContent = `Get it for ${name}`; $("storeB").textContent = edge ? "Get" : "Add to Chrome"; }
+else $("hand").hidden = false;
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText(edge ? "edge://extensions" : "chrome://extensions"); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Type it instead"; } };
+</script></body></html>
