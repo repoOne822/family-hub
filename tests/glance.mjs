@@ -23,13 +23,14 @@ const fill = () => Object.assign(S, { user: { email: "parent@example.com" }, kid
   app_time: [["eric", D, "amc", 3000], ["eric", D, "grammar", 300], ["eric", "2026-12-27", "amc", 5400], ["eric", "2026-12-22", "amc", 21000], ["ellis", D, "amc", 600]].map(([kid, date, app, secs]) => ({ kid, date, app, secs })),
   app_saves: [{ kid: "eric", app: "amc", data: { eric_amc_progress: { events: [...answers(at(D, "10:00"), 10, "daily", 7), ...answers(at(D, "13:00"), 5, "gym", 2)] } } }],
   journal: [{ id: "j", kid: "eric", date: D, words: 230, body: SECRET, created_at: new Date(at(D, "09:30")).toISOString(), process: { active_min: 12 } }],
-  grammar: [], reading: [], mock: [], checkins: [], point_ledger: [], redemptions: [], integrity_flags: [], fencing_classes: [], app_idle: [], screen_devices: [], chore_cards: [{ id: "c", kid: "eric", title: "🧺 Laundry", lines: [{ en: "Folded" }], active: true, sort: 1 }],
+  grammar: [], reading: [], mock: [], checkins: [], point_ledger: [], redemptions: [], integrity_flags: [], fencing_classes: [], app_idle: [["10:02", 480], ["11:00", 600]].map(([t, secs]) => ({ kid: "eric", date: D, app: "amc", kind: "idle", started_at: new Date(at(D, t)).toISOString(), secs })), screen_devices: [], chore_cards: [{ id: "c", kid: "eric", title: "🧺 Laundry", lines: [{ en: "Folded" }], active: true, sort: 1 }],
   behavior_rules: [{ kid: "eric", code: "chore_pass", kind: "reward", label: "Chore passed", points: 10, active: true, sort: 1 }] });
 const text = h => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "), clock = ms => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 fill(); X.viewGlance(); const html = view.innerHTML, t = text(html), eric = t.slice(t.indexOf("Eric"), t.indexOf("Ellis")), ellis = t.slice(t.indexOf("Ellis"), t.indexOf("Jonah"));
 const order = ["Time today", "Today's work", "AMC 8 contest", "AMC minutes, last 7 days", "Tonight", "Log a behavior or chore", "Screen history"].map(x => eric.indexOf(x));
 ok(order.every((x, i) => x >= 0 && (!i || x > order[i - 1])), "time first, then today's work, AMC 8, the 7 days; the rest below");
 ok(/55m worked/.test(eric) && /50 \/ 90 min AMC/.test(eric) && /40 min to go, points goal met/.test(eric), "Eric's time comes from app_time, against his own goals");
+ok(/Open but not used, not counted 10m/.test(eric), "waiting time leaves out the minutes in which he answered");
 ok(/Journal writing, not in the total 12m/.test(eric), "journal minutes show, and don't change the total");
 ok(/10m worked/.test(ellis) && /10 \/ 60 min AMC/.test(ellis) && !/Eric/.test(ellis), "Ellis's card has his numbers only");
 const W = X.glWork("eric", D), row = l => [...W.amc, ...W.other].find(r => r.label === l), span = r => r.spans.map(s => `${clock(s[0])}-${clock(s[1])}`).join(",");
