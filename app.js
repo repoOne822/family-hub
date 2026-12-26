@@ -494,6 +494,7 @@ function viewGlance() {
   const tr = $("#glTrend details"); let drawn = false; tr.ontoggle = () => { if (tr.open && !drawn) { drawn = true; scoresRender(); } };
   if (was) { const now = [...box.querySelectorAll(".glp details")]; if (now.length === was.length) now.forEach((x, i) => { x.open = was[i]; }); }
   box.querySelectorAll("[data-gldt]").forEach(a => a.onclick = () => { dtKid = a.dataset.gldt; });
+  $("#glLang").onclick = toggleLang;
   $("#glHome").onclick = () => { try { localStorage.setItem("fh_parent_home", isHome ? "today" : "glance"); } catch (e) {} viewGlance(); };
   document.querySelectorAll("[data-kwpre]").forEach(sl => sl.onchange = () => { const p = KW_PRE[+sl.value], kid = sl.dataset.kwpre; if (!p) return; const zh = lang === "zh";
     document.querySelector(`[data-kwt="${kid}"]`).value = p.t; document.querySelector(`[data-kwb="${kid}"]`).value = p.b; });

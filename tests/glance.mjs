@@ -9,11 +9,11 @@ let bad = 0; const ok = (c, m) => { if (c) console.log(`✓ ${m}`); else { bad++
 const at = (d, t) => Date.parse(`${d}T${t}:00-08:00`), D = "2026-12-28", NOW = at(D, "15:00");
 class Fixed extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } }
 const any = () => new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => "" : k === "then" ? undefined : k === "length" ? 0 : k === Symbol.iterator ? function* () {} : k === "contains" ? () => false : any(), set: () => true, apply: () => any() });
-const view = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] }, other = { innerHTML: "", style: {}, querySelectorAll: () => [] }, store = {};
+const view = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] }, others = {}, other = s => others[s] || (others[s] = { innerHTML: "", style: {}, querySelectorAll: () => [] }), store = {};
 const ctx = { console, Intl, URL, TextEncoder, crypto, Date: Fixed, setTimeout: () => 0, setInterval: () => 0, clearTimeout() {}, clearInterval() {}, addEventListener() {}, removeEventListener() {}, scrollTo() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
   BroadcastChannel: class { postMessage() {} close() {} }, fetch: async () => any(), navigator: { language: "en", userAgent: "" }, history: { replaceState() {} }, location: { hash: "", search: "", pathname: "/", href: "http://x/" },
   localStorage: { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } },
-  document: { querySelector: s => s === "#view" ? view : s.startsWith("#gl") ? other : any(), querySelectorAll: () => [], getElementById: () => null, addEventListener() {}, createElement: any, body: any(), documentElement: any(), hidden: false, visibilityState: "visible" } };
+  document: { querySelector: s => s === "#view" ? view : s.startsWith("#gl") ? other(s) : any(), querySelectorAll: () => [], getElementById: () => null, addEventListener() {}, createElement: any, body: any(), documentElement: any(), hidden: false, visibilityState: "visible" } };
 ctx.window = ctx.self = ctx.globalThis = ctx; vm.createContext(ctx);
 vm.runInContext(read("shared/day.js"), ctx); vm.runInContext(read("i18n.js").replace(/^export /gm, "").replace(/^const STR/m, "var STR"), ctx);
 vm.runInContext(`(function () { const createClient = () => ({ auth: { getSession: async () => ({ data: {} }), onAuthStateChange() {} } }), Pix = { parse: () => null, svg: () => "" };\n${read("app.js").replace(/^import .*$/gm, "")}\n;window.X = { S, viewGlance, glWork, parentHome, lang: l => { lang = l; }, GL_FULL, AMC_GATE, AMC_FOR_APP }; })()`, ctx, { filename: "app.js" });
@@ -42,6 +42,7 @@ ok(!/\p{Extended_Pictographic}/u.test(html), "no emoji");
 ok(/class="old"/.test(html) && /class="met"/.test(html), "days on the old clock are gray, days that met the goal are darker");
 ok(X.GL_FULL.eric === X.AMC_GATE.eric.min && X.GL_FULL.ellis === X.AMC_FOR_APP.ellis.fencing, "the full AMC goals are the ones that open their games");
 ok(X.parentHome() === "glance", "the hub opens on this page for parents");
+ok([...html.matchAll(/<button[^>]*id="(gl\w+)"/g)].map(m => m[1]).every(id => typeof other("#" + id).onclick === "function"), "the page's own buttons all do something");
 X.lang("zh"); X.viewGlance(); { const z = text(view.innerHTML); ok(/今天的时间/.test(z) && /50 \/ 90 分钟/.test(z) && !/Time today|worked|Not yet/.test(z), "Chinese"); } X.lang("en");
 for (const k of Object.keys(S)) if (Array.isArray(S[k]) && k !== "kids") S[k] = []; X.viewGlance(); ok(/Nothing logged yet today/.test(text(view.innerHTML)) && !/undefined|NaN|Invalid Date/.test(view.innerHTML), "a day with nothing in it");
 console.log(bad ? `\n${bad} failed` : "\nall passed"); process.exit(bad ? 1 : 0);
