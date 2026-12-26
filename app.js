@@ -75,6 +75,12 @@ async function loadMe() {
   if (error) throw error; S.me = data || null;
 }
 const isKid = () => S.me?.role === "kid";
+// the database hands over 1,000 rows at a time: longer tables (the parents' point_ledger passed that in Dec 2026) are read page by page
+const PAGE = 1000;
+async function allRows(query, fallback) {
+  const rows = []; for (let p = 0; p < 30; p++) { const { data, error } = await query().range(p * PAGE, (p + 1) * PAGE - 1); if (error) return fallback; rows.push(...(data || [])); if (!data || data.length < PAGE) break; }
+  return rows;
+}
 async function loadAll() {
   if (isKid()) {
     const tables = ["kids", "entries", "goals", "metrics", "readings", "docs", "journal", "subjects", "calendar_events", "fencing_results", "fencing_lessons", "point_ledger", "rewards", "redemptions", "weekly_exams", "allowance_payouts"];
@@ -94,6 +100,7 @@ async function loadAll() {
   const tables = ["kids", "entries", "goals", "metrics", "checkins", "readings", "docs", "journal", "subjects", "feedback", "insights", "assessments", "app_saves", "roadmap_items", "parent_checks", "fencing_lessons", "askfred_sync", "fencing_results", "calendar_events", "point_ledger", "rewards", "redemptions", "weekly_exams", "allowance_payouts"];
   const res = await Promise.all(tables.map(t => sb.from(t).select("*")));
   res.forEach((r, i) => { if (r.error) throw r.error; S[tables[i]] = r.data || []; });
+  for (const t of tables) if (S[t].length === PAGE) S[t] = await allRows(() => sb.from(t).select("*").order("id"), S[t]);
   try { const jr = await sb.from("journal_replies").select("*"); S.jreplies = jr.data || []; } catch (e) { S.jreplies = []; }
   S.kids.sort((a, b) => (a.sort ?? 9) - (b.sort ?? 9));
   S.metrics.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); S.subjects.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
@@ -119,7 +126,7 @@ async function loadAll() {
   try { const r = await sb.from("brain_signals").select("*").gte("date", daysAgo(180)).order("date"); S.brain_signals = r.data || []; } catch (e) { S.brain_signals = []; }
   try { const r = await sb.from("body_log").select("*").gte("date", daysAgo(120)).order("date"); S.body_log = r.data || []; } catch (e) { S.body_log = []; }
   try { const r = await sb.from("home_ratings").select("*").order("month"); S.home_ratings = r.data || []; } catch (e) { S.home_ratings = []; }
-  S.app_idle = []; if (!isKid()) try { const r = await sb.from("app_idle").select("*").gte("date", daysAgo(14)).order("started_at"); S.app_idle = r.data || []; } catch (e) {} // 😴 drift log (parents only)
+  S.app_idle = []; if (!isKid()) try { const q = () => sb.from("app_idle").select("*").gte("date", daysAgo(14)).order("started_at"), r = await q(); S.app_idle = r.data || []; if (S.app_idle.length === PAGE) S.app_idle = await allRows(() => q().order("id"), S.app_idle); } catch (e) {} // 😴 drift log (parents only)
 }
 async function upsert(table, row, onConflict) { const { error } = await sb.from(table).upsert(row, onConflict ? { onConflict } : undefined); if (error) throw error; }
 async function del(table, match) { let q = sb.from(table).delete(); for (const [k, v] of Object.entries(match)) q = q.eq(k, v); const { error } = await q; if (error) throw error; }

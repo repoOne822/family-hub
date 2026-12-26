@@ -16,7 +16,7 @@ const ctx = { console, Intl, URL, TextEncoder, crypto, Date: Fixed, setTimeout: 
   document: { querySelector: s => s === "#view" ? view : s.startsWith("#gl") ? other(s) : any(), querySelectorAll: () => [], getElementById: () => null, addEventListener() {}, createElement: any, body: any(), documentElement: any(), hidden: false, visibilityState: "visible" } };
 ctx.window = ctx.self = ctx.globalThis = ctx; vm.createContext(ctx);
 vm.runInContext(read("shared/day.js"), ctx); vm.runInContext(read("i18n.js").replace(/^export /gm, "").replace(/^const STR/m, "var STR"), ctx);
-vm.runInContext(`(function () { const createClient = () => ({ auth: { getSession: async () => ({ data: {} }), onAuthStateChange() {} } }), Pix = { parse: () => null, svg: () => "" };\n${read("app.js").replace(/^import .*$/gm, "")}\n;window.X = { S, viewGlance, glWork, parentHome, lang: l => { lang = l; }, GL_FULL, AMC_GATE, AMC_FOR_APP }; })()`, ctx, { filename: "app.js" });
+vm.runInContext(`(function () { const createClient = () => ({ auth: { getSession: async () => ({ data: {} }), onAuthStateChange() {} }, from: t => window.table(t), rpc: async () => ({ data: [] }) }), Pix = { parse: () => null, svg: () => "" };\n${read("app.js").replace(/^import .*$/gm, "")}\n;window.X = { S, viewGlance, glWork, parentHome, loadAll, lang: l => { lang = l; }, GL_FULL, AMC_GATE, AMC_FOR_APP }; })()`, ctx, { filename: "app.js" });
 const { X } = ctx, S = X.S, SECRET = "my private journal words";
 const answers = (from, n, m, right) => Array.from({ length: n }, (_, i) => ({ ts: from + (i + 1) * 60e3, s: 60, ok: i < right, m, t: "logic", id: `${m}${from}${i}` }));
 const fill = () => Object.assign(S, { user: { email: "parent@example.com" }, kids: [{ id: "eric", name: "Eric", weekly_goal: 600, journal_required: true, journal_min_words: 200 }, { id: "ellis", name: "Ellis", weekly_goal: 500, journal_required: true, journal_min_words: 200 }, { id: "jonah", name: "Jonah", weekly_goal: 300 }],
@@ -45,4 +45,8 @@ ok(X.parentHome() === "glance", "the hub opens on this page for parents");
 ok([...html.matchAll(/<button[^>]*id="(gl\w+)"/g)].map(m => m[1]).every(id => typeof other("#" + id).onclick === "function"), "the page's own buttons all do something");
 X.lang("zh"); X.viewGlance(); { const z = text(view.innerHTML); ok(/今天的时间/.test(z) && /50 \/ 90 分钟/.test(z) && !/Time today|worked|Not yet/.test(z), "Chinese"); } X.lang("en");
 for (const k of Object.keys(S)) if (Array.isArray(S[k]) && k !== "kids") S[k] = []; X.viewGlance(); ok(/Nothing logged yet today/.test(text(view.innerHTML)) && !/undefined|NaN|Invalid Date/.test(view.innerHTML), "a day with nothing in it");
+{ // the database gives 1,000 rows at most per request
+  ctx.window.table = t => { let rows = t === "point_ledger" ? Array.from({ length: 1132 }, (_, i) => ({ id: i, kid: "eric", date: D, points: 1, source: "app" })) : t === "app_idle" ? Array.from({ length: 1040 }, (_, i) => ({ id: i })) : [], a = 0, b = 999;
+    const q = new Proxy({}, { get: (_, k) => k === "then" ? (f, g) => Promise.resolve({ data: rows.slice(a, Math.min(b + 1, a + 1000)), error: null }).then(f, g) : k === "range" ? (x, y) => { a = x; b = y; return q; } : () => q }); return q; };
+  await X.loadAll(); ok(S.point_ledger.length === 1132 && new Set(S.point_ledger.map(r => r.id)).size === 1132 && S.app_idle.length === 1040, "all point records load, past the first 1,000"); }
 console.log(bad ? `\n${bad} failed` : "\nall passed"); process.exit(bad ? 1 : 0);
