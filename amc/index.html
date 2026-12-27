@@ -177,11 +177,12 @@ button{font:inherit;cursor:pointer}
 <script src="gym.js?v=20261120b"></script>
 <script src="gym2.js?v=20261225a7"></script>
 <script src="gym3.js?v=20261224r2a"></script>
+<script src="gym4.js?v=20261227hd1"></script>
 <script src="../shared/adapt.js?v=20261224d5"></script>
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
 <script src="../mock/data.js?v=20261224r2a"></script>
-<script src="../shared/fixit.js?v=20261223ct1"></script>
+<script src="../shared/fixit.js?v=20261227hd1"></script>
 <script>
 (() => {
 const KID = ((new URLSearchParams(location.search).get("k")) || "eric").toLowerCase().replace(/[^a-z]/g, "") || "eric";
@@ -1217,8 +1218,12 @@ function mixed() {
 
 // ===================== 🏁 Contest prep for Jan 23 (Bobby 2026-12-23 "Build all of it"; "no leeway") =====================
 // 1. Daily contest set: 10 contest-style problems in 15 minutes, every day Dec 23 – Jan 22, before any other AMC work. Half from his weak
-//    topics on the latest practice test, half in the real contest's topic mix. Levels go up each week (3/4, then 4/5, then 5/5).
-//    Eric: after 3 minutes on one problem it moves him on (come back at the end). Ellis: problems 6–10 open their choices after 45 s.
+//    topics on the latest practice test, half in the real contest's topic mix. Eric: after 3 minutes on one problem it moves him on.
+//    Dec 26 Bobby "Make them harder" + "we want to make sure they understand the concepts thorougly": the problems now come from amc/gym4.js, where
+//    each kind has its real place in a contest (band 3 = #8–12, 4 = #13–18, 5 = #19–25). Half or more are from the last part, a little more each
+//    week (GYM.contest.mix). 15 minutes stays: that is the contest's pace (40 min for 25 = 96 s each), and less would reward rushing.
+//    For both boys the choices open after 20 s, 30 s or 45 s by band. After each miss he fixes, he uses the same idea on a new problem;
+//    an idea he still misses comes back in a later set (ctDue).
 //    The clock never pauses; time with the screen away is shown to parents. No points either way (points stay as they were).
 // 2. Fix your mistakes after every test (contest set, daily/weekly exam, checkpoint): reason, one hint, rework, never the answer key.
 // 3. Never the same question twice (Bobby 2026-12-23): every generated or picked problem is checked against everything he has met
@@ -1251,9 +1256,23 @@ const ctWeak = () => { try { const x = JSON.parse(localStorage.getItem(`fh_conte
   return ({ eric: ["polygons", "parity", "sequences"], ellis: ["stats", "sequences", "triangles", "circles", "bases"] })[KID] || []; }; // from the Dec 23 test
 const ctWeek = () => Math.max(0, Math.floor((new Date(today + "T12:00:00") - new Date(CT_FROM + "T12:00:00")) / (7 * 864e5)));
 const ctLevels = () => { const w = ctWeek(); return [Math.min(5, 3 + w), Math.min(5, 4 + w)]; };
-const ctUnlock = i => KID === "ellis" && i >= 5 ? 45000 : 20000;
+const ctUnlock = (i, s = P.sprint[today]) => s && s.hard && s.items[i] ? ({ 3: 20000, 4: 30000 })[s.items[i].lv] || 45000 : KID === "ellis" && i >= 5 ? 45000 : 20000; // sets from before Dec 27 keep the old rule
+const CT_AGAIN = 5; // new problems of the same kind after his fixes, at most this many a day
+const ctGot = f => f.twin && f.twin.you != null ? !!f.twin.ok : !!f.found; // has he got the idea of a problem he missed?
+const ctDue = () => { const due = []; Object.keys(P.sprint).filter(d => d < today).sort().forEach(d => { const s = P.sprint[d]; (s.items || []).forEach((p, i) => { if (!p.tid) return; const f = (s.fix || {})[String(i)], k = due.indexOf(p.tid);
+  if (f && f.done && !ctGot(f)) { if (k < 0) due.push(p.tid); } else if (k >= 0 && ((f && f.done) || (s.done && s.ans[i] === p.a))) due.splice(k, 1); }); }); return due; };
+const ctPast = () => { const n = {}; Object.values(P.sprint).forEach(s => { (s.items || []).forEach(p => { if (p.tid) n[p.tid] = (n[p.tid] || 0) + 1; }); }); return n; };
+function ctTwin(s, it) { // 💡 same idea, new numbers: a problem he has never met
+  const p = s.items[+it.key], X = GYM.contest, kind = X && p && X.BY[p.tid]; if (!kind || Object.values(s.fix || {}).filter(f => f.twin).length >= CT_AGAIN) return null;
+  for (let i = 0; i < 30; i++) { const c = X.make(p.tid); if (!c) return null; if (qSeen(c.q)) continue; qMark(c.q); return { q: c.q, c: c.c, a: c.a, idea: c.idea }; }
+  return null; }
 function ctBuild() {
   save();
+  if (GYM.contest) { const ids = Object.keys(GYM.G || {}).filter(id => lessonOf(id) >= 0 && WEIGHT[id]);
+    const L = GYM.contest.build({ week: ctWeek(), day: Math.round((new Date(today + "T12:00:00") - new Date(CT_FROM + "T12:00:00")) / 864e5), weak: ctWeak(), topics: ids, pickTopic, seen: qSeen, mark: qMark, past: ctPast(), due: ctDue() });
+    if (L.length === CT_N) return L.map(p => ({ q: p.q, c: p.c, a: p.a, steps: p.steps, trap: p.trap, topic: p.topic, lv: p.lv, tid: p.tid, ...(p.back ? { back: 1 } : {}) })); }
+  return ctBuildOld(); }
+function ctBuildOld() { // only if the contest kinds can't fill a set
   const [lo, hi] = ctLevels(), weak = ctWeak(), ids = Object.keys(GYM.G || {}).filter(id => lessonOf(id) >= 0 && WEIGHT[id]), items = [], tids = new Set(), texts = new Set(); let wi = 0;
   for (let i = 0; i < CT_N; i++) {
     const lv = i < CT_N / 2 ? lo : hi; let p = null;
@@ -1270,8 +1289,10 @@ function ctBuild() {
   }
   return items;
 }
+const ctTwins = s => Object.values(s.fix || {}).map(f => f.twin).filter(t => t && t.you != null);
+const ctBand = (s, p) => s.hard ? ({ 3: "like #8–12", 4: "like #13–18", 5: "like #19–25" })[p.lv] || "" : `L${p.lv}`; // where the problem would sit in a real AMC 8
 const ctMMSS = ms => { ms = Math.max(0, ms); const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-const ctFixItems = s => s.items.map((p, i) => ({ p, i })).filter(({ p, i }) => s.ans[i] != null ? s.ans[i] !== p.a : (s.view[i] || 0) >= ctUnlock(i))
+const ctFixItems = s => s.items.map((p, i) => ({ p, i })).filter(({ p, i }) => s.ans[i] != null ? s.ans[i] !== p.a : (s.view[i] || 0) >= ctUnlock(i, s))
   .map(({ p, i }) => ({ key: String(i), num: i + 1, q: p.q, c: p.c, you: s.ans[i] != null ? s.ans[i] : -1, a: p.a, hint: (p.steps || [])[0] || "" }));
 let ctTimer = null;
 function ctFinish(s, reason) {
@@ -1283,13 +1304,13 @@ function ctFinish(s, reason) {
   save(); sprintScreen();
 }
 function sprintCard() {
-  const s = P.sprint[today], [lo, hi] = ctLevels();
+  const s = P.sprint[today], late = GYM.contest ? GYM.contest.mix(ctWeek())[5] : 5;
   return `<div class="top"><h1>🏁 Today's contest set</h1><span class="pill">${Math.max(0, Math.ceil((new Date("2027-01-23T12:00:00") - new Date(today + "T12:00:00")) / 864e5))} days to the AMC 8</span></div>
     <div class="card"><p class="q">${s && s.done ? "Handed in. Now fix your mistakes, then your AMC lessons open." : s ? "Your set has started and the clock is running." : `${CT_N} contest-style problems, ${CT_MIN} minutes, no hints. Everything else in AMC opens after it.`}</p>
-      ${s ? "" : `<ul><li>Get scratch paper and a pencil. Work every problem on paper.</li><li>The clock doesn't stop, even if you leave.</li><li>${KID === "eric" ? "After 3 minutes on one problem, it moves you on. Come back to it at the end." : "Problems 6 to 10 open their choices after 45 seconds. Use that time to really work it out."}</li><li>Half of today's problems are from your weak topics: ${ctWeak().map(t => esc(topicName(t))).join(", ")}.</li><li>Level ${lo} to ${hi} this week. It gets harder every week until the contest.</li>${today >= DAY_FROM ? `<li>${esc(DAY_LINE)}</li>` : ""}</ul>`}
+      ${s ? "" : `<ul><li>Get scratch paper and a pencil. Work every problem on paper.</li><li>The clock doesn't stop, even if you leave.</li><li>The choices open after 20 to 45 seconds, later for harder problems. Use that time to really work it out.</li>${KID === "eric" ? "<li>After 3 minutes on one problem, it moves you on. Come back to it at the end.</li>" : ""}<li>Half of today's problems are from your weak topics: ${ctWeak().map(t => esc(topicName(t))).join(", ")}.</li><li>${late} of the 10 are like the last part of the real AMC 8 (problems 19 to 25). Expect to miss some: that is how you find out what to learn.</li><li>After the set, you fix each miss, read the big idea, and try it on a new problem.</li>${today >= DAY_FROM ? `<li>${esc(DAY_LINE)}</li>` : ""}</ul>`}
       <button class="btn go" id="ctGo">${s && s.done ? "🔧 Fix my mistakes →" : s ? "Back to my set →" : "▶ Start the 15 minutes"}</button></div>`;
 }
-function sprintHome() { setCtx({ screen: "contest set", test: true }); window.scrollTo(0, 0); app.innerHTML = sprintCard(); $("#ctGo").onclick = () => { if (dayOver()) return home(); save(); /* another tab may have started it */ if (!P.sprint[today]) { const items = ctBuild(); if (!items.length) { app.innerHTML += `<p class="sub">No new problems could be made right now. Try again in a minute.</p>`; return; } P.sprint[today] = { start: Date.now(), items, ans: {}, view: {}, first: {}, capped: {}, away: 0, done: false }; save(); } sprintScreen(); }; }
+function sprintHome() { setCtx({ screen: "contest set", test: true }); window.scrollTo(0, 0); app.innerHTML = sprintCard(); $("#ctGo").onclick = () => { if (dayOver()) return home(); save(); /* another tab may have started it */ if (!P.sprint[today]) { const items = ctBuild(); if (!items.length) { app.innerHTML += `<p class="sub">No new problems could be made right now. Try again in a minute.</p>`; return; } P.sprint[today] = { start: Date.now(), items, ans: {}, view: {}, first: {}, capped: {}, away: 0, done: false, hard: 1 }; save(); } sprintScreen(); }; }
 function sprintScreen() {
   const s = P.sprint[today]; if (!s) return sprintHome();
   if (!s.done && Date.now() - s.start >= CT_MIN * 60000) return ctFinish(s, "time");
@@ -1297,11 +1318,11 @@ function sprintScreen() {
     const fx = ctFixItems(s);
     if (!s.fixDone && fx.length) {
       setCtx({ screen: "fix mistakes", test: true });
-      app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1><span class="pill">${s.score} / ${s.of}</span></div><p class="sub">You got ${s.score} of ${s.of} in ${ctMMSS(s.used)}. Work out each miss yourself: one hint, never the answer. AMC opens when every one is done.</p><div id="fixBox"></div>`;
-      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); sprintScreen(); } });
+      app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1><span class="pill">${s.score} / ${s.of}</span></div><p class="sub">You got ${s.score} of ${s.of} in ${ctMMSS(s.used)}. Work out each miss yourself: one hint, never the answer. ${s.hard ? "Then use the same idea on a new problem. " : ""}AMC opens when every one is done.</p><div id="fixBox"></div>`;
+      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, again: s.hard ? it => ctTwin(s, it) : null, done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); sprintScreen(); } });
       return;
     }
-    app.innerHTML = `<div class="top"><h1>🏁 Contest set done</h1><span class="pill">${s.score} / ${s.of}</span></div><div class="card"><p>Time: ${ctMMSS(s.used)} of ${CT_MIN}:00${s.reason === "time" ? " (time ran out)" : ""}.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.` : " Every one right! 🎉"}</p>
+    app.innerHTML = `<div class="top"><h1>🏁 Contest set done</h1><span class="pill">${s.score} / ${s.of}</span></div><div class="card"><p>Time: ${ctMMSS(s.used)} of ${CT_MIN}:00${s.reason === "time" ? " (time ran out)" : ""}.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.${ctTwins(s).length ? ` New problems with the same idea: ${ctTwins(s).filter(t => t.ok).length} of ${ctTwins(s).length} right.` : ""}` : " Every one right! 🎉"}</p>
       <div class="row">${s.items.map((p, i) => `<span class="pill" style="background:${s.ans[i] == null ? "#eee" : s.ans[i] === p.a ? "#c9f7dc" : "#ffd3d3"}">${i + 1} ${s.ans[i] == null ? "—" : s.ans[i] === p.a ? "✓" : "✗"}</span>`).join(" ")}</div>
       <button class="btn go" id="ctHome">Go to my AMC lessons →</button></div>`;
     dayAward(); $("#ctHome").onclick = home; return;
@@ -1355,8 +1376,8 @@ function contestFocusHtml() {
 function contestParentHtml() {
   const days = Object.keys(P.sprint || {}).sort().slice(-14).reverse(); if (!days.length) return `<p class="sub">No contest sets yet.</p>`;
   return `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Score</th><th align="left">Time</th><th align="left">Screen away</th><th align="left">Fixes</th></tr>${days.map(d => { const s = P.sprint[d], fx = s.done ? ctFixItems(s) : [], fv = Object.values(s.fix || {});
-    return `<tr><td>${d}</td><td>${s.done ? `${s.score}/${s.of}` : "in progress"}</td><td>${s.done ? ctMMSS(s.used) : "—"}</td><td>${ctMMSS(s.away || 0)}</td><td>${s.done ? (fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found` : "none needed") : ""}</td></tr>`; }).join("")}</table>
-    ${(() => { const s = P.sprint[days[0]]; return s && s.done ? `<details><summary>${days[0]}: every problem, his answer, the key and his fix</summary>${s.items.map((p, i) => { const f = (s.fix || {})[String(i)]; return `<div style="border-top:1px dashed #ccc;padding:6px 0"><b>${i + 1}.</b> ${esc(p.q)}<br><span class="sub">${esc(topicName(p.topic))} · L${p.lv} · ${Math.round((s.view[i] || 0) / 1000)} s${s.capped[i] ? " · moved on at 3 min" : ""} · his: ${s.ans[i] == null ? "blank" : LET[s.ans[i]]} · key: ${LET[p.a]}${f ? ` · fix: ${esc(f.reason || "")}${f.done ? (f.found ? " → found it: “" + esc(f.note || "") + "”" : " → not found") : ""}` : ""}</span></div>`; }).join("")}</details>` : ""; })()}`;
+    return `<tr><td>${d}</td><td>${s.done ? `${s.score}/${s.of}` : "in progress"}</td><td>${s.done ? ctMMSS(s.used) : "—"}</td><td>${ctMMSS(s.away || 0)}</td><td>${s.done ? (fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found${ctTwins(s).length ? `; same idea on a new problem ${ctTwins(s).filter(t => t.ok).length}/${ctTwins(s).length}` : ""}` : "none needed") : ""}</td></tr>`; }).join("")}</table>
+    ${(() => { const s = P.sprint[days[0]]; return s && s.done ? `<details><summary>${days[0]}: every problem, his answer, the key and his fix</summary>${s.items.map((p, i) => { const f = (s.fix || {})[String(i)]; return `<div style="border-top:1px dashed #ccc;padding:6px 0"><b>${i + 1}.</b> ${esc(p.q)}<br><span class="sub">${esc(topicName(p.topic))} · ${ctBand(s, p)}${p.back ? " · idea back from an earlier set" : ""} · ${Math.round((s.view[i] || 0) / 1000)} s${s.capped[i] ? " · moved on at 3 min" : ""} · his: ${s.ans[i] == null ? "blank" : LET[s.ans[i]]} · key: ${LET[p.a]}${f ? ` · fix: ${esc(f.reason || "")}${f.done ? (f.found ? " → found it: “" + esc(f.note || "") + "”" : " → not found") : ""}` : ""}${f && f.twin && f.twin.you != null ? `<br>💡 ${esc(f.twin.idea)}<br>New problem, same idea: ${esc(f.twin.q)} · his: ${LET[f.twin.you]} · key: ${LET[f.twin.a]} · ${f.twin.s || 0} s ${f.twin.ok ? "✓" : "✗ (comes back in a later set)"}` : ""}</span></div>`; }).join("")}</details>` : ""; })()}`;
 }
 
 // 📅 Ellis's daily plan to Jan 23 (Bobby Dec 23: "build AMC 8 exercise for ellis based on the two baseline tests he took, build a learning plan for him everyday"; "Build it")
@@ -1583,7 +1604,7 @@ function methodScreen(id, again) {
 const methodParentHtml = () => Object.keys(METHODS).filter(id => METHODS[id].kids.includes(KID)).map(id => { const M = METHODS[id], r = P.method[id], t = (r && r.tries) || [];
   return `<p class="sub">${M.emoji} <b>${esc(M.name)}</b>: ${!r ? "not opened yet; it comes up the next time he opens AMC" : r.done ? `finished ${r.done}` : "started, not finished"}${t.length ? ` · ${t.filter(x => x.ok).length} right in ${t.length} tries` : ""}${(r && r.ask || []).length ? ` · go over with him: ${r.ask.map(esc).join(", ")}` : ""}</p>${t.some(x => !x.ok) ? `<details><summary class="sub">His misses</summary>${t.filter(x => !x.ok).map(x => `<div class="sub">${esc(x.q)} He picked ${esc(x.you)}.</div>`).join("")}</details>` : ""}`; }).join("");
 
-try { window.__amcT = { get P() { return P; }, save, freshSet, gymNext, cpBuild, cp2Build, R2, r2Home, r2Start, checkpoint, cp2Passed, buildExam, ctBuild, plMake, plDay, plRevTopics, ctLevels, mixed, mergeP, qSeen, qNear, practice, takeNewVersion, LES, MYCH, METHODS, methodDue, methodScreen, methodProblem, cpMedian, kindOf }; } catch (e) {} // test handle (tests/norepeat.mjs)
+try { window.__amcT = { get P() { return P; }, save, freshSet, gymNext, cpBuild, cp2Build, R2, r2Home, r2Start, checkpoint, cp2Passed, buildExam, ctBuild, ctDue, ctTwin, ctUnlock, plMake, plDay, plRevTopics, ctLevels, mixed, mergeP, qSeen, qNear, practice, takeNewVersion, LES, MYCH, METHODS, methodDue, methodScreen, methodProblem, cpMedian, kindOf }; } catch (e) {} // test handle (tests/norepeat.mjs)
 home();
 try { window.__amc = { AD, gymNext, LES, adRecord, lesson, GYM, practice }; } catch (e) {} // test/debug handle
 })();

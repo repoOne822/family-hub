@@ -69,6 +69,9 @@ const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, "
   ok(s && s.items.length === 10 && new Set(s.items.map(x => x.q)).size === 10, "10 different problems");
   ok(s.items.every(x => P.qseen && Object.keys(P.qseen).length >= 10), "every problem is marked as seen");
   ok([...w.document.querySelectorAll("[data-j]")].every(b => b.disabled), "choices locked for the first 20 s");
+  const X = w.AMC_GYM.contest, wk = Math.floor((Date.parse(d) - Date.parse("2026-12-23")) / (7 * 864e5)), T = w.__amcT;
+  ok(s.hard === 1 && s.items.filter(x => x.lv === 5).length === X.mix(wk)[5] && X.mix(wk)[5] >= 5 && s.items.every(x => X.BY[x.tid] && X.BY[x.tid].band === x.lv), `${s.items.filter(x => x.lv === 5).length} of 10 are end-of-contest kinds`);
+  ok(s.items.every((x, i) => T.ctUnlock(i) === { 3: 20000, 4: 30000, 5: 45000 }[x.lv]), "harder problems open their choices later (20, 30 or 45 s)");
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 { // a set where he worked every problem: hand in, fix, then lessons open
   const d = fhDay(), items = [];
@@ -85,6 +88,27 @@ const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, "
   const s2 = JSON.parse(w.localStorage.getItem("ellis_amc_progress")).sprint[d]; ok(s2.fixDone, "after both fixes the set counts as done");
   click(w, "#ctHome"); await sleep(100); ok(w.document.querySelector("[data-l]") || /Today's contest training/.test(w.document.getElementById("app").textContent), "then his AMC lessons open (or, Dec 24 to Jan 21, his daily plan: tests/plan.mjs)");
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
+{ // Dec 26 Bobby "make sure they understand the concepts thorougly": after each fix, the big idea and a new problem of the same kind; a missed idea comes back
+  const seedItems = async () => { const { w } = await open("amc/index.html?k=eric"); const X = w.AMC_GYM.contest, L = ["factors:c0", "counting:c5", "stats:c0"].map(t => X.make(t)); w.close(); return JSON.parse(JSON.stringify(L)); };
+  const d = fhDay(), L = await seedItems(), items = L.map(p => ({ q: p.q, c: p.c, a: p.a, steps: p.steps, topic: p.topic, lv: 5, tid: p.tid })), wrong = i => (items[i].a + 1) % 5;
+  const { w, errors } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: Date.now() - 5 * 60000, items, ans: { 0: wrong(0), 1: wrong(1), 2: items[2].a }, view: { 0: 50000, 1: 50000, 2: 50000 }, first: {}, capped: {}, away: 0, done: false, hard: 1 } } } });
+  const S = () => JSON.parse(w.localStorage.getItem("eric_amc_progress")).sprint[d], txt = () => w.document.getElementById("app").textContent, opt = j => [...w.document.querySelectorAll(".fixopt")].find(b => +b.dataset.j === j);
+  click(w, "#ctSub"); await sleep(100);
+  // first miss: fixed, then the idea on a new problem, right
+  click(w, "[data-r=slip]"); await sleep(400); opt(items[0].a).click(); await sleep(30);
+  { const ta = w.document.querySelector(".fixnote"); ta.value = "I will take the remainder away before I start"; ta.dispatchEvent(new w.Event("input")); click(w, "#fixNext"); await sleep(400); }
+  let t = S().fix["0"].twin; ok(t && t.q !== items[0].q && !S().fix["0"].done && txt().includes(t.idea) && txt().includes(t.q) && /The big idea/.test(txt()), "after a fix: the big idea and a new problem of the same kind, before the next miss");
+  ok(w.__amcT.qSeen(t.q), "the new problem counts as met, so it never comes back"); opt(t.a).click(); await sleep(30); ok(/used the idea on a new problem/.test(txt()) && S().fix["0"].twin.ok, "right: he used the idea"); click(w, "#fixNext"); await sleep(50);
+  // second miss: found, then the new one missed: no answer shown, and it is due again
+  click(w, "[data-r=method]"); await sleep(400); opt(items[1].a).click(); await sleep(30);
+  { const ta = w.document.querySelector(".fixnote"); ta.value = "I will count each size of square one by one"; ta.dispatchEvent(new w.Event("input")); click(w, "#fixNext"); await sleep(400); }
+  t = S().fix["1"].twin; opt((t.a + 1) % 5).click(); await sleep(30); ok(/Not yet/.test(txt()) && !/Correct|answer is/i.test(txt()), "wrong: the idea again, never the answer"); click(w, "#fixNext"); await sleep(50);
+  const s = S(); ok(s.fixDone && s.fix["0"].done && s.fix["1"].done && /New problems with the same idea: 1 of 2 right/.test(txt()), "then the set is done and says how the new problems went");
+  ok(!errors.length, "no errors: " + errors.join(" | ")); const P = JSON.parse(w.localStorage.getItem("eric_amc_progress")); w.close();
+  const y = new Date(d + "T12:00:00"); y.setDate(y.getDate() - 1); const yd = y.toLocaleDateString("en-CA"); P.sprint = { [yd]: P.sprint[d] };
+  { const { w } = await open("amc/index.html?k=eric", { eric_amc_progress: P }); ok(JSON.stringify(w.__amcT.ctDue()) === JSON.stringify(["counting:c5"]), "next day: only the idea he missed is due"); click(w, "#ctGo"); await sleep(200);
+    const n = JSON.parse(w.localStorage.getItem("eric_amc_progress")).sprint[d], b = n.items.filter(x => x.back); ok(b.length === 1 && b[0].tid === "counting:c5" && ![items[1].q, t.q].includes(b[0].q), "it comes back in the next set with new numbers"); w.close(); }
+  { const { w } = await open("amc/index.html?k=eric&p=1", { eric_amc_progress: P }); ok(/like #19–25/.test(w.document.body.textContent) && /New problem, same idea/.test(w.document.body.textContent), "parents see where each problem would sit in a real contest, the idea, and how he did on the new one"); w.close(); } }
 { // never the same problem twice: the gym never repeats a problem, and seen problems never come back
   const d = fhDay();
   const { w } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: Date.now() - 20 * 60000, items: [], ans: {}, view: {}, done: true, fixDone: true, score: 0, of: 0, used: 0 } } } });
