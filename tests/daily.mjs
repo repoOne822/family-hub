@@ -15,7 +15,7 @@ const code = [
   "let lang = 'en'; let S = window.S;",
   line("const $ = s =>"), line("const esc = s =>"), line("const today = () =>"), line("const addDays = (s, n) =>"), line("const daysAgo = n =>"),
   line("const KC = ["), line("const kidName = id =>"), line("const AMC_T = {"), line("const amcTopic = id =>"), line("const median = a =>"),
-  block("function amcRep(events) {", "\nfunction amcStats"), line("const MOCK_KIDS = "),
+  block("function amcRep(events) {", "\nfunction amcStats"), line("const MOCK_KIDS = "), line("const sealedOf = "),
   line("const fmtDate = s =>"), line("const hm = s =>"), "const isKid = () => false; let preview = null; const T = () => ({ del: 'Delete', confirm: 'Sure?' });", block("const FC_KIDS = ", '["input", "change"].forEach'),
   block("let dtKid = null", "\nfunction viewFeedback"),
   "window.viewDaily = viewDaily; window.setLang = l => { lang = l; }; window.dtSet = (k, n) => { dtKid = k; if (n) dtDays = n; };"

@@ -65,7 +65,7 @@ async function open(rel, seed = {}) {
 // hub: the test gate runs first in openApp0, and the test skips the other gates
 { const src = fs.readFileSync(path.join(ROOT, "app.js"), "utf8"), a = src.indexOf("async function openApp0("), body = src.slice(a, a + 600);
   ok(body.indexOf("mockGateOk") > 0 && body.indexOf("mockGateOk") < body.indexOf("journalGateOk"), "hub: practice-test gate comes before every other gate");
-  ok(/\{ id: "base", start: "2026-12-23T11:00:00Z", fix: false \}, \{ id: "retake", start: "2026-12-23T[0-9:]+Z", fix: true \}, \{ id: "dec27", start: "2026-12-27T11:00:00Z", fix: true, plan: true \}, \{ id: "jan4", start: "2027-01-04T11:00:00Z", fix: true \}/.test(src), "hub: locks start 3:00 AM Pacific on Dec 23, Dec 27 and Jan 4 (then Jan 11, 18)");
+  ok(/\{ id: "base", start: "2026-12-23T11:00:00Z", fix: false \}, \{ id: "retake", start: "2026-12-23T[0-9:]+Z", fix: true \}, \{ id: "dec27", start: "2026-12-27T11:00:00Z", fix: true, plan: true, void: true \}, \{ id: "jan4", start: "2027-01-04T11:00:00Z", fix: true \}/.test(src), "hub: locks start 3:00 AM Pacific on Dec 23, Dec 27 and Jan 4 (then Jan 11, 18)");
   ok(/"mock\/": \{ id: "mock", prefix: kid => `\$\{kid\}_mock`/.test(src), "hub: mock app syncs its save"); }
 server.close();
 console.log(bad ? `${bad} failed` : "all mock checks passed"); process.exit(bad ? 1 : 0);

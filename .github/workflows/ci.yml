@@ -62,6 +62,8 @@ jobs:
         run: node tests/account.mjs
       - name: Double day (two rounds, nothing repeats, one payment, back to one the next day)
         run: node tests/double.mjs
+      - name: Practice test with the answers on the server (opened by a parent, no key on the laptop)
+        run: node tests/sealed.mjs
       - name: Screen history extension (what it sends, what it leaves out, nothing lost)
         run: node --no-warnings tests/screen.mjs
       - name: Screen history in a real browser (load it, type the code, browse)

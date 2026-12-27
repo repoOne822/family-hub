@@ -941,6 +941,7 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
 .dttests{display:flex;gap:10px;align-items:flex-end;overflow-x:auto;padding-bottom:4px}
 .dttest{flex:1;min-width:86px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}.dttest b{font-size:20px}.dttest b small{font-size:12px;color:var(--muted);font-weight:500}.dttest small{font-size:12.5px}.dttest em{font-style:normal;font-size:11px;color:var(--muted)}
 .dtcol{display:flex;align-items:flex-end;width:46px;height:110px;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:var(--card2)}.dtcol i{display:block;width:100%;background:var(--kc)}
+.dttest.void{opacity:.55}.dttest.void b{text-decoration:line-through}.dttest.void .dtcol{border-style:dashed}
 .dttest.fut .dtcol{border-style:dashed}.dttest.fut,.dttest.miss{opacity:.65}
 .dtchip{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);margin:2px 0;font-size:12.5px}.dtchip.bad{border-color:var(--neg);color:var(--neg)}.dtchip.good{border-color:var(--pos);color:var(--pos)}
 .dtheat{border-collapse:separate;border-spacing:2px;font-size:12px}.dtheat th{font-weight:600;color:var(--muted);font-size:11px}.dtheat .dtt{white-space:nowrap;padding-right:8px}.dtheat .dtc{min-width:28px;height:26px;text-align:center;border-radius:5px;background:var(--card)}.dtheat .dtc small{color:var(--muted);font-size:10px}
