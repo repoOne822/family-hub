@@ -826,7 +826,7 @@ function basics(i, b0) {
       ${x.tip ? `<div class="hbox tip"><div class="hh">🧠 Remember</div><div>${esc(x.tip)}</div></div>` : ""}
       ${x.oops ? `<div class="hbox oops"><div class="hh">⚠️ Watch out</div><div>${esc(x.oops)}</div></div>` : ""}
       ${peekN ? `<details class="hbox"><summary class="hh">👀 Peek at the example</summary><div class="sub">${esc(curEx.q)}</div><ol>${curEx.steps.slice(0, peekN).map(s => `<li>${esc(s)}</li>`).join("")}</ol></details>` : ""}
-      ${ex >= E.length ? C.slice(0, ck + 1).map((c, k) => k < C.length ? `<div class="hbox sos"><div class="hh">🆘 Hint for check ${k + 1}</div>${hintsUsed[k] ? `<div>${esc(c.h || "Look back at the worked example. Which step matches this question?")}</div>` : `<button class="btn alt sm" data-hint="${k}">Show a hint</button>`}</div>` : "").join("") : `<div class="hbox"><div class="hh">🆘 Question hints</div><div class="sub">They show up here when you reach the checks.</div></div>`}
+      ${ex >= E.length ? C.slice(0, ck + 1).map((c, k) => k < C.length ? `<div class="hbox sos"><div class="hh">🆘 Hint for check ${k + 1}</div>${hintsUsed[k] ? `<div>${esc(c.h || "Look back at the worked example. Which step matches this question?")}</div>` : TRY_FIRST && !res[k] ? `<div class="sub" data-hintshut="${k}">🔒 Try an answer first, then this opens.</div>` : `<button class="btn alt sm" data-hint="${k}">Show a hint</button>`}</div>` : "").join("") : `<div class="hbox"><div class="hh">🆘 Question hints</div><div class="sub">They show up here when you reach the checks.</div></div>`}
       ${b > 0 ? `<button class="btn alt sm" id="menuBtn" style="margin-top:8px">📋 All blocks</button>` : ""}
     </aside><button class="hfab" id="hfab">💡 Hints</button>`;
   };
@@ -919,6 +919,9 @@ function examples(l, i) {
 // 💪 Bobby 2026-12-23 ("All 6"): Ellis's first 10 gym problems each day have no hints. Then hints work as before.
 const GYM_SOLO = 10;
 const gymHintsIn = () => { if (KID !== "ellis" || PARENT) return 0; const d = today0(); return Math.max(0, GYM_SOLO - P.events.filter(e => e.d === d && e.m === "gym" && "ok" in e).length); };
+// 💪 Bobby 2026-12-26 ("Build all three"): after those 10, and in every other practice, Ellis's hint opens only after he has tried an answer.
+// Ask Buddy rests until then too, as in his first 10. Exams, contest sets, checkpoints and the daily plan have no hints anyway.
+const TRY_FIRST = KID === "ellis" && !PARENT;
 // ⏳ Bobby 2026-12-25 ("All 7"): in Eric's free practice (Starter, Challenge, gym, mixed review) the choices open after 10 s on screen,
 // so he reads the problem first. On Dec 24 he answered 34 of 79 in under 4 s. Time with the page hidden doesn't count. Exams, contest sets,
 // checkpoints and the daily plan keep their own rules; Ellis is unchanged.
@@ -948,6 +951,8 @@ function practice(list, i, mode) {
       box.innerHTML = `<div class="card"><div class="sub">Problem ${k + 1} of ${list.length} · ⏸️ paused</div><p class="q" style="margin-top:14px">${esc(p.q)}</p><div class="fb hint">⏸️ <b>This kind is paused</b> after ${PAUSE_MISSES} misses today. Read how it's solved; it won't count. The answer is <b>${LET[p.a]}. ${esc(p.c[p.a])}</b>.</div>${solution()}<div class="row"><span class="spacer"></span><button class="btn go" id="nx">${k < list.length - 1 ? "Next →" : "Finish 🎉"}</button></div></div>`;
       holdNext(); $("#nx").onclick = () => { if (k < list.length - 1) { k++; draw(); window.scrollTo(0, 0); } else finish(); }; return; }
     const waitMs = prWait(); let open = !waitMs;
+    let hintShut = TRY_FIRST && !hintsIn; if (hintShut) window.AMC_CTX.test = true; // 💪 try first, then the hint opens
+    const tried = () => { if (!hintShut) return; hintShut = false; window.AMC_CTX.test = false; const h = $("#hint"); if (h) { h.disabled = false; h.textContent = "💡 Hint"; } };
     box.innerHTML = `<div class="card"><div class="row" style="margin-top:0"><span class="sub">${mode === "gym" ? `♾️ Gym problem ${k + 1}${AD ? ` · <b>Level ${AD.level(p.from.id)}/5 ${LVNAME[AD.level(p.from.id)]}</b>${p._review ? " · 🔁 one you missed earlier" : ""}` : ""}` : `Problem ${k + 1} of ${list.length}`}${p.lvl === "challenge" ? ` · <b style="color:#ff5a5a">⬆️ challenge</b>` : ""}${i < 0 ? ` · from <b>${esc(p.from.emoji + " " + p.from.title)}</b>` : ""}</span><span class="spacer"></span><span class="pill">⭐ ${right}</span>${i < 0 ? `<span class="pill timer" id="tm">0:00</span>` : ""}</div>
       ${mode === "gym" ? "" : `<div class="prog"><i style="width:${k / list.length * 100}%"></i></div>`}
       <p class="q" style="margin-top:14px">${esc(p.q)}</p>
@@ -955,17 +960,17 @@ function practice(list, i, mode) {
       <div class="ch">${p.c.map((c, j) => `<button data-j="${j}" ${open ? "" : "disabled"}><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div>
       <div id="fb"></div>
       ${hintsIn ? `<p class="sub" id="noHint">💪 Your first ${GYM_SOLO} gym problems each day are all you, no hints. ${hintsIn === 1 ? "Hints open after this one!" : `Hints open after ${hintsIn} more.`} Take your time and sketch it out.</p>` : ""}
-      <div class="row"><button class="btn" id="hint" ${hintsIn ? `style="display:none" disabled` : ""}>💡 Hint</button><span class="spacer"></span>${mode === "gym" ? `<button class="btn" id="stop">🏁 Stop</button>` : ""}<button class="btn go" id="nx" style="display:none">${mode === "gym" ? "Next problem →" : k < list.length - 1 ? "Next →" : "Finish 🎉"}</button></div></div>`;
+      <div class="row"><button class="btn" id="hint" ${hintsIn ? `style="display:none" disabled` : hintShut ? "disabled" : ""}>${hintShut ? "🔒 Try an answer first, then hints open" : "💡 Hint"}</button><span class="spacer"></span>${mode === "gym" ? `<button class="btn" id="stop">🏁 Stop</button>` : ""}<button class="btn go" id="nx" style="display:none">${mode === "gym" ? "Next problem →" : k < list.length - 1 ? "Next →" : "Finish 🎉"}</button></div></div>`;
     if (!open) openAfter(box, waitMs, () => { open = true; });
     if ($("#stop")) $("#stop").onclick = () => finish();
     box.onclick = ev => { const t = ev.target.closest("[data-basics]"); if (t) basics(+t.dataset.basics); };
-    $("#hint").onclick = () => { if (hintsIn) return; hinted = true; hints++;
+    $("#hint").onclick = () => { if (hintsIn || hintShut) return; hinted = true; hints++;
       $("#fb").innerHTML = `<div class="fb hint"><div><b>👀 What to notice:</b> ${esc(p.steps[0])}</div>${hints > 1 ? `<div style="margin-top:6px"><b>🧠 The plan:</b> ${esc(p.steps[1])}</div>` : ""}</div>`;
       const maxH = CFG.scratch ? 3 : 2;
       if (hints > 2) $("#fb").innerHTML += `<div class="fb hint" style="margin-top:6px"><b>⚔️ The first move:</b> ${esc(p.steps[2])}</div>`;
       $("#hint").textContent = hints >= maxH ? "💡 No more hints. You've got this!" : "💡 Another hint"; if (hints >= maxH) $("#hint").disabled = true; };
     box.querySelectorAll("[data-j]").forEach(b => b.onclick = () => {
-      if (b.disabled || !open) return; const j = +b.dataset.j; tries++; if (firstSecs === null) firstSecs = (Date.now() - shown) / 1000;
+      if (b.disabled || !open) return; const j = +b.dataset.j; tries++; if (firstSecs === null) firstSecs = (Date.now() - shown) / 1000; tried();
       if (j === p.a) {
         b.classList.add("right"); box.querySelectorAll("[data-j]").forEach(x => x.disabled = true);
         const star = tries === 1 && !rep; if (star) right++; log(tries === 1); const mv = rep ? null : adRecord(p, true, star, firstSecs); const paused = tries > 1 && pauseAfterMiss(p);

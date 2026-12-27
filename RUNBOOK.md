@@ -40,6 +40,13 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
 - **Method lessons** (`METHODS` in `amc/index.html`): a kind he keeps missing is taught once, before the day's contest set. Tries are in `P.method.<id>.tries`, never in the answer log.
 - **Eric's free practice:** the choices open after 10 s on screen (`PR_WAIT`).
 
+## Rules added Dec 26, 2026 (`tests/tryfirst.mjs`, `tests/story.mjs`)
+- **Eric's thinking time:** his contest set opens its choices after 20 s a problem (`ctUnlock`), his daily plan after 20 s, or 30 s from level 4 (`plWait`), free practice after 10 s. The test fails if any drops below 10 s.
+- **Ellis tries first:** in every practice (gym, Starter, Challenge, mixed) and in the basics, the hint opens only after he has tried an answer (`TRY_FIRST`), and Ask Buddy
+  rests until then. His first 10 gym problems a day still have no hints at all.
+- **Jonah's story star:** one button on his page after a story, with his run of days (`storyRun`, `storyKidHtml`). It calls `kid_story_tap()`, which fills his "Read together"
+  habit (`jonah-readaloud`) for today, so that habit's usual points and weekly goal apply. A parent sees it on his At a glance card. Undo: "How was today?" on his page.
+
 ## Screen history extension
 - `screen-extension/` is the browser extension; `screen-extension.zip` is the copy the setup page hands out. **Rebuild the zip after any change** (`tests/screen.mjs` fails if they differ):
   `cd screen-extension && rm ../screen-extension.zip && zip -X ../screen-extension.zip manifest.json background.js options.html options.js popup.html popup.js icon*.png`, and raise `version` in `manifest.json`.
