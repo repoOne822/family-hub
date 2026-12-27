@@ -52,6 +52,8 @@ jobs:
         run: node tests/tryfirst.mjs
       - name: Jonah's story star and streak
         run: node tests/story.mjs
+      - name: Honest grading (reading answers fit the question, journal thinking is real)
+        run: node tests/grading.mjs
       - name: Work time counts in full, once, and only while he works
         run: node tests/time.mjs
       - name: Screen history extension (what it sends, what it leaves out, nothing lost)

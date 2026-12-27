@@ -102,6 +102,15 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
 - Code is proprietary: see `LICENSE`. **The GitHub repo is currently public**, which exposes the source and weakens trade-secret protection.
   Options: make the repo private and host on Netlify/Cloudflare Pages (free with private repos), or GitHub Pro ($4/mo) to keep Pages.
 
+## How writing is graded (from Dec 27, 2026)
+
+Point amounts did not change; what it takes to earn them did. Rules only, on the device: they read patterns, not meaning.
+
+- **Reading, +5 for the written answer:** it must address the question (`reading/answers.js`, one list per piece of what the question asks for) and have no flagged mistakes. If it doesn't, he sees which part is missing and can fix it, or finish without the +5. Saved per day: `wok` (addressed it), `wtry` (times it came back), `strong` (+5 earned). **New pieces need an entry in `answers.js`**; `tests/grading.mjs` fails without one.
+- **Journal, Thinking 0 to 5 (`shared/jthink.js`):** a reason, lesson, question, feeling or choice counts only when something specific follows it. Filler phrases and a copied earlier entry are named. The writing score stops at 60, 70 or 80 while Thinking is 0, 1 or 2 (`traits.v` = 2, `traits.craft` = the score before that limit).
+- Entries dated before Dec 27 keep the old count, also when he fixes them later.
+- Test: `node tests/grading.mjs`.
+
 ## How time is counted (Dec 25, 2026)
 
 One number per boy, subject and day: `public.app_time.secs`. Read that and nothing else. Add `public.fencing_classes` separately; the journal's own minutes are not in it.

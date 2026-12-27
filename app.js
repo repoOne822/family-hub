@@ -2,6 +2,7 @@
 // database behind sign-in + row-level security. Nothing personal is in this repo.
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { STR } from "./i18n.js?v=20261224r2a";
+import { journalThink, thinkScore, JT_FROM } from "./shared/jthink.js?v=20261227gr1";
 import * as Pix from "./pixel.js?v=20261121r1";
 
 const SUPABASE_URL = "https://iiplawparuxicjyflhzu.supabase.co";
@@ -566,6 +567,7 @@ async function jScores(k) {
     if (wN < 60) { out.push({ date: e.date, id: e.id, score: Math.round(20 * wN / 60), short: true, t: {}, words: wN, mistakes: e.mistakes, proc: e.process || null }); continue; } // 📉 under 60 words: max 20/100
     if (!v) { const r = await J.check(e.body), c = J.coach(e.body, r.issues || [], +k.age || 10); v = { score: Math.round(100 * c.total / c.max), t: Object.fromEntries(c.traits.map(x => [x.key, x.stars])), words: e.words ?? r.words, mistakes: e.mistakes ?? r.mistakes, sty: jStyle(e.body) }; try { localStorage.setItem(key, JSON.stringify(v)); } catch (x) {} }
     if (!v.sty) v.sty = jStyle(e.body);
+    if (e.traits && e.traits.v === 2 && e.quality != null) v = { ...v, score: e.quality }; // from Dec 27 the saved score includes the thinking limit: parents and boys see the same number
     out.push({ date: e.date, id: e.id, ...v, proc: e.process || null, padded: !!(e.traits && e.traits.padded), pad: (e.traits && e.traits.pad) || null, think: e.traits ? e.traits.think : null });
   }
   // backfill Buddy's AI opinion for recent entries he already answered (parents only; his note is not changed)
@@ -2507,7 +2509,7 @@ function readingCardHtml(k) {
   const zh = lang === "zh", rd = readingDay(k.id), little = k.id === "jonah";
   if (rd && rd.stage === "done") return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">📖</div><div style="flex:1"><b>${zh ? "今天的阅读完成了！" : "Today's reading is done!"}</b><div class="meta">${zh ? `一次答对 ${rd.first} 题` : `${rd.first} right first try`}</div></div><button class="btn" data-app="reading/" data-appkid="${k.id}">${zh ? "看看" : "View"}</button></div></div>`;
   return `<div class="card" style="border:3px solid #4dabf7;background:#eff6ff"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">📖</div>
-    <div style="flex:1;min-width:200px"><b>${zh ? "每日阅读" : "Daily Reading"}</b><div class="meta">${rd ? (zh ? "今天的文章读到一半了。" : "Today's piece is started.") : little ? (zh ? "选一个故事，和爸爸妈妈一起读。" : "Pick a story and read it with Mom or Dad.") : (zh ? "自己选一类文章：读一篇，答 5 题，写几句话。+10 分，写得没有错误再 +5。" : "Pick what you want to read: one piece, 5 questions and a short written answer. +10 points, +5 more for a clean answer.")}</div></div>
+    <div style="flex:1;min-width:200px"><b>${zh ? "每日阅读" : "Daily Reading"}</b><div class="meta">${rd ? (zh ? "今天的文章读到一半了。" : "Today's piece is started.") : little ? (zh ? "选一个故事，和爸爸妈妈一起读。" : "Pick a story and read it with Mom or Dad.") : (zh ? "自己选一类文章：读一篇，答 5 题，写几句话。+10 分；回答切题又没有错误再 +5。" : "Pick what you want to read: one piece, 5 questions and a short written answer. +10 points, +5 more when your answer fits the question and has no mistakes.")}</div></div>
     <button class="btn primary" data-app="reading/" data-appkid="${k.id}">${rd ? (zh ? "继续 →" : "Keep going →") : (zh ? "选一篇 →" : "Pick one →")}</button></div></div>`; }
 function storyKidHtml(k) { // 📖 one big button; big words and few of them (he is 5)
   if (!STORY[k.id] || !S.metrics.some(m => m.id === STORY[k.id])) return "";
@@ -2622,7 +2624,7 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261227fp1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261227gr1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
@@ -3357,7 +3359,11 @@ function gjHtml(k) {
    specifics (numbers, names). Filler signs: the same opening as recent days, step-by-step routine narration, run-ons,
    stopping right at the minimum with a sign-off, and one-line generic reflection answers. 2+ filler signs = "padded". */
 const JP_WORDS = s => (String(s).match(/[A-Za-z']+/g) || []).map(w => w.toLowerCase());
+/* From Dec 27 (Bobby 2026-12-26 "Tighten the grading") shared/jthink.js grades instead: a move counts only when something specific follows it,
+   and filler phrases or a copied entry are named. Entries dated before that keep the count below, so fixing an old one never costs him points. */
 function jPad(text, k, minW) {
+  const ed = jEditing(k), day = ed ? ed.date : today();
+  if (day >= JT_FROM) { const p = jSplit(text); return journalThink(p.main, p.ans, { min: minW, earlier: (S.journal || []).filter(j => j.kid === k.id && j.date < day && j.id !== (ed && ed.id)).sort((a, b) => a.date.localeCompare(b.date)).slice(-30).map(j => jSplit(j.body).main) }); }
   const parts = jSplit(text), main = parts.main, ans = parts.ans || [], w = JP_WORDS(main), n = w.length || 1;
   const sents = main.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(x => /[A-Za-z]/.test(x)), L = sents.map(x => JP_WORDS(x).length);
   const cnt = re => (main.match(re) || []).length;
@@ -3393,7 +3399,7 @@ function jMyWritingHtml(k) {
     ${best ? `<div style="font-size:14px">💪 ${zh ? "最强" : "Strongest"}: <b>${JT_NAME[best][zh ? 1 : 0]}</b> · 🎯 ${zh ? "要练" : "Work on"}: <b>${JT_NAME[weak][zh ? 1 : 0]}</b></div>` : ""}
     ${(() => { const t = last.slice(-5).map(j => j.traits && j.traits.think).filter(x => x != null), pd = last.slice(-7).filter(j => j.traits && j.traits.padded).length; return t.length ? `<div style="font-size:14px">🧠 ${zh ? "思考（最近 5 篇平均）" : "Thinking (avg, last 5)"}: <b>${(t.reduce((a, b) => a + b, 0) / t.length).toFixed(1)}/5</b>${pd ? ` · ⚠️ ${zh ? `最近 7 篇有 ${pd} 篇像凑字数` : `${pd} of last 7 looked like filling words`}` : ""}</div>` : ""; })()}
     ${focus ? `<div style="font-size:14px">📝 ${zh ? "上次教练建议" : "Last time the coach said"}: ${esc(focus)}</div>` : ""}
-    <div style="font-size:12px;opacity:.7">${zh ? "分数看的是写得好不好（内容、结构、用词、句子、拼写），不是写了多少字。" : "The score is about how well you write (ideas, organization, word choice, sentence flow, spelling), not how many words."}</div></div>`;
+    <div style="font-size:12px;opacity:.7">${zh ? "分数看的是写得好不好（内容、结构、用词、句子、拼写），不是写了多少字。思考分到 3 才能超过 80 分。" : "The score is about how well you write (ideas, organization, word choice, sentence flow, spelling), not how many words. It goes above 80 only when Thinking is 3 or more."}</div></div>`;
 }
 function jExtraHtml(r, zh, text, age) {
   const J = window.JCHECK; if (!J || !J.coach || !text || r.words < 60) return "";
@@ -3880,10 +3886,11 @@ function kidRender() {
   let jLast = null, jTimer = null;
   const jShow = (n, r) => { const min = (jr ? jr.min : jMin()) || 1, ok = n >= min;
     if (k.journal_quality_points) { // ✍️ quality mode (Bobby 2026-11-28): no exact word count; length is just a bar, the score is about writing
-      const J = window.JCHECK, c = r && J && J.coach && n >= 60 ? J.coach(jFull(k.id), r.issues || [], +k.age || 10) : null, q = c ? Math.round(100 * c.total / c.max) : null;
-      const P = n >= 60 ? jPad(jFull(k.id), k, min) : null;
+      const J = window.JCHECK, c = r && J && J.coach && n >= 60 ? J.coach(jFull(k.id), r.issues || [], +k.age || 10) : null, craft = c ? Math.round(100 * c.total / c.max) : null;
+      const P = n >= 60 ? jPad(jFull(k.id), k, min) : null, q = craft != null && P && P.v === 2 ? thinkScore(craft, P.think) : craft;
       $("#jWc").innerHTML = `${ok ? (zhJ ? "📏 长度够了 ✓" : "📏 Length ✓") : (zhJ ? "📏 继续写…" : "📏 Keep writing…")}${q != null ? ` · ✍️ <b>${zhJ ? "写作分" : "Writing score"} ${q}</b>` : ""}${P ? ` · 🧠 <b>${zhJ ? "思考" : "Thinking"} ${P.think}/5</b>` : ""}`
-        + (P && P.signs.length ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:${P.padded ? "#fef2f2" : "#fff7ed"};color:${P.padded ? "#b91c1c" : "#9a3412"};font-weight:600;font-size:14px">${P.padded ? (zhJ ? "⚠️ 看起来像在凑字数（会少拿分）：" : "⚠️ This looks like filling words (fewer points):") : (zhJ ? "💡 注意：" : "💡 Watch out:")} ${(zhJ ? P.signs_zh.join("；") : P.signs.join("; "))}<div style="font-weight:500;margin-top:3px">${zhJ ? "加一句“为什么”、一件你学到的事、或明天要怎么做。" : "Add a WHY, one thing you learned, or what you'll do differently tomorrow."}</div></div>` : "");
+        + (P && P.signs.length ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:${P.padded ? "#fef2f2" : "#fff7ed"};color:${P.padded ? "#b91c1c" : "#9a3412"};font-weight:600;font-size:14px">${P.padded ? (zhJ ? "⚠️ 看起来像在凑字数（会少拿分）：" : "⚠️ This looks like filling words (fewer points):") : (zhJ ? "💡 注意：" : "💡 Watch out:")} ${(zhJ ? P.signs_zh.join("；") : P.signs.join("; "))}<div style="font-weight:500;margin-top:3px">${zhJ ? "加一句“为什么”、一件你学到的事、或明天要怎么做。" : "Add a WHY, one thing you learned, or what you'll do differently tomorrow."}</div></div>` : "")
+        + (P && P.v === 2 && P.tips.length ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:#f5f3ff;color:#4c1d95;font-size:14px">🧠 <b>${zhJ ? "让思考分更高：" : "To raise your Thinking score:"}</b> ${esc((zhJ ? P.tips_zh : P.tips).join(zhJ ? "；" : "; "))}.${q != null && q < craft ? ` ${zhJ ? `思考分到 3 之前，写作分最高 ${q}。` : `Until Thinking reaches 3, your writing score stops at ${q}.`}` : ""}</div>` : "");
       $("#jWc").classList.toggle("ok", ok); $("#jWcBar").style.width = Math.min(100, Math.round(100 * n / min)) + "%";
       if (jr && r && $("#jChk")) { $("#jChk").innerHTML = jChkHtml(r, J.verdict(r, jr.min, jr.per), zhJ, jFull(k.id), +k.age || 10); $("#jChk").querySelectorAll("details[data-jopen]").forEach(d => d.addEventListener("toggle", () => { jOpen[d.dataset.jopen] = d.open; })); }
       return; }
@@ -3927,7 +3934,7 @@ function kidRender() {
     if (r.words < jr.min || wordCount(v) < jr.min) return setStatus(zhJ ? `还差 ${jr.min - Math.min(r.words, wordCount(v))} 字才能保存（至少 ${jr.min} 字）。` : `${jr.min - Math.min(r.words, wordCount(v))} more words before you can save (at least ${jr.min}).`, true);
     const ex = jEditing(k), row = { body: v, words: r.words, mistakes: r.mistakes, process: jProcSummary(k.id, v) };
     try { const J = window.JCHECK; if (J && J.coach && r.mistakes != null) { const c = J.coach(v, r.issues || [], +k.age || 10); row.quality = Math.round(100 * c.total / c.max); row.traits = Object.fromEntries(c.traits.map(x => [x.key, x.stars])); row.traits.focus = c.focus ? String(c.focus).slice(0, 300) : null;
-      const P = jPad(v, k, jr.min); row.traits.think = P.think; row.traits.padded = P.padded; row.traits.pad = P.signs; } } catch (e) {}
+      const P = jPad(v, k, jr.min); row.traits.think = P.think; row.traits.padded = P.padded; row.traits.pad = P.signs; if (P.v === 2) { row.traits.v = 2; row.traits.craft = row.quality; row.quality = thinkScore(row.quality, P.think); } } } catch (e) {}
     if (k.journal_guided) { try { const ch = gjChoices(k.id, today()), pk = Math.min(gjPick(k.id), ch.length - 1); row.traits = row.traits || {}; row.traits.guided = { prompt: ch[pk][0], prompt_zh: ch[pk][1], plan: [0, 1, 2].map(i => (($("#gjP" + i) || {}).value || "").trim()) }; } catch (e) {} }
     let savedId = ex ? ex.id : null;
     await R(async () => { if (ex) { const { error } = await sb.from("journal").update(row).eq("id", ex.id); if (error) throw error; }
