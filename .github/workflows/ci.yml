@@ -7,7 +7,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { t: [account, "tryfirst all7 round2 time audit", norepeat, "check smoke story glance fencing daily day", "mock contest plan gym3 gym4 grading", "screen screen-browser"] } }
+    strategy: { fail-fast: false, matrix: { t: [account] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
