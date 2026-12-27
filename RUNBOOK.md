@@ -71,6 +71,11 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
 - The extension must stay in the open: no hiding, no way round a browser's warnings, no page access (no `content_scripts`, no other `host_permissions`).
 - `tests/screen.mjs` runs it in a pretend browser against the real `screen-log` code; `tests/screen-browser.mjs` installs it in a real Chromium on GitHub.
 
+## Double days (`tests/double.mjs`)
+- `TWICE` in `shared/day.js` lists the dates on which a boy has two rounds of work (Bobby, Dec 27 2026: "Double Ellis's work for today"). Only Ellis, only Dec 27, 2026. To add a day, add its date there and a second topic in `PL_ROUND2` (`amc/index.html`).
+- After round 1 (contest set, topic, review, fixes) round 2 opens with new problems; grammar and reading offer a second round when the first is done. The AMC goal and the Piste Duel lock are twice as long.
+- Round 2 is saved beside round 1 under `"<date>#2"` (`sprint`, `plan`, grammar `days`, reading `days`). AMC answers keep the plain date and carry `r: 2`. No extra points: the day's 10 AMC points come after both rounds, grammar and reading pay for round 1.
+
 ## Tests and deploys
 - `npm install && npx playwright install chromium` once, then `npm test`:
   - `tests/check.mjs`: every JS file and inline script parses; no secret keys committed.
