@@ -3,7 +3,7 @@ name: CI
 # Deploy to GitHub Pages only after the tests pass — enable by setting the repo variable PAGES_VIA_ACTIONS=true
 # and switching Settings → Pages → Source to "GitHub Actions" (see RUNBOOK.md).
 on:
-  push: { branches: [main] }
+  push: { branches: [main, "try/dec27*"] }
   pull_request:
   workflow_dispatch:
 permissions: { contents: read }
@@ -21,44 +21,64 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Static checks (syntax, inline scripts, secrets)
+        if: ${{ !cancelled() }}
         run: node tests/check.mjs
       - name: Smoke test every page
+        if: ${{ !cancelled() }}
         run: node tests/smoke.mjs
       - name: Learning-audit fixes (checkpoint, pause, two copies, grammar pace, reading idle)
+        if: ${{ !cancelled() }}
         run: node tests/audit.mjs
       - name: AMC 8 practice test and its lock
+        if: ${{ !cancelled() }}
         run: node tests/mock.mjs
       - name: Contest prep (daily set, fix-your-mistakes, no repeats)
+        if: ${{ !cancelled() }}
         run: node tests/contest.mjs
       - name: Parents' daily tracker (read-only charts)
+        if: ${{ !cancelled() }}
         run: node tests/daily.mjs
       - name: Ellis daily plan and full-time practice tests
+        if: ${{ !cancelled() }}
         run: node tests/plan.mjs
       - name: No AMC problem is ever shown twice (both boys, many days, two devices)
+        if: ${{ !cancelled() }}
         run: node tests/norepeat.mjs
       - name: Round 2 problem kinds are all correct (every kind, thousands of draws)
+        if: ${{ !cancelled() }}
         run: node tests/gym3.mjs
       - name: Contest-set problem kinds (all correct, hard enough, never met before)
+        if: ${{ !cancelled() }}
         run: node tests/gym4.mjs
       - name: Round 2 checkpoints (order, same points once, fixes, wait, no repeats)
+        if: ${{ !cancelled() }}
         run: node tests/round2.mjs
       - name: Day starts at 5 AM, Ellis's first 10 without hints, open pages take new versions
+        if: ${{ !cancelled() }}
         run: node tests/day.mjs
       - name: Real fencing classes count as work time, and nothing else changes
+        if: ${{ !cancelled() }}
         run: node tests/fencing.mjs
       - name: Parents' page (time first, right numbers, plain, no journal text)
+        if: ${{ !cancelled() }}
         run: node tests/glance.mjs
       - name: Dec 24 audit (sign rule, fast passes, method lesson, Eric's 10 s)
+        if: ${{ !cancelled() }}
         run: node tests/all7.mjs
       - name: Eric's thinking time, and Ellis tries before a hint
+        if: ${{ !cancelled() }}
         run: node tests/tryfirst.mjs
       - name: Jonah's story star and streak
+        if: ${{ !cancelled() }}
         run: node tests/story.mjs
       - name: Work time counts in full, once, and only while he works
+        if: ${{ !cancelled() }}
         run: node tests/time.mjs
       - name: Screen history extension (what it sends, what it leaves out, nothing lost)
+        if: ${{ !cancelled() }}
         run: node --no-warnings tests/screen.mjs
       - name: Screen history in a real browser (load it, type the code, browse)
+        if: ${{ !cancelled() }}
         run: node --no-warnings tests/screen-browser.mjs
   deploy:
     needs: test
