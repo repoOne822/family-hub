@@ -19,7 +19,7 @@ async function open(kid, extra, raw, at) {
   vc.on("jsdomError", e => { if (!/Could not load|not implemented|Failed to fetch|speechSynthesis|AudioContext/i.test(String(e.message))) errors.push(String(e.message)); });
   const seed = { [`${kid}_amc_progress`]: raw || Object.assign({ cp: allPassed(), sprint: setDone, lessons: Object.fromEntries(IDS.map(id => [id, { read: 3 }])) }, extra || {}) };
   const dom = await JSDOM.fromURL(`${base}/amc/index.html?k=${kid}`, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) { w.__FIXWAIT = 0; w.__PLWAIT = 0; w.__awardLog = []; w.__off = 0; w.scrollTo = () => {}; w.confirm = () => true;
+    beforeParse(w) { w.__FIXWAIT = 0; w.__PLWAIT = 0; w.__PRWAIT = 0; w.__awardLog = []; w.__off = 0; w.scrollTo = () => {}; w.confirm = () => true;
       const RD = w.Date, d0 = RD.now(), t0 = RD.parse((at || day) + "T20:00:00Z"), now = () => t0 + (RD.now() - d0) + w.__off;
       class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } w.Date = FD;
       for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, JSON.stringify(v)); } });
