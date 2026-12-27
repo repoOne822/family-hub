@@ -10,7 +10,7 @@
     "contest": "node tests/contest.mjs",
     "daily": "node tests/daily.mjs",
     "plan": "node tests/plan.mjs",
-    "test": "node tests/check.mjs && node tests/smoke.mjs && node tests/audit.mjs && node tests/mock.mjs && node tests/contest.mjs && node tests/daily.mjs && node tests/plan.mjs && node tests/norepeat.mjs && node tests/gym3.mjs && node tests/gym4.mjs && node tests/round2.mjs && node tests/day.mjs && node tests/fencing.mjs && node tests/glance.mjs && node tests/all7.mjs && node tests/tryfirst.mjs && node tests/story.mjs && node tests/time.mjs && node --no-warnings tests/screen.mjs && node --no-warnings tests/screen-browser.mjs",
+    "test": "node tests/check.mjs && node tests/smoke.mjs && node tests/audit.mjs && node tests/mock.mjs && node tests/contest.mjs && node tests/daily.mjs && node tests/plan.mjs && node tests/norepeat.mjs && node tests/gym3.mjs && node tests/gym4.mjs && node tests/round2.mjs && node tests/day.mjs && node tests/fencing.mjs && node tests/glance.mjs && node tests/all7.mjs && node tests/tryfirst.mjs && node tests/story.mjs && node tests/grading.mjs && node tests/time.mjs && node --no-warnings tests/screen.mjs && node --no-warnings tests/screen-browser.mjs",
     "norepeat": "node tests/norepeat.mjs",
     "gym3": "node tests/gym3.mjs",
     "gym4": "node tests/gym4.mjs",
@@ -21,6 +21,7 @@
     "all7": "node tests/all7.mjs",
     "tryfirst": "node tests/tryfirst.mjs",
     "story": "node tests/story.mjs",
+    "grading": "node tests/grading.mjs",
     "time": "node tests/time.mjs",
     "screen": "node --no-warnings tests/screen.mjs && node --no-warnings tests/screen-browser.mjs"
   },

@@ -6,7 +6,8 @@
 // Every piece in data.js was written to his level and checked by a separate cold reviewer before it went in.
 // Jonah reads aloud with a parent: one page at a time, big words, a 🔊 button, and 3 tap questions read to him.
 // Progress lives in localStorage `${kid}_reading` (the hub syncs it to app_saves).
-// Points: +10 for finishing with most answers right first try (+5 if fewer), +5 more for a written answer with no flagged mistakes.
+// Points: +10 for finishing with most answers right first try (+5 if fewer), +5 more for a written answer that
+// addresses the question (reading/answers.js, since Dec 27 2026) and has no flagged mistakes.
 (() => {
 const QS = new URLSearchParams(location.search);
 const KID = (QS.get("k") || "eric").toLowerCase().replace(/[^a-z]/g, "") || "eric";
@@ -145,34 +146,42 @@ function quiz() {
 }
 function afterQuiz() { const d = D(), p = byId[d.id]; if (p.write) { d.stage = "write"; save(); return writeView(); } finish(); }
 let JC = null; const jc = () => JC || (JC = import("../shared/jcheck.js").then(() => window.JCHECK).catch(e => { JC = null; throw e; }));
+const fits = (p, t) => { try { return window.READ_ANSWER.check(p, t); } catch (e) { return { ok: true, why: "", missing: [] }; } }; // the checker didn't load: never his fault
+const fitHtml = f => `<div class="fb bad" id="fitMsg"><b>${f.why === "part" ? L("Good start, but part of the question isn't answered yet.", "开头不错，但问题还有一部分没回答。") : f.why === "short" ? L("Most of these words are repeats or come from the question. Say it in your own words.", "大部分词是重复的，或者是从题目里抄的。用自己的话写。") : L("This doesn't answer the question yet.", "这还没有回答问题。")}</b>${f.missing.length ? `<div>${L("Still needed:", "还需要：")}</div><ul class="issues">${f.missing.map(m => `<li>${esc(zh ? m[1] : m[0])}</li>`).join("")}</ul>` : ""}
+    <div>${f.giveup ? `${L("Give it your best try, even if you're not sure.", "不确定也没关系，尽力试一试。")} ` : ""}${f.tip ? `${esc(zh ? f.tip[1] : f.tip[0])} ` : ""}${L("Read the question again, look back at the text, and fix your answer to earn the +5.", "再读一遍问题，回去看看原文，改好回答就能拿到 +5。")}</div></div>`;
 function writeView() {
   const d = D(), p = byId[d.id], min = p.write.min_words || 15;
   app.innerHTML = `${head()}<div class="card"><h2>✍️ ${L("Write your answer", "写下你的回答")}</h2><p class="q" style="font-size:19px">${esc(p.write.prompt)}</p>
     <textarea id="w" spellcheck="false" placeholder="${L("Write in full sentences, in the past tense.", "用完整的句子写，用过去时。")}">${esc(d.write || "")}</textarea>
-    <div class="sub" id="wc"></div><ul class="issues" id="iss"></ul>
+    <div class="sub" id="wc"></div><ul class="issues" id="iss"></ul><div id="fit"></div>
     <details class="look"><summary>📄 ${L("Look back at the text", "回去看原文")}</summary>${storyHtml(p)}</details>
-    <button class="btn go" id="sub" disabled>${L("Done ✓", "完成 ✓")}</button></div>`;
-  const w = document.getElementById("w"), wc = document.getElementById("wc"), iss = document.getElementById("iss"), sub = document.getElementById("sub");
+    <button class="btn go" id="sub" disabled>${L("Done ✓", "完成 ✓")}</button> <button class="btn" id="nob" hidden>${L("Finish without the +5", "不要 +5，直接完成")}</button></div>`;
+  const w = document.getElementById("w"), wc = document.getElementById("wc"), iss = document.getElementById("iss"), sub = document.getElementById("sub"), fitEl = document.getElementById("fit"), nob = document.getElementById("nob");
   let tm = null, last = null;
   const show = () => { const n = words(w.value); wc.textContent = L(`${n} of ${min} words`, `${n} / ${min} 个词`) + (last && last.mistakes ? L(` · ${last.mistakes} thing(s) to fix for the bonus`, ` · 还有 ${last.mistakes} 处要改（改完有奖励分）`) : last && n >= min ? L(" · no mistakes found ⭐", " · 没有发现错误 ⭐") : ""); sub.disabled = n < min; };
   const run = async () => { try { const J = await jc(), v = w.value, r = await J.check(v); if (w.value !== v) return; last = r;
     iss.innerHTML = (r.issues || []).slice(0, 8).map(x => `<li>⚠️ "<b>${esc(v.slice(x.start, x.end))}</b>" ${esc(x.msg || "")}${x.fix ? ` → <b>${esc(Array.isArray(x.fix) ? x.fix[0] : x.fix)}</b>` : ""}</li>`).join(""); show(); } catch (e) { last = null; } };
-  w.oninput = () => { d.write = w.value; save(); last = null; iss.innerHTML = ""; show(); clearTimeout(tm); tm = setTimeout(run, 700); };
+  w.oninput = () => { d.write = w.value; save(); last = null; iss.innerHTML = ""; fitEl.innerHTML = ""; show(); clearTimeout(tm); tm = setTimeout(run, 700); };
   show(); if (w.value) run();
-  sub.onclick = async () => { sub.disabled = true; await run(); d.write = w.value; d.wwords = words(w.value); d.wmist = last ? last.mistakes : null; save(); finish(); };
+  // 🎯 An answer that doesn't address the question comes back to him with what's missing. He can fix it as often as he likes, or finish without the +5.
+  const done = async () => { sub.disabled = nob.disabled = true; await run(); d.write = w.value; d.wwords = words(w.value); d.wmist = last ? last.mistakes : null; d.wok = fits(p, w.value).ok; save(); finish(); };
+  if (d.wtry) nob.hidden = false;
+  sub.onclick = () => { const f = fits(p, w.value); if (f.ok) return done();
+    d.wtry = (d.wtry || 0) + 1; save(); sub.disabled = true; nob.hidden = false; fitEl.innerHTML = fitHtml(f); };
+  nob.onclick = done;
 }
 function finish() {
   const d = D(), p = byId[d.id]; if (d.stage === "done") return doneView();
   d.stage = "done"; d.at = new Date().toISOString(); d.secs = d.act || 0; d.wall = Math.round((Date.now() - d.t0) / 1000); P.read[p.id] = today; save();
   const n = p.questions.length, most = d.first >= Math.ceil(n * 0.6);
   award(`day:${today}`, most ? 10 : 5, `📖 Read "${p.title}" (${d.first}/${n} first try)`, `📖 读完《${p.title}》（一次答对 ${d.first}/${n}）`);
-  if (p.write && d.wwords >= (p.write.min_words || 15) && d.wmist === 0) { d.strong = true; save(); award(`write:${today}`, 5, "📖 Written answer with no mistakes", "📖 书面回答没有错误"); }
+  if (p.write && d.wwords >= (p.write.min_words || 15) && d.wmist === 0 && d.wok !== false) { d.strong = true; save(); award(`write:${today}`, 5, "📖 Written answer: fits the question, no mistakes", "📖 书面回答：切题，没有错误"); }
   doneView();
 }
 function doneView() {
   const d = D(), p = byId[d.id], n = p.questions.length;
   app.innerHTML = `${head()}<div class="card done"><div style="font-size:54px">🎉</div><h2>${L("Today's reading is done!", "今天的阅读完成了！")}</h2>
-    <p style="font-size:20px">${esc(p.title)} · ${L("first try", "一次答对")} <b>${d.first}/${n}</b>${d.strong ? ` · ⭐ ${L("bonus for a clean written answer", "书面回答全对奖励")}` : ""}</p>
+    <p style="font-size:20px">${esc(p.title)} · ${L("first try", "一次答对")} <b>${d.first}/${n}</b>${d.strong ? ` · ⭐ ${L("bonus for a clean answer that fits the question", "回答切题又没有错误的奖励")}` : ""}</p>
     ${d.write ? `<p class="wrote" style="text-align:left">${esc(d.write)}</p>` : ""}
     <p class="sub">${L("Come back tomorrow and pick again.", "明天再来选一篇。")}</p>
     <details class="look" style="text-align:left"><summary>📄 ${L("Read it again", "再读一遍")}</summary>${artHtml(p)}${storyHtml(p)}</details></div>${pastHtml()}`;
@@ -192,7 +201,7 @@ function parent() {
       ${picks.map(x => `<tr><td>${x.t.icon} ${esc(tName(x.t))}</td><td>${x.n}</td><td>${x.left}${x.left <= 1 ? ` ⚠️ ${L("needs more", "需要补充")}` : ""}</td></tr>`).join("")}</table></div>
     <div class="card parent"><b>${L("Last 14 days", "最近 14 天")}</b><table><tr><th>${L("Day", "日期")}</th><th>${L("Piece", "文章")}</th><th>${L("First try", "一次答对")}</th><th>${L("Active min", "专注分钟")}</th>${LITTLE ? "" : `<th>${L("His written answer", "他的书面回答")}</th>`}</tr>
       ${days.length ? days.map(([k, v]) => { const p = byId[v.id] || { title: v.id, questions: [] };
-        return `<tr><td>${k}</td><td>${(tById[v.type] || {}).icon || ""} ${esc(p.title)}${v.stage === "done" ? "" : ` (${L("not finished", "没做完")})`}</td><td>${v.stage === "done" ? `${v.first}/${p.questions.length}` : "—"}</td><td>${Math.round((v.secs || 0) / 60)}</td>${LITTLE ? "" : `<td>${v.write ? `<div class="wrote">${esc(v.write)}</div>${v.wmist ? `<small>${v.wmist} ${L("flagged", "处标记")}</small>` : v.strong ? "⭐" : ""}` : "—"}</td>`}</tr>`; }).join("") : `<tr><td colspan="5">${L("No reading yet.", "还没有阅读记录。")}</td></tr>`}</table></div>`;
+        return `<tr><td>${k}</td><td>${(tById[v.type] || {}).icon || ""} ${esc(p.title)}${v.stage === "done" ? "" : ` (${L("not finished", "没做完")})`}</td><td>${v.stage === "done" ? `${v.first}/${p.questions.length}` : "—"}</td><td>${Math.round((v.secs || 0) / 60)}</td>${LITTLE ? "" : `<td>${v.write ? `<div class="wrote">${esc(v.write)}</div>${v.wok === false ? `<small>🎯 ${L("didn't fully answer the question, no +5", "没有完整回答问题，没有 +5")}</small> ` : ""}${v.wmist ? `<small>${v.wmist} ${L("flagged", "处标记")}</small>` : v.strong ? "⭐" : ""}` : "—"}</td>`}</tr>`; }).join("") : `<tr><td colspan="5">${L("No reading yet.", "还没有阅读记录。")}</td></tr>`}</table></div>`;
 }
 window.__readAudit = { D: () => D() }; // tests/audit.mjs
 home();
