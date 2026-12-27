@@ -53,6 +53,27 @@ const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, "
   const txt = w.document.body.textContent; ok(/Not found yet/.test(txt) && !txt.includes(it2.s), "two misses: it goes on his list, the answer is never shown");
   const t2 = JSON.parse(w.localStorage.getItem("eric_mock")).tests.jan4; ok(t2.fix["1"].found && t2.fix["1"].reason === "slip" && t2.fix["1"].note, "his reason and sentence are saved for parents");
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
+// ---------- Sun Dec 27 test (Bobby Dec 26: "Set it for tomorrow AM"), forms K and L: opens at 3 AM, same rules as Jan 4 ----------
+for (const [kid, form] of [["eric", "K"], ["ellis", "L"]]) { const t0 = Date.parse("2026-12-27T17:00:00Z"), F = M.forms[form], old = { base: { done: true, score: 9 }, retake: { done: true, fixDone: true, score: 9, total: 25, byTopic: {} } }, view = {}; for (let i = 0; i < 25; i++) view[i] = 25000;
+  { const { w } = await open(`mock/index.html?k=${kid}`, { [`${kid}_mock`]: { v: 1, tests: old } }, Date.parse("2026-12-27T10:50:00Z")); ok(!w.document.getElementById("mStart"), `${kid}: before 3 AM on Dec 27 the new test isn't open`); w.close(); }
+  { const { w, errors } = await open(`mock/index.html?k=${kid}`, { [`${kid}_mock`]: { v: 1, tests: old } }, t0); const rule = /can't hand this one in early/.test(w.document.body.textContent); click(w, "#mStart"); await sleep(300);
+    const P = JSON.parse(w.localStorage.getItem(`${kid}_mock`)).tests; ok(P.dec27 && P.dec27.form === form && P.retake.fixDone && w.document.body.textContent.includes(F[0].q), `${kid}: Dec 27 starts form ${form}, earlier results kept`);
+    ok(rule === (kid === "ellis"), `${kid}: ${kid === "ellis" ? "must use the full 40 minutes" : "may hand in early"}`); ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
+  { const { w } = await open(`mock/index.html?k=${kid}`, { [`${kid}_mock`]: { v: 1, tests: { ...old, dec27: { form, startedAt: t0 - (40 * 60000 - 90000), ans: { 0: "A" }, view, first: {}, chg: {}, done: false } } } }, t0); await sleep(400);
+    ok(/2 minutes left: fill in every blank \(24 left\)/.test(w.document.body.textContent) && w.document.getElementById("mFinish").disabled === (kid === "ellis"), `${kid}: 2-minute fill-every-blank warning; hand-in button ${kid === "ellis" ? "off" : "on"}`); w.close(); }
+  { const ans = {}; F.forEach((x, i) => { ans[i] = x.a; }); ans[3] = "ABCDE".replace(F[3].a, "")[0];
+    const { w } = await open(`mock/index.html?k=${kid}`, { [`${kid}_mock`]: { v: 1, tests: { ...old, dec27: { form, startedAt: t0 - 41 * 60000, ans, view, first: {}, chg: {}, done: false } } } }, t0), get = () => JSON.parse(w.localStorage.getItem(`${kid}_mock`)).tests.dec27;
+    ok(get().score === 24 && get().done && !get().fixDone && !w.document.body.textContent.includes(F[3].s), `${kid}: 24/25 scored, the one miss waits to be fixed, no solution shown`);
+    click(w, "[data-r=slip]"); await sleep(400); ok(w.document.body.textContent.includes(F[3].h), `${kid}: one hint`); [...w.document.querySelectorAll(".fixopt")].find(b => b.dataset.j === String("ABCDE".indexOf(F[3].a))).click(); await sleep(50);
+    const ta = w.document.querySelector(".fixnote"); ta.value = "I will read the question two times first"; ta.dispatchEvent(new w.Event("input")); click(w, "#fixNext"); await sleep(50); ok(get().fixDone, `${kid}: fixes done, the hub can open`); w.close(); } }
+// the hub's own lock, run with the real code at different times
+{ const src = fs.readFileSync(path.join(ROOT, "app.js"), "utf8"), a = src.indexOf('const MOCK_KIDS = ['), b = src.indexOf("async function mockGateOk(", a);
+  const at = (iso, tests) => new Function("S", "localStorage", "isKid", "preview", "Date", src.slice(a, b) + "; return { need: mockNeeded('eric'), next: mockNextStart(), cur: (mockCur() || {}).id };")({ mock: [{ kid: "eric", data: { eric_mock: { tests } } }] }, { getItem: () => null }, () => true, false, class extends Date { static now() { return Date.parse(iso); } });
+  const old = { base: { done: true }, retake: { done: true, fixDone: true } };
+  ok(!at("2026-12-27T10:59:00Z", old).need && at("2026-12-27T10:59:00Z", old).next === Date.parse("2026-12-27T11:00:00Z"), "hub: open until 3:00 AM on Dec 27");
+  ok(at("2026-12-27T11:00:01Z", old).need && at("2026-12-28T20:00:00Z", { ...old, dec27: { done: true, startedAt: 1 } }).need, "hub: locked from 3 AM until the test AND the fixes are done");
+  ok(!at("2026-12-28T20:00:00Z", { ...old, dec27: { done: true, fixDone: true } }).need && at("2027-01-04T11:00:01Z", { ...old, dec27: { done: true, fixDone: true } }).need && at("2027-01-04T11:00:01Z", old).cur === "jan4", "hub: then open until Jan 4, which still comes with its own test");
+  const S = M.schedule.map(x => [x.id, x.start, !!x.fix]).join("|"), H = new Function(src.slice(a, src.indexOf("const MOCK_START", a)) + "; return MOCK_TESTS;")().map(x => [x.id, x.start, !!x.fix]).join("|"); ok(S === H, "hub schedule matches the test's own schedule"); }
 // parent view of the same test shows the key and his fixes
 { const jan4 = Date.parse("2027-01-04T18:00:00Z");
   const { w } = await open("mock/index.html?k=ellis&p=1", { ellis_mock: { v: 1, tests: { jan4: { form: "D", startedAt: jan4 - 41 * 60000, ans: { 0: "A" }, view: { 0: 30000 }, first: {}, chg: {}, done: false } } } }, jan4);
