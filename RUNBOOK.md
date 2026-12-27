@@ -54,6 +54,15 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
 - **Jonah's story star:** one button on his page after a story, with his run of days (`storyRun`, `storyKidHtml`). It calls `kid_story_tap()`, which fills his "Read together"
   habit (`jonah-readaloud`) for today, so that habit's usual points and weekly goal apply. A parent sees it on his At a glance card. Undo: "How was today?" on his page.
 
+## Rules added after the Dec 26, 2026 audit (Bobby: "All four"; `tests/account.mjs`, `tests/tryfirst.mjs`)
+- **One page, one account:** all tabs of a browser share one sign-in. A page remembers whose it is (`pageUid`). When another account signs in, `acctSwitched()` closes the open app, sends
+  nothing more, and shows one button that opens the new account. The boy's work stays in localStorage and is saved the next time he signs in there. Ask `stillMe()` before any new kind of save.
+- **Points go to the page's boy:** the hub calls `award_app_points_to(kid, ...)`; -2 means someone else is signed in. An AMC checkpoint is paid only when that boy's own save holds the pass
+  (`private.amc_pass_saved`; -1 otherwise), so `fhAward` saves first. What can't be paid yet waits in `fh_award_pend` (14 days) and is tried again after his next save, in full or not yet (-3).
+- **Wins need real words:** `private.win_ok(text)` decides (everyday words, at most one in five that can't be a word; typos are fine). `win_guard` refuses the rest and a second copy on the same day; `pts_entry`
+  doesn't pay without it. Jonah's wins are buttons and aren't checked. Add words to the list in `win_ok` if a real sentence is refused.
+- **Eric's 10 seconds** (`PR_WAIT`) now also cover his daily exam, weekly test and both rounds of checkpoints. Skipping ahead is allowed; each problem keeps what he has waited.
+
 ## Screen history extension
 - `screen-extension/` is the browser extension; `screen-extension.zip` is the copy the setup page hands out. **Rebuild the zip after any change** (`tests/screen.mjs` fails if they differ):
   `cd screen-extension && rm ../screen-extension.zip && zip -X ../screen-extension.zip manifest.json background.js options.html options.js popup.html popup.js icon*.png`, and raise `version` in `manifest.json`.

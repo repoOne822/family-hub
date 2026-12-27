@@ -53,7 +53,7 @@ begin
   if k is null or k is distinct from p_kid then return -2; end if;
   if coalesce(p_late, false) and not exists (select 1 from public.point_ledger where kid = k and ref = 'app:' || p_app || ':' || p_ref) then
     select * into room from private.award_room(k, p_app);
-    if private.journal_frozen(k) or least(room.cap_left, room.time_left) < p_points then return -3; end if;
+    if private.journal_frozen(k) or room.act = 0 or least(room.cap_left, room.time_left) < p_points then return -3; end if;
   end if;
   return public.award_app_points(p_app, p_ref, p_points, p_label, p_label_zh);
 end $fn$;
