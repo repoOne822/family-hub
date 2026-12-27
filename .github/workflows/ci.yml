@@ -60,6 +60,8 @@ jobs:
         run: node tests/time.mjs
       - name: One page, one account (points and saves never reach the other boy)
         run: node tests/account.mjs
+      - name: Double day (two rounds, nothing repeats, one payment, back to one the next day)
+        run: node tests/double.mjs
       - name: Screen history extension (what it sends, what it leaves out, nothing lost)
         run: node --no-warnings tests/screen.mjs
       - name: Screen history in a real browser (load it, type the code, browse)

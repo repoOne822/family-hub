@@ -12,5 +12,9 @@
   let k0 = null, v0 = ""; // called in loops: remember the answer for the current second
   g.fhDay = ms => { const s = Math.floor((ms == null ? Date.now() : +ms) / 1000); if (s !== k0) { v0 = shifted(s * 1000).toISOString().slice(0, 10); k0 = s; } return v0; };
   g.fhNow = ms => { const u = shifted(ms); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds()); };
+  // ✌️ Days with a double load (Bobby 2026-12-27: "Double Ellis's work for today"): two rounds of that day's AMC set, topic, grammar and reading, and twice
+  // the AMC minutes. Only the dates listed here; every other day is one round. Round 2 is saved beside round 1 under "<date>#2".
+  const TWICE = { ellis: ["2026-12-27"] };
+  g.fhDouble = (kid, d) => (TWICE[kid] || []).includes(d || g.fhDay());
   g.fhHour = () => { const d = new Date(), p = n => String(n).padStart(2, "0"), cal = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; return d.getHours() + (cal > g.fhDay() ? 24 : 0); };
 })(typeof window !== "undefined" ? window : globalThis);
