@@ -131,7 +131,7 @@ async function loadAll() {
 async function upsert(table, row, onConflict) { const { error } = await sb.from(table).upsert(row, onConflict ? { onConflict } : undefined); if (error) throw error; }
 async function del(table, match) { let q = sb.from(table).delete(); for (const [k, v] of Object.entries(match)) q = q.eq(k, v); const { error } = await q; if (error) throw error; }
 async function refresh() { try { await loadAll(); route(); } catch (e) { setStatus(e.message || "Load failed", true); } }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.user) refresh(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.user && stillMe()) refresh(); });
 
 /* ---------------- auth ---------------- */
 let siStage = "landing", siMode = "parent", pMode = (() => { try { return localStorage.getItem("fh_pmode") || "link"; } catch (e) { return "link"; } })();
@@ -192,12 +192,38 @@ async function start() {
   applyStatic();
   const { data } = await sb.auth.getSession();
   S.user = data?.session?.user || null;
-  sb.auth.onAuthStateChange((_e, session) => { const was = !!S.user; S.user = session?.user || null; if (!!S.user !== was) boot(); });
+  sb.auth.onAuthStateChange((_e, session) => { const was = !!S.user; S.user = session?.user || null; if (S.user && pageUid && S.user.id !== pageUid) return acctSwitched(); if (!!S.user !== was) boot(); });
+  ["focus", "storage"].forEach(e => window.addEventListener(e, () => stillMe()));
   boot();
 }
+/*ACCT*/
+/* ---- 👥 One page, one account (Bobby 2026-12-26 "All four"). All tabs of a browser share one sign-in. On Dec 25 and 26 the account changed in another
+   tab while one boy's AMC app was still open: his saves were refused and his checkpoint points went to his brother. A page now remembers whose it is.
+   When someone else signs in, the open app closes, nothing more is sent, and his work stays on this computer until he signs in here again. ---- */
+let pageUid = null, acctGone = false;
+const AUTH_KEY = () => (sb.auth && sb.auth.storageKey) || "sb-iiplawparuxicjyflhzu-auth-token";
+const signedUid = () => { try { const x = JSON.parse(localStorage.getItem(AUTH_KEY()) || "null"); return (x && x.user && x.user.id) || null; } catch (e) { return null; } };
+function stillMe() { // is this page's owner still the one signed in? Asked right before anything is saved or paid
+  if (acctGone) return false; if (!pageUid) return true;
+  const u = signedUid(); if (u && u !== pageUid) { acctSwitched(); return false; }
+  return !!S.user && S.user.id === pageUid; // signed out: nothing is sent, it waits on this computer
+}
+function acctSwitched() {
+  if (acctGone) return; acctGone = true;
+  const zh = lang === "zh", who = isKid() && S.kids[0] ? S.kids[0].name : "", text = [...document.querySelectorAll("#root textarea")].filter(t => t.value.trim() && t.value !== t.defaultValue).map(t => t.value).join("\n\n");
+  try { if (appOpen) appOpen(); } catch (e) {}
+  const ov = document.createElement("div"); ov.className = "amcgate acctgate";
+  ov.innerHTML = `<div class="amcgate-box"><div style="font-size:54px">👋</div><h2>${zh ? "这台电脑换了账号" : "Someone else signed in"}</h2>
+    <p>${zh ? `这个页面是${who ? esc(who) + "的" : "用另一个账号打开的"}，所以先关上了。${who ? "他做的都留在这台电脑上，他下次在这里登录时会保存。" : ""}` : `This page was ${who ? esc(who) + "'s" : "open for another account"}, so it's closed now.${who ? " The work stays on this computer and saves the next time " + esc(who) + " signs in here." : ""}`}</p>
+    ${text ? `<p class="meta">${zh ? "还没保存的文字，请先复制：" : "This writing isn't saved yet, so copy it first:"}</p><textarea readonly rows="6" style="width:100%">${esc(text)}</textarea>` : ""}
+    <div class="amcgate-row"><button class="btn primary" data-x="1">${zh ? "打开现在的账号" : "Open the account that's signed in"}</button></div></div>`;
+  document.body.appendChild(ov); ov.querySelector("[data-x]").onclick = () => location.reload();
+}
+/*/ACCT*/
 async function boot() {
-  if (!S.user) { siStage = "landing"; return renderLanding(); }
+  if (!S.user) { if (!appOpen) pageUid = null; siStage = "landing"; return renderLanding(); } // an app still open keeps its owner
   try { await loadMe(); } catch (e) { S.me = null; }
+  if (acctGone || !S.user) return; pageUid = S.user.id;
   if (!S.me) { $("#root").innerHTML = `<div class="signin"><p>${T().notListed}</p><button class="btn" id="soBtn">${T().signOut}</button></div>`; $("#soBtn").onclick = () => sb.auth.signOut(); return; }
   if (S.me.role === "learner") { // 📖 adult English learner (Abby) has her own page
     // Bobby 2026-11-26: "any link I entered redirects to Abby's page". Only a plain visit goes to her page; a link with #page, or
@@ -2569,7 +2595,7 @@ function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with 
   return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), qk: Object.assign({}, b.qk || {}, a.qk || {}), qn: Object.assign({}, b.qn || {}, a.qn || {}), ...(a.qt || b.qt ? { qt: Object.assign({}, b.qt || {}, a.qt || {}) } : {}), dayPts: Object.assign({}, b.dayPts || {}, a.dayPts || {}), sprint: sp, plan: pl, cp: cps.cp, cp2: cps.cp2, ...(a.method || b.method ? { method: mt } : {}) });
 }
 window.fhMergeAmcP = mergeAmcP;
-let appOpening = false;
+let appOpening = false, appKid = null; // 👥 the boy whose app is open
 async function openApp(url, kid) {
   const cfg = APPS[url]; if (!cfg) return;
   if (appOpening || document.getElementById("appFs")) return; // 🧩 one app at a time (a double tap used to open two copies)
@@ -2587,7 +2613,7 @@ async function openApp0(cfg, url, kid) {
   }
   const bedRead = cfg.id === "reading"; // 📖 Bobby 2026-12-22 "Keep it open": Daily Reading stays open after Jonah's bedtime lock for bedtime read-aloud; it isn't play, so it skips the play budget too
   if (!bedRead && !jrGate(kid)) return; // 🌙 Jonah's bedtime + daily budget applies to every other app
-  const t = T(), mark = `fh_save_${kid}_${cfg.id}`, pre = typeof cfg.prefix === "function" ? cfg.prefix(kid) : cfg.prefix;
+  appKid = kid; const t = T(), mark = `fh_save_${kid}_${cfg.id}`, pre = typeof cfg.prefix === "function" ? cfg.prefix(kid) : cfg.prefix;
   try {
     const { data } = await sb.from("app_saves").select("data,updated_at").eq("kid", kid).eq("app", cfg.id).maybeSingle();
     const localAt = localStorage.getItem(mark) || "";
@@ -2612,7 +2638,7 @@ async function openApp0(cfg, url, kid) {
   }
   let timer = null;
   const push = async () => {
-    timer = null; if (preview) return;
+    timer = null; if (preview) return; if (!stillMe()) { const st = document.querySelector("#appFs .appst"); if (st) st.textContent = "⚠️ " + t.appSaveErr; return; } // 👥 stays on this computer
     const out = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(pre) && !cfg.skip.includes(k) && !(cfg.skipPre || []).some(x => k.startsWith(x))) { try { out[k] = JSON.parse(localStorage.getItem(k)); } catch (e) {} } }
     if (cfg.id === "amc") { const key = `${kid}_amc_progress`; // 🧩 keep answers another device saved meanwhile
       try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "amc").maybeSingle(); const srv = data && data.data ? data.data[key] : null;
@@ -2620,17 +2646,18 @@ async function openApp0(cfg, url, kid) {
     const at = new Date().toISOString();
     const { error } = await sb.from("app_saves").upsert({ kid, app: cfg.id, data: out, updated_at: at });
     const st = document.querySelector("#appFs .appst"); if (st) st.textContent = error ? "⚠️ " + t.appSaveErr : "☁️ " + t.appSaved;
-    if (!error) localStorage.setItem(mark, at);
+    if (!error) { localStorage.setItem(mark, at); if (!acctGone) awardRetry(); }
   };
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
+  window.fhSaveNow = async () => { clearTimeout(timer); await push(); }; // 🏁 a checkpoint is paid only from a saved pass, so save first
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261227gr2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261227ac2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
   const stopTime = appTimeTrack(kid, cfg, fs), stopJr = bedRead ? () => {} : jrTrack(kid, fs);
-  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } if (window.fhStale && !unsavedText()) window.fhUpdateNow(); };
+  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); window.fhSaveNow = null; if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); if (!acctGone) await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (acctGone) return; if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } if (window.fhStale && !unsavedText()) window.fhUpdateNow(); };
   fs.querySelector(".appclose").onclick = () => { if (appOpen) appOpen(); }; // 🐞 a second tap while closing called null
 }
 /* ---- ⏱️ Time per subject (Bobby 2026-11-23; counting redone 2026-12-25 "Please be accurate about boys time on AMC and all other subjects").
@@ -2652,9 +2679,10 @@ function welcomeBack(app, ms) {
     <div class="amcgate-row"><button class="btn primary" data-x="1">${zh ? "▶ 继续" : "▶ Keep going"}</button></div></div>`;
   document.body.appendChild(ov); ov.querySelector("[data-x]").onclick = () => ov.remove();
 }
-const idleSave = (app, kind, startMs, endMs) => { const secs = Math.round((endMs - startMs) / 1000); if (secs < 120 || !isKid()) return;
+const idleSave = (app, kind, startMs, endMs) => { const secs = Math.round((endMs - startMs) / 1000); if (secs < 120 || !isKid() || !stillMe()) return;
   sb.rpc("log_idle", { p_app: app, p_kind: kind, p_start: new Date(startMs).toISOString(), p_secs: secs }).then(r => { if (r.error) console.warn("idle", r.error.message); }); };
-const idlePend = () => { try { if (IDLE.hidAt) localStorage.setItem("fh_idle_pend", JSON.stringify({ app: IDLE.app, kind: "away", start: IDLE.hidAt, end: Date.now() })); else if (IDLE.from) localStorage.setItem("fh_idle_pend", JSON.stringify({ app: IDLE.app, kind: "idle", start: IDLE.from, end: Date.now() })); else localStorage.removeItem("fh_idle_pend"); } catch (e) {} };
+const idleKid = () => (S.me && S.me.kid_id) || (S.kids[0] && S.kids[0].id); // 👥 a stretch left open belongs to the boy it was measured on
+const idlePend = () => { if (acctGone) return; try { const kid = idleKid(); if (IDLE.hidAt) localStorage.setItem("fh_idle_pend", JSON.stringify({ kid, app: IDLE.app, kind: "away", start: IDLE.hidAt, end: Date.now() })); else if (IDLE.from) localStorage.setItem("fh_idle_pend", JSON.stringify({ kid, app: IDLE.app, kind: "idle", start: IDLE.from, end: Date.now() })); else localStorage.removeItem("fh_idle_pend"); } catch (e) {} };
 const idlePoke = () => { const now = Date.now(); if (IDLE.from) { idleSave(IDLE.app, "idle", IDLE.from, now); IDLE.from = null; idlePend(); } IDLE.last = now; };
 const idleSetApp = id => { idlePoke(); IDLE.app = id || "hub"; };
 (() => {
@@ -2668,7 +2696,7 @@ const idleSetApp = id => { idlePoke(); IDLE.app = id || "hub"; };
     if (!document.hidden && !IDLE.from && Date.now() - IDLE.last >= 120000) IDLE.from = IDLE.last;
     if (IDLE.from || IDLE.hidAt) idlePend(); }, 15000);
   // a stretch left open last time (page closed while idle or away): save it now
-  const flushOld = () => { try { const x = JSON.parse(localStorage.getItem("fh_idle_pend") || "null"); if (x && isKid()) { localStorage.removeItem("fh_idle_pend"); idleSave(x.app, x.kind, x.start, x.end); } } catch (e) {} };
+  const flushOld = () => { try { const x = JSON.parse(localStorage.getItem("fh_idle_pend") || "null"); if (x && isKid() && stillMe()) { localStorage.removeItem("fh_idle_pend"); if (!x.kid || x.kid === idleKid()) idleSave(x.app, x.kind, x.start, x.end); } } catch (e) {} };
   setTimeout(flushOld, 8000);
 })();
 function idlePanel(kid) {
@@ -2704,7 +2732,7 @@ function spanClock(gap = 120000) {
 const SPAN_KEY = "fh_spans_pend";
 const spanPend = () => { try { const x = JSON.parse(localStorage.getItem(SPAN_KEY) || "[]"); return Array.isArray(x) ? x.filter(r => r && r.id && Array.isArray(r.spans) && r.at > Date.now() - 6 * 864e5) : []; } catch (e) { return []; } };
 const spanStore = f => { try { const x = f(spanPend()).slice(-600); if (x.length) localStorage.setItem(SPAN_KEY, JSON.stringify(x)); else localStorage.removeItem(SPAN_KEY); } catch (e) {} };
-const spanSend = (app, recs, secs, healed) => { const l = recs.slice(0, 600), ids = new Set(l.map(r => r.id)); // one call for everything that waits
+const spanSend = (app, recs, secs, healed) => { if (!stillMe()) return Promise.reject(new Error("another account")); const l = recs.slice(0, 600), ids = new Set(l.map(r => r.id)); // one call for everything that waits
   return sb.rpc("log_app_spans", { p_app: app, p_secs: secs, p_now: Date.now(), p_spans: l.flatMap(r => r.spans), p_healed: healed || 0 }).then(r => { if (r.error) throw r.error; spanStore(x => x.filter(y => !ids.has(y.id))); return ids; }); };
 async function spanRetry(skip) { // left over from a page that closed; the app that's open sends its own
   if (!isKid() || preview) return; const kid = S.kids[0] && S.kids[0].id, by = {};
@@ -3882,7 +3910,7 @@ function kidRender() {
     const b = e.target.closest("[data-av]"); if (b) saveAv(b.dataset.av);
   };
   if ($("#propBtn")) $("#propBtn").onclick = () => { const v = $("#propIn").value.trim(); if (v) R(async () => { const { error } = await sb.from("goals").insert({ kid: k.id, text: v, status: "proposed", proposed_by_kid: true }); if (error) throw error; }); };
-  if ($("#winForm")) $("#winForm").onsubmit = e => { e.preventDefault(); const v = $("#winIn").value.trim(); if (v && !winOk(v)) { const zh = lang === "zh"; $("#winIn").setCustomValidity(zh ? "用一句话说说你的进步（至少 8 个字）。" : "Tell it in a sentence: at least 5 words about what you did."); $("#winIn").reportValidity(); $("#winIn").oninput = () => $("#winIn").setCustomValidity(""); return; } if (v) R(async () => { const { error } = await sb.from("entries").insert({ kid: k.id, date: today(), cat: "other", tone: "positive", title: v, by_kid: true }); if (error) throw error; }); };
+  if ($("#winForm")) $("#winForm").onsubmit = e => { e.preventDefault(); const v = $("#winIn").value.trim(); if (v && !winOk(v)) { const zh = lang === "zh"; $("#winIn").setCustomValidity(zh ? "用一句话说说你的进步（至少 8 个字）。" : "Tell it in a sentence: at least 5 words about what you did."); $("#winIn").reportValidity(); $("#winIn").oninput = () => $("#winIn").setCustomValidity(""); return; } if (v && !winBusy) R(async () => { winBusy = true; try { const { error } = await sb.from("entries").insert({ kid: k.id, date: today(), cat: "other", tone: "positive", title: v, by_kid: true }); if (error) throw new Error(winSay(error)); } finally { winBusy = false; } }); };
   const jr = jRule(k), zhJ = lang === "zh";
   let jLast = null, jTimer = null;
   const jShow = (n, r) => { const min = (jr ? jr.min : jMin()) || 1, ok = n >= min;
@@ -4006,6 +4034,9 @@ async function habitCheck(kid, r, R) {
 }
 // ⭐ Bobby 11/25: a win is a sentence, not a number ("67"): at least 5 words (or 8 Chinese characters)
 const winOk = v => { const cjk = (v.match(/[\u4e00-\u9fff]/g) || []).length; return cjk >= 8 || v.split(/\s+/).filter(w => /[a-z0-9]/i.test(w)).length + Math.floor(cjk / 2) >= 5; };
+// ⭐ Bobby 2026-12-26 ("All four"): real words only. The database decides (private.win_ok): random letters aren't saved, and the same win counts once a day
+let winBusy = false;
+const winSay = e => { const zh = lang === "zh"; return e.hint === "win_words" ? (zh ? "用真正的词写一句话：你做了什么？（至少 5 个词或 8 个字）" : "Tell it in a sentence with real words: at least 5 words about what you did.") : e.hint === "win_twice" ? (zh ? "这个进步今天已经记过了。" : "You already logged this win today.") : e.message || "Save failed"; };
 /* ---- 🪞 Journal reflection (Bobby 2026-11-25): Ellis's entries were written to exactly the 250-word minimum. The minimum stays, but 3 reflection
    questions (10+ words each) are part of every entry, so the words go into thinking about the day, not padding. Saved at the end of the body. ---- */
 const JREFLECT_Q = [["What did I learn or get better at today?", "今天我学会了什么，或者哪里进步了？"], ["What was hard, and what did I do about it?", "什么事情很难？我是怎么做的？"], ["What will I do differently tomorrow?", "明天我要怎么做得不一样？"]];
@@ -4229,14 +4260,34 @@ window.fhBrainCheck = async (kid, res) => {
   if (error) return { ok: false, msg: error.message };
   (S.brain_checks = S.brain_checks || []).push(data); awardsDirty = true; return { ok: true };
 };
+/*AWARD*/
+// 👥 Bobby 2026-12-26 ("All four"): points go only to the boy the page belongs to (the database checks the name), and an AMC checkpoint is paid only
+// when his own save holds the pass. What can't be paid yet (signed out, no connection, pass not saved) waits here and is tried again after his next save.
+const AWARD_KEY = "fh_award_pend";
+const awardList = () => { try { const x = JSON.parse(localStorage.getItem(AWARD_KEY) || "[]"); return Array.isArray(x) ? x.filter(r => r && r.kid && r.ref && r.at > Date.now() - 14 * 864e5) : []; } catch (e) { return []; } };
+const awardStore = (rec, keep) => { try { const l = awardList().filter(r => !(r.kid === rec.kid && r.app === rec.app && r.ref === rec.ref)); if (keep) l.push(rec); if (l.length) localStorage.setItem(AWARD_KEY, JSON.stringify(l.slice(-100))); else localStorage.removeItem(AWARD_KEY); } catch (e) {} };
+async function awardSend(rec, late) {
+  if (!stillMe()) return awardStore(rec, true);
+  let data = null, error = null; try { ({ data, error } = await sb.rpc("award_app_points_to", { p_kid: rec.kid, p_app: rec.app, p_ref: rec.ref, p_points: rec.points, p_label: rec.label, p_label_zh: rec.label_zh, p_late: !!late })); } catch (e) { error = e; }
+  if (error) return awardStore(rec, error.code !== "P0001"); // P0001: the database says this is no award at all
+  awardStore(rec, data < 0); // below zero: not yet (-1 pass not saved, -2 another account, -3 a late one waits for enough work time today)
+  if (data > 0) { const chip = document.createElement("div"); chip.className = "ptchip"; chip.textContent = `+${data} ⭐`; document.body.appendChild(chip); setTimeout(() => chip.remove(), 2200); awardsDirty = true; }
+}
 window.fhAward = (app, ref, points, label, label_zh) => {
-  if (!isKid() || preview) return;
+  if (!isKid() || preview || !S.kids[0]) return;
+  const rec = { kid: (appOpen && appKid) || S.kids[0].id, app, ref: String(ref), points: Math.round(points), label, label_zh: label_zh || null, at: Date.now() };
   awardQ = awardQ.then(async () => {
-    try { if (window.fhFlushTime) await window.fhFlushTime().catch(() => {});
-      const { data } = await sb.rpc("award_app_points", { p_app: app, p_ref: String(ref), p_points: Math.round(points), p_label: label, p_label_zh: label_zh || null });
-      if (data > 0) { const chip = document.createElement("div"); chip.className = "ptchip"; chip.textContent = `+${data} ⭐`; document.body.appendChild(chip); setTimeout(() => chip.remove(), 2200); awardsDirty = true; } } catch (e) {}
-  });
+    try { if (/^cp(10)?:/.test(rec.ref) && window.fhSaveNow) await window.fhSaveNow(); } catch (e) {}
+    try { if (window.fhFlushTime) await window.fhFlushTime().catch(() => {}); } catch (e) {}
+    await awardSend(rec);
+  }).catch(() => {});
 };
+let awardTried = 0;
+function awardRetry() {
+  if (!isKid() || preview || !S.kids[0] || Date.now() - awardTried < 60000) return; const l = awardList().filter(r => r.kid === S.kids[0].id && r.at < Date.now() - 20000); if (!l.length) return;
+  awardTried = Date.now(); awardQ = awardQ.then(async () => { for (const r of l) await awardSend(r, true); }).catch(() => {});
+}
+/*/AWARD*/
 let awardsDirty = false;
 function kidShopHtml(k) {
   const L = PLL(), p = ptsOf(k.id), items = (S.rewards || []).filter(r => r.active && (!r.kid || r.kid === k.id)).sort((a, b) => a.cost - b.cost || a.sort - b.sort);

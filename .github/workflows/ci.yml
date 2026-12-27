@@ -50,7 +50,7 @@ jobs:
         run: node tests/glance.mjs
       - name: Dec 24 audit (sign rule, fast passes, method lesson, Eric's 10 s)
         run: node tests/all7.mjs
-      - name: Eric's thinking time, and Ellis tries before a hint
+      - name: Eric's thinking time (exams and checkpoints too), and Ellis tries before a hint
         run: node tests/tryfirst.mjs
       - name: Jonah's story star and streak
         run: node tests/story.mjs
@@ -58,6 +58,8 @@ jobs:
         run: node tests/grading.mjs
       - name: Work time counts in full, once, and only while he works
         run: node tests/time.mjs
+      - name: One page, one account (points and saves never reach the other boy)
+        run: node tests/account.mjs
       - name: Screen history extension (what it sends, what it leaves out, nothing lost)
         run: node --no-warnings tests/screen.mjs
       - name: Screen history in a real browser (load it, type the code, browse)

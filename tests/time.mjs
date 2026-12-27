@@ -19,12 +19,12 @@ const spanClock = new Function(code.slice(0, code.indexOf("/*/SPANCLOCK*/")) + "
 const dom = new JSDOM(`<div id="fs"><iframe></iframe></div>`, { url: "https://hub.test/", pretendToBeVisual: true }), W = dom.window;
 let now = Date.parse("2026-12-28T18:00:00Z"), hidden = false, fail = false; const calls = [], timers = [];
 class FakeDate extends Date { static now() { return now; } }
-let focus = true; W.document.hasFocus = () => focus;
+let focus = true, mine = true; W.document.hasFocus = () => focus;
 Object.defineProperty(W.document, "hidden", { get: () => hidden, configurable: true });
 const sb = { rpc: (n, p) => { calls.push({ n, p }); return Promise.resolve(fail ? { error: { message: "offline" } } : {}); } };
-const make = new Function("window", "document", "localStorage", "Date", "sb", "S", "isKid", "preview", "idlePoke", "idleSetApp", "errHook", "setInterval", "clearInterval", "setTimeout", "BroadcastChannel", "IDLE", code + "; return { appTimeTrack, spanPend, spanRetry };");
+const make = new Function("window", "document", "localStorage", "Date", "sb", "S", "isKid", "preview", "idlePoke", "idleSetApp", "errHook", "setInterval", "clearInterval", "setTimeout", "BroadcastChannel", "IDLE", "stillMe", code + "; return { appTimeTrack, spanPend, spanRetry };");
 const chans = []; class BC { constructor() { chans.push(this); } postMessage(d) { chans.filter(c => c !== this && !c.off).forEach(c => c.onmessage({ data: d })); } close() { this.off = true; } }
-const T = make(W, W.document, W.localStorage, FakeDate, sb, { kids: [{ id: "kidx" }] }, () => true, false, () => {}, () => {}, () => {}, (f, ms) => { const t = { f, ms, next: now + ms }; timers.push(t); return t; }, t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); }, () => {}, BC, { app: "hub" });
+const T = make(W, W.document, W.localStorage, FakeDate, sb, { kids: [{ id: "kidx" }] }, () => true, false, () => {}, () => {}, () => {}, (f, ms) => { const t = { f, ms, next: now + ms }; timers.push(t); return t; }, t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); }, () => {}, BC, { app: "hub" }, () => mine);
 const go = async secs => { for (const end = now + secs * 1000; now < end;) { now += 1000; for (const t of [...timers]) if (now >= t.next) { t.next += t.ms; t.f(); } await null; } await new Promise(r => setTimeout(r, 0)); };
 const fs1 = W.document.getElementById("fs"), fr = fs1.querySelector("iframe").contentWindow, tap = w => w.dispatchEvent(new w.Event("click"));
 const sent = app => total(calls.filter(c => c.n === "log_app_spans" && c.p.p_app === app).flatMap(c => c.p.p_spans)), flush = async () => { await W.fhFlushTime(); };
@@ -44,6 +44,7 @@ fr.dispatchEvent(new fr.Event("scroll")); await go(300); const s0 = sent("amc");
 { const s1 = sent("amc"), o = W.document.createElement("div"); W.document.body.append(o); o.innerHTML = "<iframe></iframe>"; const keep = W.fhFlushTime; tap(fr); await flush(); const s2 = sent("amc"), b2 = sent("reading"); await go(130); await flush(); const stop3 = T.appTimeTrack("kidx", { id: "reading" }, o); await go(130); tap(fr); await keep(); const s3 = sent("amc"); focus = false; // a second window is only uncovered and covered again, never touched
   for (let i = 0; i < 5; i++) { await go(60); hidden = true; W.document.dispatchEvent(new W.Event("visibilitychange")); hidden = false; W.document.dispatchEvent(new W.Event("visibilitychange")); tap(fr); } await flush(); await keep(); focus = true; ok(sent("amc") - s3 === 300 && sent("reading") === b2, `a window that is only uncovered counts nothing and doesn't cut the work (${sent("amc") - s3} of 300 s, ${sent("reading") - b2} there)`); stop3(); W.fhFlushTime = keep; }
 { let free; const real = sb.rpc; sb.rpc = () => new Promise(r => { free = r; }); await go(30); tap(fr); const a1 = W.fhFlushTime(); await go(1); let done = false; tap(fr); const a2 = W.fhFlushTime().then(() => { done = true; }); await new Promise(r => setTimeout(r, 5)); ok(!done, "asking again while a save is on its way waits for it"); sb.rpc = real; free({}); await a1; await a2; ok(done, "and then carries on"); }
+{ await flush(); const c0 = calls.length, w0 = T.spanPend().length; mine = false; await go(20); tap(fr); await go(20); tap(fr); await flush(); ok(calls.length === c0 && T.spanPend().length > w0, "another account signed in: his time isn't sent under that name, it waits"); mine = true; await flush(); ok(calls.length === c0 + 1 && !T.spanPend().length, "and goes in when he is back"); }
 stop(); await new Promise(r => setTimeout(r, 0)); ok(!timers.length && W.fhFlushTime === null, "closing the app stops everything");
 
 // 3. the database side of the same rule is in the repo, and nothing writes the old way

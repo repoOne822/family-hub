@@ -22,7 +22,7 @@ const METHOD_DONE = { method: { sumdiff: { done: "2026-12-25", tries: [] } } };
 async function open(q, P, init) {
   const errors = [], vc = new VirtualConsole(), kid = /k=(\w+)/.exec(q)[1]; vc.on("jsdomError", e => { if (!/Could not load|not implemented|Failed to fetch|speechSynthesis|AudioContext|navigation/i.test(String(e.message))) errors.push(String(e.message)); });
   const dom = await JSDOM.fromURL(`${base}/amc/index.html?${q}`, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) {
-    w.__FIXWAIT = 0; w.__PLWAIT = 0; w.__MWAIT = 0; w.__awardLog = []; w.scrollTo = () => {}; w.confirm = () => true; w.__shift = 0;
+    w.__FIXWAIT = 0; w.__PLWAIT = 0; w.__PRWAIT = 0; w.__MWAIT = 0; w.__awardLog = []; w.scrollTo = () => {}; w.confirm = () => true; w.__shift = 0;
     const RD = w.Date, d0 = RD.now(), t0 = RD.parse(DAY + "T20:00:00Z"), now = () => t0 + (RD.now() - d0) + w.__shift; class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } w.Date = FD;
     w.localStorage.setItem(`${kid}_amc_progress`, JSON.stringify(P)); if (init) init(w); } });
   await new Promise(r => dom.window.document.readyState === "complete" ? r() : dom.window.addEventListener("load", r)); await sleep(150);
@@ -46,7 +46,7 @@ const until = async (f, ms = 3000) => { const t = Date.now(); while (!f() && Dat
 // ---------- 2. very fast passes ----------
 for (const kid of ["eric", "ellis"]) for (const [secs, quick] of [[6, true], [14, false]]) {
   const { w, T, $, $$, text } = await open(`k=${kid}`, { ...dayDone, ...METHOD_DONE }); const li = T.LES.findIndex(l => l.id === T.R2[0]);
-  T.r2Start(T.R2[0]); if (quick) ok(/very fast pass waits? until|very fast pass wait/.test(text()), `${kid}: the start page says fast passes wait for a check`);
+  T.r2Start(T.R2[0]); if (quick) ok(kid === "eric" ? /choices open after 10 seconds/.test(text()) : /very fast pass wait/.test(text()), `${kid}: the start page says ${kid === "eric" ? "the choices open after 10 s" : "fast passes wait for a check"}`);
   $("#cpGo").click(); const L = w.__cpList; for (let n = 0; n < 10; n++) { w.__shift += secs * 1000; $$("[data-j]")[L[n].a].click(); }
   ok(/Checkpoint passed/.test(text()) && !!$("#cpQuick") === quick, `${kid}: 10 right at ${secs} s each: ${quick ? "told that the points wait" : "no such line"}`);
   ok(w.__awardLog.some(a => a.ref === `cp:r2:${T.R2[0]}`), `${kid}: the pass still counts and is still sent to the ledger`); w.close(); }
