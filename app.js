@@ -95,6 +95,7 @@ async function loadAll() {
     try { const r = await sb.from("chore_cards").select("*").eq("active", true).order("sort"); S.chore_cards = r.error ? [] : r.data || []; } catch (e) { S.chore_cards = []; } // 🧽 done cards
     try { const r = await sb.from("screen_deductions").select("*").gte("date", daysAgo(14)); S.screen_deductions = r.data || []; } catch (e) { S.screen_deductions = []; } // 📵 screen time taken off
     try { const r = await sb.from("app_saves").select("kid,data").eq("app", "mock"); S.mock = r.data || []; } catch (e) { S.mock = []; } // 📝 AMC 8 practice test
+    await sealedLoad(); // 🔐 the practice test a parent opens
     try { const r = await sb.from("fencing_classes").select("*").gte("date", daysAgo(14)); S.fencing_classes = r.data || []; } catch (e) { S.fencing_classes = []; } // 🤺 his real classes, entered by a parent
     S.metrics.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); S.subjects.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)); return;
   }
@@ -122,6 +123,7 @@ async function loadAll() {
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "grammar"); S.grammar = r.data || []; } catch (e) { S.grammar = []; } // 📐 Grammar Gym
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "reading"); S.reading = r.data || []; } catch (e) { S.reading = []; } // 📖 Daily Reading
   try { const r = await sb.from("app_saves").select("kid,data").eq("app", "mock"); S.mock = r.data || []; } catch (e) { S.mock = []; } // 📝 AMC 8 practice test
+  await sealedLoad(); // 🔐 the practice test a parent opens
   try { const r = await sb.from("brain_checks").select("*").order("taken_at"); S.brain_checks = r.data || []; } catch (e) { S.brain_checks = []; } // 🧠 brain development
   try { const r = await sb.from("brain_signals").select("*").gte("date", daysAgo(180)).order("date"); S.brain_signals = r.data || []; } catch (e) { S.brain_signals = []; }
   try { const r = await sb.from("body_log").select("*").gte("date", daysAgo(120)).order("date"); S.body_log = r.data || []; } catch (e) { S.body_log = []; }
@@ -401,8 +403,9 @@ function glWork(kid, d) {
   const save = (S.app_saves || []).find(a => a.kid === kid && a.app === "amc"), P = (save && save.data && save.data[`${kid}_amc_progress`]) || {};
   const ev = (P.events || []).filter(e => e.ts && fhDay(+e.ts) === d), scored = amcRep(P.events || []).filter(e => e.ts && fhDay(+e.ts) === d && "ok" in e && typeof e.s === "number" && !e.blank && !e.rep && !["read", "ask", "scratch"].includes(e.m));
   const kinds = [["plan", L("Topic and review", "专题和复习")], ["checkpoint", L("Checkpoints", "检测")], ["daily", L("Daily exam", "每日小考")], ["weekly", L("Weekly exam", "每周考试")], ["mixed", L("Mixed set", "混合练习")]], known = ["sprint", ...kinds.map(k => k[0])];
-  const mt = MOCK_KIDS.includes(kid) ? MOCK_TESTS.map(t => mockSave(kid, t.id)).filter(t => t && t.startedAt && fhDay(t.startedAt) === d) : [];
-  mt.forEach(t => add(amc, L("Practice test", "模拟考"), t.done ? of(t.score, t.total || 25) : L("in progress", "进行中"), [[t.startedAt, t.done ? t.startedAt + (t.used || 0) : Date.now()]]));
+  const mt = MOCK_KIDS.includes(kid) ? MOCK_TESTS.map(t => { const x = mockSave(kid, t.id); return x && t.void ? Object.assign({}, x, { void: true }) : x; }).filter(t => t && t.startedAt && fhDay(t.startedAt) === d) : [];
+  const sx = sealedOf(kid), s0 = sx && sx.started_at ? Date.parse(sx.started_at) : 0; if (s0 && fhDay(s0) === d) mt.push({ startedAt: s0, done: sx.done, score: sx.score, total: sx.total, used: +sx.used_ms || 0 });
+  mt.forEach(t => add(amc, t.void ? L("Practice test (not counted)", "模拟考（不算数）") : L("Practice test", "模拟考"), t.done ? of(t.score, t.total || 25) : L("in progress", "进行中"), [[t.startedAt, t.done ? t.startedAt + (t.used || 0) : Date.now()]]));
   rounds(kid, d).forEach(n => { const sp = sprintDay(kid, d, n); if (sp && sp.start) add(amc, L("Contest set", "比赛练习") + (n === 2 ? L(" 2", " 2") : ""), sp.done ? of(sp.score, sp.of) : L("in progress", "进行中"), [[sp.start, sp.done ? sp.start + (sp.used || 0) : Math.min(Date.now(), sp.start + 9e5)]]); });
   const right = l => l.length ? of(l.filter(e => e.ok).length, l.length) : "";
   kinds.forEach(([m, label]) => add(amc, label, right(scored.filter(e => e.m === m)), glAnswers(ev.filter(e => e.m === m), d)));
@@ -495,12 +498,14 @@ function glanceKid(k) {
   // ---- AMC 8 scores
   let amcSec = "";
   if (mk) {
-    const done = MOCK_TESTS.map(t => [t, mockSave(k.id, t.id)]).filter(([, t]) => t && t.done), last = done[done.length - 1], prev = done.slice(0, -1), nx = mockNextStart(), nt = nx ? MOCK_TESTS.find(t => Date.parse(t.start) === nx) : null, tg = nt ? (MOCK_TARGET[nt.id] || {})[k.id] : null;
+    const all = MOCK_TESTS.map(t => [t, mockSave(k.id, t.id)]).filter(([, t]) => t && t.done), done = all.filter(([t]) => !t.void), voided = all.filter(([t]) => t.void), last = done[done.length - 1], prev = done.slice(0, -1), nx = mockNextStart(), nt = nx ? MOCK_TESTS.find(t => Date.parse(t.start) === nx) : null, tg = nt ? (MOCK_TARGET[nt.id] || {})[k.id] : null;
     const A = dtAmcDays(k.id, [...Array(7)].map((_, i) => daysAgo(6 - i))).days.filter(x => x.n), n = A.reduce((a, x) => a + x.n, 0), ok = A.reduce((a, x) => a + x.ok, 0), toGo = dayDiff(d, DT_CONTEST), when = t => glDate(fhDay(t[1].startedAt || Date.parse(t[0].start)), { month: "short", day: "numeric" });
     const weak = last ? Object.entries(last[1].byTopic || {}).filter(([, b]) => b.n && b.r / b.n < 0.5).sort((a, b) => a[1].r / a[1].n - b[1].r / b[1].n).slice(0, 4).map(([t]) => glPlain(amcTopic(t))) : [];
     amcSec = `<section><h4>AMC 8${toGo >= 0 ? `<span>${L(`contest ${glDate(DT_CONTEST)}, ${toGo === 0 ? "today" : `in ${toGo} day${toGo === 1 ? "" : "s"}`}`, `${glDate(DT_CONTEST)}比赛，${toGo === 0 ? "就是今天" : `还有 ${toGo} 天`}`)}</span>` : ""}</h4><div class="glrows">
       ${last ? line(L("Latest practice test", "最近一次模拟考") + ` <small>${when(last)}, ${Math.round((last[1].used || 0) / 60000)} ${min}</small>`, of(last[1].score, last[1].total || 25)) : ""}
       ${prev.length ? line(L("Before that", "之前"), prev.map(p => of(p[1].score, p[1].total || 25)).reverse().join(L(", ", "，"))) : ""}
+      ${voided.map(p => line(L("Not counted", "不算数") + ` <small>${when(p)}</small>`, of(p[1].score, p[1].total || 25), "dim")).join("")}
+      ${sealedParentHtml(k.id)}
       ${nx ? line(L("Next practice test", "下一次模拟考") + (tg ? ` <small>${L(`target ${tg}`, `目标 ${tg}`)}</small>` : ""), glDate(new Date(nx).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))) : ""}
       ${n ? line(L("Right first try, last 7 days", "近 7 天一次答对") + ` <small>${L(`${n} problems`, `${n} 题`)}</small>`, `${Math.round(100 * ok / n)}%`) : ""}</div>
       ${weak.length ? `<p class="glnote">${L("Weakest on the last test", "上次考试的弱项")}: ${esc(weak.join(L(", ", "、")))}.</p>` : ""}
@@ -539,7 +544,7 @@ function viewGlance() {
   const tr = $("#glTrend details"); let drawn = false; tr.ontoggle = () => { if (tr.open && !drawn) { drawn = true; scoresRender(); } };
   if (was) { const now = [...box.querySelectorAll(".glp details")]; if (now.length === was.length) now.forEach((x, i) => { x.open = was[i]; }); }
   box.querySelectorAll("[data-gldt]").forEach(a => a.onclick = () => { dtKid = a.dataset.gldt; });
-  $("#glLang").onclick = toggleLang;
+  $("#glLang").onclick = toggleLang; sealedBind(box);
   $("#glHome").onclick = () => { try { localStorage.setItem("fh_parent_home", isHome ? "today" : "glance"); } catch (e) {} viewGlance(); };
   document.querySelectorAll("[data-kwpre]").forEach(sl => sl.onchange = () => { const p = KW_PRE[+sl.value], kid = sl.dataset.kwpre; if (!p) return; const zh = lang === "zh";
     document.querySelector(`[data-kwt="${kid}"]`).value = p.t; document.querySelector(`[data-kwb="${kid}"]`).value = p.b; });
@@ -1990,13 +1995,15 @@ function viewDaily() {
   const span = (from, to) => { const ds = A.days.filter(x => x.d >= from && x.d <= to && x.n); const n = ds.reduce((a, x) => a + x.n, 0), ok = ds.reduce((a, x) => a + x.ok, 0); return { n, acc: n ? Math.round(ok / n * 100) : null, days: ds.length, med: median(ds.map(x => x.med).filter(v => v != null)) }; };
   const w1 = span(addDays(td, -6), td), w0 = span(addDays(td, -13), addDays(td, -7));
   const arrow = (a, b, goodUp) => a == null || b == null || a === b ? "" : `<small style="color:${(a > b) === goodUp ? "var(--pos)" : "var(--neg)"}"> ${a > b ? "▲" : "▼"} ${L("vs", "对比")} ${b}</small>`;
-  const tests = dtMock(kid), testIds = MOCK_TESTS.map(t => t.id), doneT = testIds.map(id => tests[id]).filter(t => t && t.done);
+  const tests = dtMock(kid), testIds = MOCK_TESTS.map(t => t.id), isVoid = id => !!(MOCK_TESTS.find(m => m.id === id) || {}).void, sx = sealedOf(kid);
+  const doneT = testIds.filter(id => !isVoid(id)).map(id => tests[id]).filter(t => t && t.done).concat(sx && sx.done ? [{ done: true, score: sx.score, total: sx.total, byTopic: sx.by_topic, startedAt: Date.parse(sx.started_at) }] : []).sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
   const lastT = doneT[doneT.length - 1];
   // practice tests
   const tBar = id => { const t = tests[id], start = (MOCK_TESTS.find(m => m.id === id) || {}).start, future = start && Date.parse(start) > Date.now(), lbl = (DT_TESTS[id] || [id, id])[zh ? 1 : 0];
     if (!t || (!t.done && !t.startedAt)) return `<div class="dttest ${future ? "fut" : "miss"}"><span class="dtcol"><i style="height:0"></i></span><b>${future ? "·" : "—"}</b><small>${esc(lbl)}</small><em>${future ? L("coming", "待考") : L("not taken", "未考")}</em></div>`;
     const tot = t.total || 25, sc = t.done ? t.score : null, answered = Object.keys(t.ans || {}).length;
-    return `<div class="dttest" title="${esc(lbl)}: ${sc == null ? L("in progress", "进行中") : sc + "/" + tot} · ${answered} ${L("answered", "已答")} · ${mins((t.used || 0) / 1000)} ${L("min used", "分钟")}${t.reason === "time" ? L(" · time ran out", " · 时间到") : ""}"><span class="dtcol"><i style="height:${sc == null ? 0 : Math.round(sc / tot * 100)}%"></i></span><b>${sc == null ? "…" : sc}<small>/${tot}</small></b><small>${esc(lbl)}</small><em>${answered}/${tot} ${L("answered", "已答")} · ${mins((t.used || 0) / 1000)} ${L("min", "分")}</em></div>`; };
+    return `<div class="dttest ${isVoid(id) ? "void" : ""}" title="${esc(lbl)}: ${sc == null ? L("in progress", "进行中") : sc + "/" + tot} · ${answered} ${L("answered", "已答")} · ${mins((t.used || 0) / 1000)} ${L("min used", "分钟")}${t.reason === "time" ? L(" · time ran out", " · 时间到") : ""}"><span class="dtcol"><i style="height:${sc == null ? 0 : Math.round(sc / tot * 100)}%"></i></span><b>${sc == null ? "…" : sc}<small>/${tot}</small></b><small>${esc(lbl)}</small><em>${isVoid(id) ? L("not counted", "不算数") : `${answered}/${tot} ${L("answered", "已答")} · ${mins((t.used || 0) / 1000)} ${L("min", "分")}`}</em></div>`; };
+  const sBar = sx && sx.started_at ? `<div class="dttest"><span class="dtcol"><i style="height:${sx.done ? Math.round(sx.score / sx.total * 100) : 0}%"></i></span><b>${sx.done ? sx.score : "…"}<small>/${sx.total || 25}</small></b><small>${glDate(fhDay(Date.parse(sx.started_at)), { month: "short", day: "numeric" })}</small><em>${L("new test", "新考试")} · ${sx.answered || 0} ${L("answered", "已答")}</em></div>` : "";
   const tTopics = {}; doneT.forEach(t => Object.entries(t.byTopic || {}).forEach(([k, v]) => { const c = (tTopics[k] = tTopics[k] || { n: 0, r: 0 }); c.n += v.n || 0; c.r += v.r || 0; }));
   // AMC daily chart
   const amcN = A.days.map(x => x.n), amcAcc = A.days.map(x => x.n >= 5 ? Math.round(x.ok / x.n * 100) : null), amcMed = A.days.map(x => x.n >= 5 ? x.med : null);
@@ -2038,7 +2045,7 @@ function viewDaily() {
     <div class="pfk"><b>${w1.med != null ? w1.med + "<small> s</small>" : "—"}</b><span>🐢 ${L("typical seconds per problem", "每题典型用时")}</span></div></div>
 
   <div class="coach"><h4>🏁 ${L("AMC 8 practice tests (25 problems, 40 minutes)", "AMC 8 模拟考（25 题，40 分钟）")}</h4>
-    <div class="dttests">${testIds.map(tBar).join("")}<div class="dttest fut"><span class="dtcol" style="border-color:var(--k1)"><i style="height:0"></i></span><b>🏆</b><small>${L("Jan 23 contest", "1月23日正式比赛")}</small><em>${toContest >= 0 ? L(`in ${toContest} days`, `还有 ${toContest} 天`) : ""}</em></div></div>
+    <div class="dttests">${testIds.map((id, i) => tBar(id) + (id === "dec27" ? sBar : "")).join("")}<div class="dttest fut"><span class="dtcol" style="border-color:var(--k1)"><i style="height:0"></i></span><b>🏆</b><small>${L("Jan 23 contest", "1月23日正式比赛")}</small><em>${toContest >= 0 ? L(`in ${toContest} days`, `还有 ${toContest} 天`) : ""}</em></div></div>
     ${Object.keys(tTopics).length ? `<p class="meta" style="margin-top:10px">${L("Across his finished tests, by topic (right/asked):", "已完成的模拟考按专题（答对/题数）：")} ${Object.entries(tTopics).sort((a, b) => a[1].r / a[1].n - b[1].r / b[1].n).map(([k, v]) => `<span class="dtchip ${v.r / v.n < .5 ? "bad" : v.r / v.n >= .8 ? "good" : ""}">${amcTopic(k)} ${v.r}/${v.n}</span>`).join(" ")}</p>` : ""}</div>
 
   <div class="coach"><h4>🧮 ${L("AMC practice each day", "每天的 AMC 练习")}</h4>
@@ -2428,7 +2435,8 @@ const APPS = { "fencing/": { id: "fencing", prefix: "ellis_", skip: ["ellis_pin"
   "grammar/": { id: "grammar", prefix: kid => `${kid}_grammar`, skip: [], perKid: true, label: { en: "Do today's grammar", zh: "做今天的语法" } },
   "reading/": { id: "reading", prefix: kid => `${kid}_reading`, skip: [], perKid: true, label: { en: "Read today's story", zh: "读今天的故事" } },
   "quest/": { id: "quest", prefix: kid => `${kid}_quest_`, skip: [], perKid: true, label: { en: "Play Realm of Forces", zh: "进入力之境" } },
-  "mock/": { id: "mock", prefix: kid => `${kid}_mock`, skip: [], perKid: true, test: true, label: { en: "Take the AMC 8 practice test", zh: "参加 AMC 8 模拟考试" } } };
+  "mock/": { id: "mock", prefix: kid => `${kid}_mock`, skip: [], perKid: true, test: true, label: { en: "Take the AMC 8 practice test", zh: "参加 AMC 8 模拟考试" } },
+  "sealed/": { id: "mock", prefix: kid => `${kid}_mock`, skip: [], perKid: true, test: true, sealed: true, label: { en: "Take the AMC 8 practice test", zh: "参加 AMC 8 模拟考试" } } };
 // 🤖 Ask Buddy bridge: the AMC app (same-origin iframe) calls window.parent.fhAsk(...) to reach the amc-tutor edge function.
 window.fhAsk = async body => {
   try {
@@ -2448,9 +2456,13 @@ let appOpen = null;
 // 📅 Bobby 2026-12-23 "Build all of it": the same lock again on Mondays Jan 4, 11 and 18 (3 AM PT), and from Jan 4 the hub also
 // waits until he has fixed his mistakes on the test (no answer keys shown). Must match mock/data.js schedule.
 // 📅 Bobby 2026-12-26 9:50 PM "Set it for tomorrow AM": one more on Sun Dec 27, 3 AM PT (forms K/L), same lock. plan: true = his daily topic still counts that day.
-const MOCK_KIDS = ["eric", "ellis"], MOCK_TESTS = [{ id: "base", start: "2026-12-23T11:00:00Z", fix: false }, { id: "retake", start: "2026-12-23T18:54:00Z", fix: true }, { id: "dec27", start: "2026-12-27T11:00:00Z", fix: true, plan: true }, { id: "jan4", start: "2027-01-04T11:00:00Z", fix: true }, { id: "jan11", start: "2027-01-11T11:00:00Z", fix: true }, { id: "jan18", start: "2027-01-18T11:00:00Z", fix: true }];
+const MOCK_KIDS = ["eric", "ellis"], MOCK_TESTS = [{ id: "base", start: "2026-12-23T11:00:00Z", fix: false }, { id: "retake", start: "2026-12-23T18:54:00Z", fix: true }, { id: "dec27", start: "2026-12-27T11:00:00Z", fix: true, plan: true, void: true }, { id: "jan4", start: "2027-01-04T11:00:00Z", fix: true }, { id: "jan11", start: "2027-01-11T11:00:00Z", fix: true }, { id: "jan18", start: "2027-01-18T11:00:00Z", fix: true }];
+// ⛔ void: true = Bobby said it doesn't count (Dec 27, 3:30 PM). His answers stay saved and the hub stays open, but the score isn't used for the
+// latest result, the topics or the contest focus, and wherever parents see it, it says "not counted".
 const MOCK_START = Date.parse(MOCK_TESTS[0].start);
 const MOCK_TARGET = { jan4: { eric: 17, ellis: 11 }, jan11: { eric: 19, ellis: 13 }, jan18: { eric: 21, ellis: 15 } }; // 🎯 Bobby Dec 23 "Make all of it": Honor Roll plan targets (must match mock/data.js)
+// 🔐 the test a parent opens (block below mockGateOk)
+const sealedOf = kid => (S.sealed || []).find(x => x.kid === kid && x.open) || null, sealedNeeded = kid => { const x = sealedOf(kid); return isKid() && !preview && !!x && !(x.done && x.fix_done); };
 const mockCur = () => MOCK_TESTS.filter(x => Date.parse(x.start) <= Date.now()).pop() || null;
 const mockNextStart = () => { const n = MOCK_TESTS.find(x => Date.parse(x.start) > Date.now()); return n ? Date.parse(n.start) : null; };
 function mockSave(kid, tid) { tid = tid || (mockCur() || MOCK_TESTS[0]).id; let P = null; try { P = JSON.parse(localStorage.getItem(`${kid}_mock`) || "null"); } catch (e) {}
@@ -2459,16 +2471,40 @@ function mockSave(kid, tid) { tid = tid || (mockCur() || MOCK_TESTS[0]).id; let 
   return fin(a) ? a : fin(b) ? b : (a && a.done) ? a : (b && b.done) ? b : (a || b || null); }
 const mockOn = kid => MOCK_KIDS.includes(kid) && !!mockCur();
 const mockDone = kid => { const c = mockCur(), t = mockSave(kid); return !!(t && t.done && (!c || !c.fix || t.fixDone)); };
-const mockNeeded = kid => isKid() && !preview && mockOn(kid) && !mockDone(kid);
+const mockNeeded = kid => (isKid() && !preview && mockOn(kid) && !mockDone(kid)) || sealedNeeded(kid);
 async function mockGateOk(cfg, kid) {
-  if (cfg.id === "mock" || !mockNeeded(kid)) return true;
-  try { const { data } = await sb.from("app_saves").select("kid,data").eq("kid", kid).eq("app", "mock").maybeSingle(); if (data) { S.mock = (S.mock || []).filter(x => x.kid !== kid).concat([data]); if (mockDone(kid)) return true; } } catch (e) {}
+  if (cfg.id === "mock") return true;
+  if (isKid() && !preview && MOCK_KIDS.includes(kid)) await sealedLoad(); // 🔐 a parent may have opened a test while his page was up
+  if (!mockNeeded(kid)) return true;
+  try { const { data } = await sb.from("app_saves").select("kid,data").eq("kid", kid).eq("app", "mock").maybeSingle(); if (data) { S.mock = (S.mock || []).filter(x => x.kid !== kid).concat([data]); if (!mockNeeded(kid)) return true; } } catch (e) {}
   const zh = lang === "zh", ov = document.createElement("div"); ov.className = "amcgate";
   ov.innerHTML = `<div class="amcgate-box"><div style="font-size:58px">📝</div><h2>${zh ? "先做 AMC 8 模拟考试！" : "AMC 8 practice test first!"}</h2><p style="font-size:18px">${zh ? "25 道题，40 分钟，一次做完。做完以后，所有功能（包括 AMC 课程）都会打开。" : "25 questions, 40 minutes, one sitting. Everything else, AMC lessons included, opens when you finish."}</p>
     <div class="amcgate-row"><button class="btn primary" data-go="1">📝 ${zh ? "去考试" : "Start the test"}</button><button class="btn" data-x="1">${zh ? "返回" : "Back"}</button></div></div>`;
   document.body.appendChild(ov);
-  ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-go]").onclick = () => { ov.remove(); openApp("mock/", kid); };
+  ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-go]").onclick = () => { ov.remove(); openApp(sealedNeeded(kid) ? "sealed/" : "mock/", kid); };
   return false; }
+/* ---- 🔐 Practice test with the answers on the server (Dec 27: "Regen the test for both boys"). A parent opens it per boy in At a glance; until
+   then the boys see nothing. From then on his hub waits for the test and the fixes, like the other practice tests. Page: sealed/, database
+   functions: supabase/migrations/20261228_sealed_test.sql. No question or answer is in this public code. ---- */
+async function sealedLoad() { try { const r = await sb.rpc("sealed_list"); if (r.error) throw r.error; S.sealed = Array.isArray(r.data) ? r.data : []; } catch (e) { S.sealed = S.sealed || []; } }
+const SEALED_FN = ["sealed_page", "sealed_start", "sealed_save", "sealed_finish", "sealed_fix"];
+window.fhSealed = async (fn, args) => { if (!SEALED_FN.includes(fn)) throw new Error("unknown"); const { data, error } = await sb.rpc(fn, args || {}); if (error) throw new Error(error.message); return data; };
+function sealedParentHtml(kid) { // At a glance → AMC 8
+  const row = (S.sealed || []).find(x => x.kid === kid); if (!row) return "";
+  const zh = lang === "zh", L = (en, z) => zh ? z : en, x = row.open ? row : null, nm = esc(kidName(kid));
+  const st = !x ? L("not open", "未打开") : !x.started_at ? L("open, not started", "已打开，还没开始") : !x.done ? L(`in progress, ${x.answered || 0} answered`, `进行中，已答 ${x.answered || 0} 题`) : `${x.score} / ${x.total}` + (x.fix_done ? "" : L(", fixing mistakes", "，改错中"));
+  return `<div class="glrow"><span>${L("New practice test", "新的模拟考")} <small>${L("answers not on his laptop", "答案不在他的电脑上")}</small></span><b>${st}</b></div>
+    ${x && x.done && x.away_n ? `<p class="glnote">${L(`He left the test page ${x.away_n} time${x.away_n > 1 ? "s" : ""}, ${Math.max(1, Math.round(x.away_s / 60))} min in all.`, `他离开考试页面 ${x.away_n} 次，共约 ${Math.max(1, Math.round(x.away_s / 60))} 分钟。`)}</p>` : ""}
+    ${!x ? `<p class="glnote">${L("Same questions as the paper test, so use one or the other. The paper test with you beside him is the one that counts: with a second device he can still look things up here.", "题目和纸质考试一样，二选一。你在旁边看着做的纸质考试才算数：在这里他仍然可以用别的设备查答案。")}</p>` : ""}
+    <div class="glbtns">${!x ? `<button class="btn sm" data-sealopen="${esc(kid)}">${L(`Open it for ${nm}`, `为 ${nm} 打开`)}</button>` : !x.started_at ? `<button class="btn sm" data-sealclose="${esc(kid)}">${L("Take it back", "收回")}</button>` : `<button class="btn sm" data-app="sealed/" data-appkid="${esc(kid)}">${x.done ? L("Every answer, time and break", "每题答案、用时和离开记录") : L("How it's going", "看进度")}</button>`}</div>`;
+}
+function sealedBind(box) {
+  box.querySelectorAll("[data-sealopen],[data-sealclose]").forEach(b => b.onclick = async () => {
+    const kid = b.dataset.sealopen || b.dataset.sealclose, on = !!b.dataset.sealopen, zh = lang === "zh";
+    if (on && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = zh ? "他的 Hub 会先锁住，做完考试才打开。再点一次确认" : "His hub locks until he finishes it. Tap again to open"; return; }
+    b.disabled = true; const { data, error } = await sb.rpc("sealed_open", { p_kid: kid, p_on: on }); if (error) { b.disabled = false; return setStatus(error.message, true); }
+    S.sealed = Array.isArray(data) ? data : []; setStatus(on ? (zh ? "已打开。" : "Open. He sees it the next time he opens or refreshes his page.") : (zh ? "已收回。" : "Taken back.")); viewGlance(); });
+}
 function mockApplyLock(k) {
   const root = document.querySelector(".kw-layout")?.parentElement; if (!root) return;
   const on = mockNeeded(k.id); root.classList.toggle("mocklocked", on);
@@ -2476,9 +2512,9 @@ function mockApplyLock(k) {
   if (!on && isKid() && !preview && MOCK_KIDS.includes(k.id) && nx && !window.__mockTimer) window.__mockTimer = setTimeout(() => { window.__mockTimer = null; try { kidRender(); } catch (e) {} }, Math.min(2147483000, nx - Date.now() + 1000));
   let bar = document.getElementById("mockLockBar");
   if (!on) { if (bar) bar.remove(); return; }
-  const zh = lang === "zh", t = mockSave(k.id), going = t && !t.done && t.startedAt, fixing = t && t.done && !t.fixDone;
+  const zh = lang === "zh", sl = sealedNeeded(k.id) ? sealedOf(k.id) : null, t = sl ? null : mockSave(k.id), going = sl ? !!sl.started_at && !sl.done : t && !t.done && t.startedAt, fixing = sl ? !!sl.done : t && t.done && !t.fixDone;
   if (!bar) { bar = document.createElement("div"); bar.id = "mockLockBar"; bar.className = "jlockbar mocklockbar"; root.querySelector(".kw-layout").before(bar); }
-  bar.innerHTML = `<div class="jl-ic">📝</div><div><b>${zh ? "先做 AMC 8 模拟考试" : "AMC 8 practice test first"}</b><div>${fixing ? (zh ? "考试交了。现在自己改错题（有提示，没有答案），改完以后其他功能都会打开。" : "Test handed in. Now fix your mistakes yourself (hints, no answers). Everything else opens when that's done.") : going ? (zh ? "你的考试已经开始了，时间还在走。回去做完吧。" : "Your test has started and the clock is running. Go back and finish it.") : (zh ? "25 道题，40 分钟，一次做完，和 1 月 23 日的比赛一样。准备好草稿纸和铅笔。做完以后，其他功能都会打开。" : "25 questions, 40 minutes, one sitting, just like the real contest on January 23. Get scratch paper and a pencil. Everything else opens when you finish.")}</div></div><button type="button" class="btn primary" data-app="mock/" data-appkid="${k.id}">${fixing ? (zh ? "去改错 →" : "Fix my mistakes →") : going ? (zh ? "继续考试 →" : "Back to my test →") : (zh ? "开始 →" : "Start →")}</button>`; }
+  bar.innerHTML = `<div class="jl-ic">📝</div><div><b>${zh ? "先做 AMC 8 模拟考试" : "AMC 8 practice test first"}</b><div>${fixing ? (zh ? "考试交了。现在自己改错题（有提示，没有答案），改完以后其他功能都会打开。" : "Test handed in. Now fix your mistakes yourself (hints, no answers). Everything else opens when that's done.") : going ? (zh ? "你的考试已经开始了，时间还在走。回去做完吧。" : "Your test has started and the clock is running. Go back and finish it.") : (zh ? "25 道题，40 分钟，一次做完，和 1 月 23 日的比赛一样。准备好草稿纸和铅笔。做完以后，其他功能都会打开。" : "25 questions, 40 minutes, one sitting, just like the real contest on January 23. Get scratch paper and a pencil. Everything else opens when you finish.")}</div></div><button type="button" class="btn primary" data-app="${sl ? "sealed/" : "mock/"}" data-appkid="${k.id}">${fixing ? (zh ? "去改错 →" : "Fix my mistakes →") : going ? (zh ? "继续考试 →" : "Back to my test →") : (zh ? "开始 →" : "Start →")}</button>`; }
 /* ---- 🔒 AMC-first: daily active AMC minutes unlock games. Eric: Realm of Forces after 90 min. Ellis: Piste Duel after 60 min
    (enforced inside the fencing app; the hub hands it today's minutes). Parents and previews are never blocked. ---- */
 const AMC_GATE = { eric: { apps: ["quest"], min: 90 } }, AMC_FOR_APP = { ellis: { fencing: 60 } };
@@ -2630,7 +2666,8 @@ async function openApp0(cfg, url, kid) {
   }
   if (cfg.id === "amc") { try { localStorage.setItem(`fh_examq_${kid}`, JSON.stringify((S.weekly_exams || []).filter(e => e.kid === kid).flatMap(e => (e.questions || []).filter(q => String(q.topic || "").startsWith("amc:")).map(q => q.q)))); } catch (e) {} } // 🚫 AMC problems from his $20 exams count as seen in the AMC app
   if (cfg.id === "amc" && MOCK_KIDS.includes(kid)) { // 🎯 contest focus for the AMC app: weak topics from his latest finished practice test
-    try { const ids = MOCK_TESTS.map(x => x.id).reverse(); let w = null; for (const id of ids) { const t = mockSave(kid, id); if (t && t.done && t.weakSeen && t.weakSeen.length) { w = t.weakSeen; break; } }
+    try { const ids = MOCK_TESTS.map(x => x.id).reverse(); let w = null; let at = 0; for (const id of ids) { const t = mockSave(kid, id); if (t && t.done && !(MOCK_TESTS.find(m => m.id === id) || {}).void && t.weakSeen && t.weakSeen.length) { w = t.weakSeen; at = t.startedAt || 0; break; } }
+      const sx = sealedOf(kid); if (sx && sx.done && (sx.weak || []).length && Date.parse(sx.started_at) > at) w = sx.weak;
       if (w) localStorage.setItem(`fh_contest_${kid}`, JSON.stringify({ weak: w, at: Date.now() })); } catch (e) {} }
   if (["amc", "physics"].includes(cfg.id)) { // 🎯 nightly coach difficulty per chapter/unit (not synced back: key has no app prefix)
     try { const { data } = await sb.rpc("my_tuning", { p_app: cfg.id, p_kid: kid }); localStorage.setItem(`fh_tune_${kid}_${cfg.id}`, JSON.stringify(data || {})); } catch (e) {}
@@ -2655,12 +2692,12 @@ async function openApp0(cfg, url, kid) {
   window.addEventListener("storage", onStore);
   window.fhSaveNow = async () => { clearTimeout(timer); await push(); }; // 🏁 a checkpoint is paid only from a saved pass, so save first
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261227db1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261228st1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
   const stopTime = appTimeTrack(kid, cfg, fs), stopJr = bedRead ? () => {} : jrTrack(kid, fs);
-  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); window.fhSaveNow = null; if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); if (!acctGone) await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (acctGone) return; if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } if (window.fhStale && !unsavedText()) window.fhUpdateNow(); };
+  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); window.fhSaveNow = null; if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); if (!acctGone) await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (acctGone) return; if (cfg.sealed) await sealedLoad(); if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } else if (cfg.sealed && document.querySelector(".glp")) { try { viewGlance(); } catch (e) {} } if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } if (window.fhStale && !unsavedText()) window.fhUpdateNow(); };
   fs.querySelector(".appclose").onclick = () => { if (appOpen) appOpen(); }; // 🐞 a second tap while closing called null
 }
 /* ---- ⏱️ Time per subject (Bobby 2026-11-23; counting redone 2026-12-25 "Please be accurate about boys time on AMC and all other subjects").
@@ -4433,7 +4470,7 @@ function kidChallengeHtml(k) {
 /* ----- the exam screen ----- */
 let EXS = null; // {id, attempt, qs, prog, i, kid, wk}
 const loadScript = src => new Promise((res, rej) => { if (document.querySelector(`script[data-src="${src}"]`)) return res(); const s = document.createElement("script"); s.src = src; s.dataset.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-async function examBanks() { const v = "?v=20261227mk2"; await Promise.all(["physics/lessons.js", "quest/gen.js", "amc/lessons.js", "exam/banks.js", "amc/gym.js", "physics/gen.js", "shared/qkeys.js", "mock/data.js"].map(s => loadScript(s + v))); await Promise.all(["amc/gym2.js", "exam/exam.js"].map(s => loadScript(s + v))); }
+async function examBanks() { const v = "?v=20261228st1"; await Promise.all(["physics/lessons.js", "quest/gen.js", "amc/lessons.js", "exam/banks.js", "amc/gym.js", "physics/gen.js", "shared/qkeys.js", "mock/data.js"].map(s => loadScript(s + v))); await Promise.all(["amc/gym2.js", "exam/exam.js"].map(s => loadScript(s + v))); }
 const speak = txt => { try { if (!window.speechSynthesis || !txt) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.rate = .9; u.lang = "en-US"; speechSynthesis.speak(u); } catch (e) {} };
 async function startExam(attempt) {
   const k = S.kids[0], L = CHL(); if (preview) return setStatus(T().previewNoSave);
