@@ -24,7 +24,8 @@ jobs:
         run: node tests/check.mjs
       - name: Smoke test every page
         run: node tests/smoke.mjs
-      - name: Learning-audit fixes (checkpoint, pause, two copies, grammar pace, reading idle)
+      - if: always()
+        name: Learning-audit fixes (checkpoint, pause, two copies, grammar pace, reading idle)
         run: node tests/audit.mjs
       - name: AMC 8 practice test and its lock
         run: node tests/mock.mjs
@@ -68,6 +69,11 @@ jobs:
         run: node --no-warnings tests/screen.mjs
       - name: Screen history in a real browser (load it, type the code, browse)
         run: node --no-warnings tests/screen-browser.mjs
+      - run: node tests/shot.mjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'
