@@ -54,7 +54,8 @@ const $ = s => w.document.querySelector(s), html = () => $("#view").innerHTML, t
 w.viewDaily();
 ok($("#dtTabs .on") && $("#dtTabs .on").textContent === "Ellis", "opens on Ellis");
 ok(/AMC 8 practice tests/.test(txt()) && [...w.document.querySelectorAll(".dttest b")].slice(0, 2).every(b => b.textContent === "9/25"), "both Dec 23 practice tests show 9/25");
-ok(w.document.querySelectorAll(".dttest.fut").length === 4, "Jan 4, 11, 18 and the Jan 23 contest show as coming");
+{ const starts = [...fs.readFileSync(path.join(ROOT, "app.js"), "utf8").match(/MOCK_TESTS = \[.*?\];/)[0].matchAll(/start: "([^"]+)"/g)].map(m => Date.parse(m[1])).filter(t => t > Date.now()).length;
+  ok(starts > 0 && w.document.querySelectorAll(".dttest.fut").length === starts + 1, `the ${starts} tests still ahead and the Jan 23 contest show as coming`); }
 ok(/20\/25 answered · 40 min/.test(txt()) && /25\/25 answered · 24 min/.test(txt()), "answered count and minutes used per test");
 const titlesNow = () => [...w.document.querySelectorAll("title")].map(t => t.textContent).join("\n");
 const titles = [...w.document.querySelectorAll("title")].map(t => t.textContent);
