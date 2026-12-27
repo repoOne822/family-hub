@@ -23,12 +23,14 @@ let P; try { P = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { P = {
 P.days = P.days || {}; P.read = P.read || {};
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
 const today = fhDay();
+// ✌️ Double day (shared/day.js fhDouble): a second piece after the first. Saved in P.days["<date>#2"]. No second award, and the page says so.
+const DBL = !PARENT && fhDouble(KID, today); let K = DBL && P.days[today] && P.days[today].stage === "done" ? today + "#2" : today; const PAYS = () => K === today;
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const award = (ref, pts, label, lz) => { try { if (window.parent !== window && window.parent.fhAward) window.parent.fhAward("reading", ref, pts, label, lz); } catch (e) {} };
 const TYPES = BK.types, PIECES = BK.pieces, byId = Object.fromEntries(PIECES.map(p => [p.id, p])), tById = Object.fromEntries(TYPES.map(t => [t.id, t]));
 const tName = t => zh ? t.zh : t.t;
 const words = s => (String(s || "").match(/[A-Za-z0-9’']+/g) || []).length;
-const D = () => P.days[today];
+const D = () => P.days[K];
 // ⏱️ Active-time clock (learning audit 2026-12-23, Bobby "All 5": the reading timer counted idle time, so readSecs ran into hours).
 // A second counts only while this page is on screen AND he touched, scrolled, clicked or typed in the last 90 s (the hub's own rule).
 // readSecs and secs are active seconds now; the old wall-clock numbers are kept as readWall and wall.
@@ -48,7 +50,7 @@ const say = t => { t = String(t || "").replace(/\.\.\./g, ", blank"); if (HV && 
 // ---------- which types he can pick today ----------
 const nextPiece = tid => PIECES.find(p => p.type === tid && !P.read[p.id]);
 function restingType() {
-  const done = Object.entries(P.days).filter(([k, v]) => v && v.stage === "done" && k !== today).sort((a, b) => a[0].localeCompare(b[0])).slice(-3).map(([, v]) => v.type);
+  const done = Object.entries(P.days).filter(([k, v]) => v && v.stage === "done" && k < today).sort((a, b) => a[0].localeCompare(b[0])).slice(-3).map(([, v]) => v.type);
   if (done.length < 3 || !done.every(t => t === done[0])) return null;
   const others = TYPES.some(t => t.id !== done[0] && nextPiece(t.id));
   return others ? done[0] : null;
@@ -74,15 +76,15 @@ function picker() {
     return `<button class="type" data-t="${t.id}" ${off ? "disabled" : ""}><span class="ic">${t.icon}</span><b>${esc(tName(t))}</b>${p && !resting ? `<span>${esc(p.title)}</span>` : ""}<small>${esc(foot)}</small></button>`;
   }).join("");
   const none = TYPES.every(t => !nextPiece(t.id));
-  app.innerHTML = `${head()}<div class="card"><h2>${LITTLE ? L("Pick a story!", "选一个故事！") : L("What do you want to read today?", "今天想读什么？")}</h2>
-    <div class="sub">${LITTLE ? L("Tap a picture. Read it with Mom or Dad.", "点一个。和爸爸妈妈一起读。") : L("Pick a type. You'll read one piece, answer 5 questions and write a short answer.", "选一个类型。读一篇，答 5 道题，再写一段简短的回答。")}</div>
+  app.innerHTML = `${head()}<div class="card"><h2>${LITTLE ? L("Pick a story!", "选一个故事！") : PAYS() ? L("What do you want to read today?", "今天想读什么？") : L("Round 2: pick your second piece", "第 2 轮：再选一篇")}</h2>
+    <div class="sub">${LITTLE ? L("Tap a picture. Read it with Mom or Dad.", "点一个。和爸爸妈妈一起读。") : !PAYS() ? L("One new piece, 5 questions and a short answer. Today's reading points came from round 1.", "一篇新文章，5 道题，再写一段简短的回答。今天的阅读积分已经在第 1 轮算过了。") : L("Pick a type. You'll read one piece, answer 5 questions and write a short answer.", "选一个类型。读一篇，答 5 道题，再写一段简短的回答。")}</div>
     ${none ? `<p class="fb good">🎉 ${L("You've read every piece we have. New ones are coming soon!", "所有文章都读完了！新的很快就来。")}</p>` : `<div class="types">${cards}</div>`}</div>${pastHtml()}`;
   app.querySelectorAll(".type:not([disabled])").forEach(b => b.onclick = () => start(b.dataset.t));
   if (LITTLE) say("Pick a story!");
 }
 function start(tid) {
   const p = nextPiece(tid); if (!p) return picker();
-  P.days[today] = { id: p.id, type: tid, stage: "read", t0: Date.now(), rs: Date.now(), page: 0, qi: 0, ans: {}, first: 0, again: [], write: "" };
+  P.days[K] = { id: p.id, type: tid, stage: "read", t0: Date.now(), rs: Date.now(), page: 0, qi: 0, ans: {}, first: 0, again: [], write: "" };
   save(); readView();
 }
 const artHtml = p => p.art ? `<div class="art" role="img" aria-label="${esc(p.art_alt || p.title)}">${p.art}</div>` : "";
@@ -148,17 +150,17 @@ function afterQuiz() { const d = D(), p = byId[d.id]; if (p.write) { d.stage = "
 let JC = null; const jc = () => JC || (JC = import("../shared/jcheck.js").then(() => window.JCHECK).catch(e => { JC = null; throw e; }));
 const fits = (p, t) => { try { return window.READ_ANSWER.check(p, t); } catch (e) { return { ok: true, why: "", missing: [] }; } }; // the checker didn't load: never his fault
 const fitHtml = f => `<div class="fb bad" id="fitMsg"><b>${f.why === "part" ? L("Good start, but part of the question isn't answered yet.", "开头不错，但问题还有一部分没回答。") : f.why === "short" ? L("Most of these words are repeats or come from the question. Say it in your own words.", "大部分词是重复的，或者是从题目里抄的。用自己的话写。") : L("This doesn't answer the question yet.", "这还没有回答问题。")}</b>${f.missing.length ? `<div>${L("Still needed:", "还需要：")}</div><ul class="issues">${f.missing.map(m => `<li>${esc(zh ? m[1] : m[0])}</li>`).join("")}</ul>` : ""}
-    <div>${f.giveup ? `${L("Give it your best try, even if you're not sure.", "不确定也没关系，尽力试一试。")} ` : ""}${f.tip ? `${esc(zh ? f.tip[1] : f.tip[0])} ` : ""}${L("Read the question again, look back at the text, and fix your answer to earn the +5.", "再读一遍问题，回去看看原文，改好回答就能拿到 +5。")}</div></div>`;
+    <div>${f.giveup ? `${L("Give it your best try, even if you're not sure.", "不确定也没关系，尽力试一试。")} ` : ""}${f.tip ? `${esc(zh ? f.tip[1] : f.tip[0])} ` : ""}${PAYS() ? L("Read the question again, look back at the text, and fix your answer to earn the +5.", "再读一遍问题，回去看看原文，改好回答就能拿到 +5。") : L("Read the question again, look back at the text, and fix your answer.", "再读一遍问题，回去看看原文，把回答改好。")}</div></div>`;
 function writeView() {
   const d = D(), p = byId[d.id], min = p.write.min_words || 15;
   app.innerHTML = `${head()}<div class="card"><h2>✍️ ${L("Write your answer", "写下你的回答")}</h2><p class="q" style="font-size:19px">${esc(p.write.prompt)}</p>
     <textarea id="w" spellcheck="false" placeholder="${L("Write in full sentences, in the past tense.", "用完整的句子写，用过去时。")}">${esc(d.write || "")}</textarea>
     <div class="sub" id="wc"></div><ul class="issues" id="iss"></ul><div id="fit"></div>
     <details class="look"><summary>📄 ${L("Look back at the text", "回去看原文")}</summary>${storyHtml(p)}</details>
-    <button class="btn go" id="sub" disabled>${L("Done ✓", "完成 ✓")}</button> <button class="btn" id="nob" hidden>${L("Finish without the +5", "不要 +5，直接完成")}</button></div>`;
+    <button class="btn go" id="sub" disabled>${L("Done ✓", "完成 ✓")}</button> <button class="btn" id="nob" hidden>${PAYS() ? L("Finish without the +5", "不要 +5，直接完成") : L("Finish anyway", "直接完成")}</button></div>`;
   const w = document.getElementById("w"), wc = document.getElementById("wc"), iss = document.getElementById("iss"), sub = document.getElementById("sub"), fitEl = document.getElementById("fit"), nob = document.getElementById("nob");
   let tm = null, last = null;
-  const show = () => { const n = words(w.value); wc.textContent = L(`${n} of ${min} words`, `${n} / ${min} 个词`) + (last && last.mistakes ? L(` · ${last.mistakes} thing(s) to fix for the bonus`, ` · 还有 ${last.mistakes} 处要改（改完有奖励分）`) : last && n >= min ? L(" · no mistakes found ⭐", " · 没有发现错误 ⭐") : ""); sub.disabled = n < min; };
+  const show = () => { const n = words(w.value); wc.textContent = L(`${n} of ${min} words`, `${n} / ${min} 个词`) + (last && last.mistakes ? PAYS() ? L(` · ${last.mistakes} thing(s) to fix for the bonus`, ` · 还有 ${last.mistakes} 处要改（改完有奖励分）`) : L(` · ${last.mistakes} thing(s) to fix`, ` · 还有 ${last.mistakes} 处要改`) : last && n >= min ? L(" · no mistakes found ⭐", " · 没有发现错误 ⭐") : ""); sub.disabled = n < min; };
   const run = async () => { try { const J = await jc(), v = w.value, r = await J.check(v); if (w.value !== v) return; last = r;
     iss.innerHTML = (r.issues || []).slice(0, 8).map(x => `<li>⚠️ "<b>${esc(v.slice(x.start, x.end))}</b>" ${esc(x.msg || "")}${x.fix ? ` → <b>${esc(Array.isArray(x.fix) ? x.fix[0] : x.fix)}</b>` : ""}</li>`).join(""); show(); } catch (e) { last = null; } };
   w.oninput = () => { d.write = w.value; save(); last = null; iss.innerHTML = ""; fitEl.innerHTML = ""; show(); clearTimeout(tm); tm = setTimeout(run, 700); };
@@ -174,24 +176,26 @@ function finish() {
   const d = D(), p = byId[d.id]; if (d.stage === "done") return doneView();
   d.stage = "done"; d.at = new Date().toISOString(); d.secs = d.act || 0; d.wall = Math.round((Date.now() - d.t0) / 1000); P.read[p.id] = today; save();
   const n = p.questions.length, most = d.first >= Math.ceil(n * 0.6);
+  if (!PAYS()) return doneView();
   award(`day:${today}`, most ? 10 : 5, `📖 Read "${p.title}" (${d.first}/${n} first try)`, `📖 读完《${p.title}》（一次答对 ${d.first}/${n}）`);
   if (p.write && d.wwords >= (p.write.min_words || 15) && d.wmist === 0 && d.wok !== false) { d.strong = true; save(); award(`write:${today}`, 5, "📖 Written answer: fits the question, no mistakes", "📖 书面回答：切题，没有错误"); }
   doneView();
 }
 function doneView() {
   const d = D(), p = byId[d.id], n = p.questions.length;
-  app.innerHTML = `${head()}<div class="card done"><div style="font-size:54px">🎉</div><h2>${L("Today's reading is done!", "今天的阅读完成了！")}</h2>
+  app.innerHTML = `${head()}<div class="card done"><div style="font-size:54px">🎉</div><h2>${DBL && PAYS() ? L("Round 1 of 2 is done!", "第 1 轮完成了，共 2 轮！") : L("Today's reading is done!", "今天的阅读完成了！")}</h2>
     <p style="font-size:20px">${esc(p.title)} · ${L("first try", "一次答对")} <b>${d.first}/${n}</b>${d.strong ? ` · ⭐ ${L("bonus for a clean answer that fits the question", "回答切题又没有错误的奖励")}` : ""}</p>
     ${d.write ? `<p class="wrote" style="text-align:left">${esc(d.write)}</p>` : ""}
-    <p class="sub">${L("Come back tomorrow and pick again.", "明天再来选一篇。")}</p>
+    ${DBL && PAYS() ? `<button class="btn go" id="r2">${L("Round 2: pick a second piece →", "第 2 轮：再选一篇 →")}</button>` : `<p class="sub">${L("Come back tomorrow and pick again.", "明天再来选一篇。")}</p>`}
     <details class="look" style="text-align:left"><summary>📄 ${L("Read it again", "再读一遍")}</summary>${artHtml(p)}${storyHtml(p)}</details></div>${pastHtml()}`;
+  const r2 = document.getElementById("r2"); if (r2) r2.onclick = () => { K = today + "#2"; window.scrollTo(0, 0); home(); };
   if (LITTLE) say("Great reading!");
 }
 function pastHtml() {
-  const days = Object.entries(P.days).filter(([k]) => k !== today).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7).reverse();
+  const days = Object.entries(P.days).filter(([k]) => k < today).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7).reverse();
   if (!days.length) return "";
   return `<div class="card"><b>${L("Your last reading days", "最近的阅读")}</b><div class="dots">${days.map(([k, v]) => { const t = tById[v.type] || {};
-    return `<span class="dot ${v.stage === "done" ? "" : "no"}" title="${esc((byId[v.id] || {}).title || "")}">${t.icon || ""} ${v.stage === "done" ? `${v.first}/${(byId[v.id] || { questions: [] }).questions.length}` : "—"}<small>${new Date(k + "T12:00").toLocaleDateString(zh ? "zh-CN" : "en-US", { weekday: "short" })}</small></span>`; }).join("")}</div></div>`;
+    return `<span class="dot ${v.stage === "done" ? "" : "no"}" title="${esc((byId[v.id] || {}).title || "")}">${t.icon || ""} ${v.stage === "done" ? `${v.first}/${(byId[v.id] || { questions: [] }).questions.length}` : "—"}<small>${new Date(k.slice(0, 10) + "T12:00").toLocaleDateString(zh ? "zh-CN" : "en-US", { weekday: "short" })}</small></span>`; }).join("")}</div></div>`;
 }
 function parent() {
   const days = Object.entries(P.days).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14);
@@ -201,8 +205,8 @@ function parent() {
       ${picks.map(x => `<tr><td>${x.t.icon} ${esc(tName(x.t))}</td><td>${x.n}</td><td>${x.left}${x.left <= 1 ? ` ⚠️ ${L("needs more", "需要补充")}` : ""}</td></tr>`).join("")}</table></div>
     <div class="card parent"><b>${L("Last 14 days", "最近 14 天")}</b><table><tr><th>${L("Day", "日期")}</th><th>${L("Piece", "文章")}</th><th>${L("First try", "一次答对")}</th><th>${L("Active min", "专注分钟")}</th>${LITTLE ? "" : `<th>${L("His written answer", "他的书面回答")}</th>`}</tr>
       ${days.length ? days.map(([k, v]) => { const p = byId[v.id] || { title: v.id, questions: [] };
-        return `<tr><td>${k}</td><td>${(tById[v.type] || {}).icon || ""} ${esc(p.title)}${v.stage === "done" ? "" : ` (${L("not finished", "没做完")})`}</td><td>${v.stage === "done" ? `${v.first}/${p.questions.length}` : "—"}</td><td>${Math.round((v.secs || 0) / 60)}</td>${LITTLE ? "" : `<td>${v.write ? `<div class="wrote">${esc(v.write)}</div>${v.wok === false ? `<small>🎯 ${L("didn't fully answer the question, no +5", "没有完整回答问题，没有 +5")}</small> ` : ""}${v.wmist ? `<small>${v.wmist} ${L("flagged", "处标记")}</small>` : v.strong ? "⭐" : ""}` : "—"}</td>`}</tr>`; }).join("") : `<tr><td colspan="5">${L("No reading yet.", "还没有阅读记录。")}</td></tr>`}</table></div>`;
+        return `<tr><td>${k.replace("#2", " · 2")}</td><td>${(tById[v.type] || {}).icon || ""} ${esc(p.title)}${v.stage === "done" ? "" : ` (${L("not finished", "没做完")})`}</td><td>${v.stage === "done" ? `${v.first}/${p.questions.length}` : "—"}</td><td>${Math.round((v.secs || 0) / 60)}</td>${LITTLE ? "" : `<td>${v.write ? `<div class="wrote">${esc(v.write)}</div>${v.wok === false ? `<small>🎯 ${L("didn't fully answer the question, no +5", "没有完整回答问题，没有 +5")}</small> ` : ""}${v.wmist ? `<small>${v.wmist} ${L("flagged", "处标记")}</small>` : v.strong ? "⭐" : ""}` : "—"}</td>`}</tr>`; }).join("") : `<tr><td colspan="5">${L("No reading yet.", "还没有阅读记录。")}</td></tr>`}</table></div>`;
 }
-window.__readAudit = { D: () => D() }; // tests/audit.mjs
+window.__readAudit = { D: () => D(), finish: () => finish() }; // tests/audit.mjs
 home();
 })();

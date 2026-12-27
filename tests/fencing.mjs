@@ -14,7 +14,8 @@ const w = new JSDOM(`<div id="status"></div><div id="view"></div>`, { runScripts
 w.S = { kids: [{ id: "eric", name: "Eric", weekly_goal: 600 }, { id: "ellis", name: "Ellis", weekly_goal: 500 }, { id: "jonah", name: "Jonah" }],
   app_time: [{ kid: "ellis", date: td, app: "amc", secs: 3000 }, { kid: "ellis", date: td, app: "fencing", secs: 900 }, { kid: "eric", date: td, app: "amc", secs: 6000 }], fencing_classes: [] };
 w.calls = [];
-w.eval([fs.readFileSync(path.join(ROOT, "shared/day.js"), "utf8"),
+w.eval([fs.readFileSync(path.join(ROOT, "shared/day.js"), "utf8"), "window.fhDouble = () => false;", // this test runs on the real date, which can be a double day (tests/double.mjs checks those)
+ 
   "let lang = 'en', preview = null, kidRole = false; let S = window.S; let lockedRole = false; const isKid = () => kidRole, isLocked = () => lockedRole; const T = () => ({ del: 'Delete', confirm: 'Sure?' });",
   line("const $ = s =>"), line("const esc = s =>"), line("const today = () =>"), line("const addDays = (s, n) =>"), line("const daysAgo = n =>"), line("const fmtDate = s =>"), line("function setStatus("), line("const hm = s =>"), line("const kidName = id =>"), line("const mondayOf = "),
   // stand-ins for parts of the card this test isn't about

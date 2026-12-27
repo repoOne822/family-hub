@@ -21,6 +21,9 @@ let P; try { P = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { P = {
 P.sk = P.sk || {}; P.seen = P.seen || {}; P.days = P.days || {};
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
 const today = fhDay();
+// ✌️ Double day (shared/day.js fhDouble): a second round of 10 after the first. Saved in P.days["<date>#2"]; every question is one he has never had. No second award.
+const DBL = !PARENT && fhDouble(KID, today); let K = DBL && P.days[today] && P.days[today].done ? today + "#2" : today;
+const rName = () => DBL ? ` · ${K === today ? L("round 1 of 2", "第 1 轮，共 2 轮") : L("round 2 of 2", "第 2 轮，共 2 轮")}` : "";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const award = (ref, pts, label, lz) => { try { if (window.parent !== window && window.parent.fhAward) window.parent.fhAward("grammar", ref, pts, label, lz); } catch (e) {} };
@@ -52,6 +55,11 @@ function buildSet() {
   const cur = curSkill(), curIds = Object.keys(ITEMS).filter(id => ITEMS[id].sk === cur.id);
   const doneSk = SK.filter(s => skSt(s.id).passed && s.id !== cur.id).map(s => s.id);
   const revIds = Object.keys(ITEMS).filter(id => doneSk.includes(ITEMS[id].sk));
+  if (K !== today) { // ✌️ round 2: only questions he has never had, from today's skill first, then passed skills, then the next ones
+    const fresh = f => shuffle(Object.keys(ITEMS).filter(id => f(ITEMS[id].sk) && !P.seen[id])), pool = [...fresh(s => s === cur.id), ...fresh(s => doneSk.includes(s)), ...SK.filter(s => s.id !== cur.id && !doneSk.includes(s.id)).flatMap(s => fresh(x => x === s.id))].map(id => ITEMS[id]);
+    const take = (n, cond) => { const o = []; for (let i = 0; i < pool.length && o.length < n;) if (!cond || cond(pool[i])) o.push(pool.splice(i, 1)[0]); else i++; return o; };
+    const f2 = take(N_FIND, it => it.blank), q = shuffle(take(N_SKILL + N_REV)).map(x => ({ id: x.id, mode: "mc" })).concat(f2.map(x => ({ id: x.id, mode: "find" })));
+    if (q.length === N_SKILL + N_FIND + N_REV) return { skill: cur.id, q, i: 0, again: [], first: 0, right: {}, misses: 0, fast: 0, t0: Date.now(), secs: 0, done: false }; }
   const main = pickFrom(curIds, N_SKILL);
   const used = new Set(main.map(x => x.id));
   // find-the-mistake: from passed skills first (he should catch these in his own writing), else today's skill
@@ -63,8 +71,8 @@ function buildSet() {
   const q = shuffle(main.map(x => ({ id: x.id, mode: "mc" })).concat(rev.map(x => ({ id: x.id, mode: "mc", rev: 1 })))).concat(find.map(x => ({ id: x.id, mode: "find" })));
   return { skill: cur.id, q, i: 0, again: [], first: 0, right: {}, misses: 0, fast: 0, t0: Date.now(), secs: 0, done: false };
 }
-const D = () => P.days[today];
-function ensureDay() { if (!D() || !D().q || !D().q.length) { P.days[today] = buildSet(); save(); } return D(); }
+const D = () => P.days[K];
+function ensureDay() { if (!D() || !D().q || !D().q.length) { P.days[K] = buildSet(); save(); } return D(); }
 
 // ---------- views ----------
 const head = () => { const d = D(), cur = d ? skById[d.skill] : curSkill(), nPass = SK.filter(s => skSt(s.id).passed).length;
@@ -77,20 +85,20 @@ function viewHome() {
   if (d && d.done) return viewDone();
   const cur = d ? skById[d.skill] : curSkill(), started = d && d.i > 0;
   app.innerHTML = `${head()}
-    <div class="card"><div class="must">✅ ${L("Required every day · about 10 minutes", "每天必做 · 约 10 分钟")}</div>
+    <div class="card"><div class="must">✅ ${L("Required every day · about 10 minutes", "每天必做 · 约 10 分钟")}${rName()}</div>
       <h2>${esc(cur.t)}</h2>
       <p class="rule">${esc(cur.rule)}</p>${zh && cur.rule_zh ? `<p class="rule zh">${esc(cur.rule_zh)}</p>` : ""}
       <div class="exs">${cur.ex.map(x => `<div class="ex">✓ ${esc(x)}</div>`).join("")}
         <div class="ex oops">✗ <s>${esc(cur.oops[0])}</s><br>✓ ${esc(cur.oops[1])}</div></div>
-      <p class="sub">${L("10 questions: 6 on this skill, 2 \"find the mistake\" sentences and 2 review questions. If you miss one, read why; it comes back at the end.", "10 道题：6 道今天的技能、2 道“找错误”、2 道复习。做错了先看原因，这道题最后会再出现。")}</p>
+      <p class="sub">${K !== today ? L("10 new questions, 2 of them \"find the mistake\" sentences. If you miss one, read why; it comes back at the end.", "10 道新题，其中 2 道“找错误”。做错了先看原因，这道题最后会再出现。") : L("10 questions: 6 on this skill, 2 \"find the mistake\" sentences and 2 review questions. If you miss one, read why; it comes back at the end.", "10 道题：6 道今天的技能、2 道“找错误”、2 道复习。做错了先看原因，这道题最后会再出现。")}</p>
       <button class="btn go" id="go">${started ? L(`▶ Keep going (${d.i}/${d.q.length + d.again.length})`, `▶ 继续（${d.i}/${d.q.length + d.again.length}）`) : L("▶ Start today's 10", "▶ 开始今天的 10 题")}</button></div>
     ${pastHtml()}`;
   document.getElementById("go").onclick = () => { ensureDay(); viewQ(); };
 }
 function pastHtml() {
-  const days = Object.entries(P.days).filter(([k]) => k !== today).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7);
+  const days = Object.entries(P.days).filter(([k]) => k < today).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7);
   if (!days.length) return "";
-  return `<div class="card"><b>${L("Your last days", "最近几天")}</b><div class="dots">${days.reverse().map(([k, v]) => `<span class="dot ${v.done ? "ok" : "no"}" title="${k}">${v.done ? `${v.first}/${v.q.length}` : "—"}<small>${new Date(k + "T12:00").toLocaleDateString(zh ? "zh-CN" : "en-US", { weekday: "short" })}</small></span>`).join("")}</div></div>`;
+  return `<div class="card"><b>${L("Your last days", "最近几天")}</b><div class="dots">${days.reverse().map(([k, v]) => `<span class="dot ${v.done ? "ok" : "no"}" title="${k}">${v.done ? `${v.first}/${v.q.length}` : "—"}<small>${new Date(k.slice(0, 10) + "T12:00").toLocaleDateString(zh ? "zh-CN" : "en-US", { weekday: "short" })}</small></span>`).join("")}</div></div>`;
 }
 function viewQ() {
   const d = D(), all = d.q.concat(d.again);
@@ -157,19 +165,20 @@ function finish() {
   const d = D(); if (d.done) return viewDone();
   d.done = true; d.at = new Date().toISOString(); save();
   const total = d.q.length;
-  award(`day:${today}`, 10 + (d.first >= 8 ? 5 : 0), `📐 Grammar Gym done (${d.first}/${total} first try)`, `📐 语法练习完成（一次答对 ${d.first}/${total}）`);
+  if (K === today) award(`day:${today}`, 10 + (d.first >= 8 ? 5 : 0), `📐 Grammar Gym done (${d.first}/${total} first try)`, `📐 语法练习完成（一次答对 ${d.first}/${total}）`);
   const st = skSt(d.skill);
   if (!st.passed && passedNow(st)) { st.passed = true; st.passedOn = today; save(); award(`skill:${d.skill}`, 10, `📐 Grammar skill passed: ${skById[d.skill].t}`, `📐 通过语法技能：${skById[d.skill].zh || skById[d.skill].t}`); d.newPass = d.skill; save(); }
   viewDone();
 }
 function viewDone() {
   const d = D(), total = d.q.length, nx = curSkill(), st = skSt(d.skill), last10 = st.last.slice(-10).filter(Boolean).length;
-  app.innerHTML = `${head()}<div class="card done"><div style="font-size:54px">🎉</div><h2>${L("Today's grammar is done!", "今天的语法练习完成了！")}</h2>
-    <p class="big">${L("First try", "一次答对")}: <b>${d.first}/${total}</b>${d.first >= 8 ? ` · ⭐ ${L("bonus points", "奖励分")}` : ""}</p>
+  app.innerHTML = `${head()}<div class="card done"><div style="font-size:54px">🎉</div><h2>${DBL && K === today ? L("Round 1 of 2 is done!", "第 1 轮完成了，共 2 轮！") : L("Today's grammar is done!", "今天的语法练习完成了！")}</h2>
+    <p class="big">${L("First try", "一次答对")}: <b>${d.first}/${total}</b>${d.first >= 8 && K === today ? ` · ⭐ ${L("bonus points", "奖励分")}` : ""}</p>
     ${d.newPass ? `<p class="big">🏅 ${L("Skill passed", "技能通过")}: <b>${esc(skById[d.newPass].t)}</b>. ${allPassed() ? L("You passed every skill!", "所有技能都通过了！") : L(`Next up: ${nx.t}`, `下一个：${nx.zh || nx.t}`)}</p>`
       : st.passed ? "" : `<p>${L(`This skill: ${last10} of your last ${Math.min(10, st.last.length)} right first try. Pass it with 9 of 10 (after at least 10 questions).`, `这个技能：最近 ${Math.min(10, st.last.length)} 题一次答对 ${last10} 题。答够 10 题、最近 10 题对 9 题就通过。`)}</p>`}
     ${d.fast >= 4 ? `<p class="warnp">⚡ ${L("You tapped a lot of these before reading them. Tomorrow, read each sentence all the way to the end before you tap.", "今天很多题答得太快了。明天每句话读到最后再点。")}</p>` : ""}
-    <p class="sub">${L("Come back tomorrow for the next 10.", "明天再来做下一组 10 题。")}</p></div>${pastHtml()}`;
+    ${DBL && K === today ? `<button class="btn go" id="r2">${L("▶ Round 2: 10 new questions", "▶ 第 2 轮：10 道新题")}</button>` : `<p class="sub">${L("Come back tomorrow for the next 10.", "明天再来做下一组 10 题。")}</p>`}</div>${pastHtml()}`;
+  const r2 = document.getElementById("r2"); if (r2) r2.onclick = () => { K = today + "#2"; window.scrollTo(0, 0); viewHome(); };
 }
 function viewParent() {
   const days = Object.entries(P.days).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14);
@@ -177,9 +186,9 @@ function viewParent() {
     <div class="card parent"><b>${L("Skills, in teaching order", "技能（按教学顺序）")}</b><table><tr><th></th><th>${L("Skill", "技能")}</th><th>${L("First-try right", "一次答对")}</th><th>${L("Last 10", "最近 10 题")}</th></tr>
       ${SK.map(s => { const st = P.sk[s.id]; return `<tr><td>${st && st.passed ? "🏅" : s === curSkill() ? "▶" : ""}</td><td>${esc(s.t)}</td><td>${st && st.n ? `${st.ok}/${st.n}` : "—"}</td><td>${st && st.last.length ? `${st.last.filter(Boolean).length}/${st.last.length}` : "—"}</td></tr>`; }).join("")}</table></div>
     <div class="card parent"><b>${L("Last 14 days", "最近 14 天")}</b><table><tr><th>${L("Day", "日期")}</th><th>${L("Done", "完成")}</th><th>${L("First try", "一次答对")}</th><th>${L("Skill", "技能")}</th><th>${L("Too fast", "太快")}</th><th>${L("Minutes", "分钟")}</th></tr>
-      ${days.length ? days.map(([k, v]) => `<tr><td>${k}</td><td>${v.done ? "✅" : "❌"}</td><td>${v.first}/${v.q.length}</td><td>${esc((skById[v.skill] || {}).t || v.skill)}</td><td>${v.fast || 0}</td><td>${Math.round((v.secs || 0) / 60)}</td></tr>`).join("") : `<tr><td colspan="6">${L("No days yet.", "还没有记录。")}</td></tr>`}</table>
+      ${days.length ? days.map(([k, v]) => `<tr><td>${k.replace("#2", " · 2")}</td><td>${v.done ? "✅" : "❌"}</td><td>${v.first}/${v.q.length}</td><td>${esc((skById[v.skill] || {}).t || v.skill)}</td><td>${v.fast || 0}</td><td>${Math.round((v.secs || 0) / 60)}</td></tr>`).join("") : `<tr><td colspan="6">${L("No days yet.", "还没有记录。")}</td></tr>`}</table>
       <p class="sub">${L("\"Too fast\" counts taps that came before he could have read the question (2 s + 0.3 s a word, 4 to 10 s). Those taps didn't count; he had to read it and answer again. Before Dec 23 it counted answers within 3.5 s.", "“太快”是还没读完题就点的次数（2 秒 + 每个词 0.3 秒，4 到 10 秒）。这些点击不算，要读完再答。12 月 23 日以前统计的是 3.5 秒内的作答。")}</p></div>`;
 }
-window.__gramAudit = { D: () => D(), ITEMS, paceSecs }; // tests/audit.mjs
+window.__gramAudit = { D: () => D(), ITEMS, paceSecs, finish: () => finish() }; // tests/audit.mjs
 viewHome();
 })();

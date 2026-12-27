@@ -367,6 +367,9 @@ document.addEventListener("click", async e => {
    work is done, then AMC 8 scores and the last 7 days. Everything else opens with a tap below. Plain colors, no emoji (glPlain).
    Each boy only vs his own goals; no ranking. The journal's text never shows here. */
 const GL_AMC = { eric: 45, ellis: 45 }; // daily AMC focus target (Bobby 2026-12-10: lowered so real daily practice earns the reward)
+// ✌️ Double day (shared/day.js fhDouble; Bobby 2026-12-27 "Double Ellis's work for today"): round 2 of the set, topic, grammar and reading is saved under "<date>#2"
+const dblDay = (kid, d) => !!(window.fhDouble && window.fhDouble(kid, d || today())), rounds = (kid, d) => dblDay(kid, d) ? [1, 2] : [1], rKey = (d, r) => r === 2 ? d + "#2" : d;
+const rOf = (kid, r) => dblDay(kid) ? (lang === "zh" ? `（第 ${r} 轮，共 2 轮）` : `, round ${r} of 2`) : "";
 const GL_FULL = { eric: 90, ellis: 60 }; // the full daily AMC goal, which also opens his games (same numbers as AMC_GATE and AMC_FOR_APP)
 const GL_MIN_JONAH = 20, GL_NEWCLOCK = "2026-12-23"; // minutes before this day came from the old clock, which ran high
 /* ---- 📖 Jonah's story star (Bobby 2026-12-26 "Build all three"): one tap a day after a story, with a streak he can see. It fills his own
@@ -400,19 +403,19 @@ function glWork(kid, d) {
   const kinds = [["plan", L("Topic and review", "专题和复习")], ["checkpoint", L("Checkpoints", "检测")], ["daily", L("Daily exam", "每日小考")], ["weekly", L("Weekly exam", "每周考试")], ["mixed", L("Mixed set", "混合练习")]], known = ["sprint", ...kinds.map(k => k[0])];
   const mt = MOCK_KIDS.includes(kid) ? MOCK_TESTS.map(t => mockSave(kid, t.id)).filter(t => t && t.startedAt && fhDay(t.startedAt) === d) : [];
   mt.forEach(t => add(amc, L("Practice test", "模拟考"), t.done ? of(t.score, t.total || 25) : L("in progress", "进行中"), [[t.startedAt, t.done ? t.startedAt + (t.used || 0) : Date.now()]]));
-  const sp = sprintDay(kid, d); if (sp && sp.start) add(amc, L("Contest set", "比赛练习"), sp.done ? of(sp.score, sp.of) : L("in progress", "进行中"), [[sp.start, sp.done ? sp.start + (sp.used || 0) : Math.min(Date.now(), sp.start + 9e5)]]);
+  rounds(kid, d).forEach(n => { const sp = sprintDay(kid, d, n); if (sp && sp.start) add(amc, L("Contest set", "比赛练习") + (n === 2 ? L(" 2", " 2") : ""), sp.done ? of(sp.score, sp.of) : L("in progress", "进行中"), [[sp.start, sp.done ? sp.start + (sp.used || 0) : Math.min(Date.now(), sp.start + 9e5)]]); });
   const right = l => l.length ? of(l.filter(e => e.ok).length, l.length) : "";
   kinds.forEach(([m, label]) => add(amc, label, right(scored.filter(e => e.m === m)), glAnswers(ev.filter(e => e.m === m), d)));
   add(amc, L("Practice", "练习"), right(scored.filter(e => !known.includes(e.m))), glAnswers(ev.filter(e => !known.includes(e.m)), d));
-  const fixes = [(sp || {}).fix, (planDay(kid, d) || {}).fix, ...(P.fixLog || []).map(x => x.store), (P.fixq || {}).store, ...MOCK_TESTS.map(t => (MOCK_KIDS.includes(kid) && mockSave(kid, t.id) || {}).fix)].flatMap(x => x && typeof x === "object" ? Object.values(x) : []).filter(x => x && x.reasonAt);
+  const fixes = [...rounds(kid, d).flatMap(n => [(sprintDay(kid, d, n) || {}).fix, (planDay(kid, d, n) || {}).fix]), ...(P.fixLog || []).map(x => x.store), (P.fixq || {}).store, ...MOCK_TESTS.map(t => (MOCK_KIDS.includes(kid) && mockSave(kid, t.id) || {}).fix)].flatMap(x => x && typeof x === "object" ? Object.values(x) : []).filter(x => x && x.reasonAt);
   add(amc, L("Fixing mistakes", "改错"), "", fixes.map(x => { const e = x.doneAt >= x.reasonAt ? x.doneAt : x.reasonAt; return [Math.max(x.reasonAt, e - GL_CAP), e]; }));
   // everything else. A page can stay open longer than he worked, so when it did, only the counted minutes are drawn, ending when he finished
   const j = jToday(kid), jm = d === today() && j ? +((j.process || {}).active_min) || 0 : 0;
   if (jm) { const e = Date.parse(j.created_at); add(other, L("Journal", "日记"), L(`${j.words || 0} words`, `${j.words || 0} 字`), [[e - jm * 6e4, e, true]]); }
-  const paged = (app, label, x, res) => { if (!x || !x.t0) return; const s = secsOf(app) * 1000, at = Date.parse(x.at || "") || 0; if (!at) return s && add(other, label, res, [[x.t0, x.t0 + s, true]]); const wall = at - x.t0; add(other, label, res, [wall > s * 1.5 && s ? [at - s, at, true] : [x.t0, at]]); };
-  const g = GRAMMAR_KIDS.includes(kid) ? grammarDay(kid, d) : null, r = READING_KIDS.includes(kid) ? readingDay(kid, d) : null;
-  paged("grammar", L("Grammar", "语法"), g, g && g.done ? of(g.first, g.q.length) : L("started", "开始了"));
-  paged("reading", L("Reading", "阅读"), r, r && r.stage === "done" ? of(r.first, Object.keys(r.ans || {}).length || 5) : L("started", "开始了"));
+  const paged = (app, label, x, res, all = [x]) => { if (!x || !x.t0) return; const sum = all.reduce((a, y) => a + ((y && y.secs) || 0), 0), s = secsOf(app) * 1000 * (all.length > 1 && sum ? (x.secs || 0) / sum : 1), at = Date.parse(x.at || "") || 0; if (!at) return s && add(other, label, res, [[x.t0, x.t0 + s, true]]); const wall = at - x.t0; add(other, label, res, [wall > s * 1.5 && s ? [at - s, at, true] : [x.t0, at]]); };
+  const gs = GRAMMAR_KIDS.includes(kid) ? rounds(kid, d).map(n => grammarDay(kid, d, n)).filter(Boolean) : [], rs = READING_KIDS.includes(kid) ? rounds(kid, d).map(n => readingDay(kid, d, n)).filter(Boolean) : [], g = gs[0], r = rs[0];
+  gs.forEach((g, i) => paged("grammar", L("Grammar", "语法") + (i ? " 2" : ""), g, g.done ? of(g.first, g.q.length) : L("started", "开始了"), gs));
+  rs.forEach((r, i) => paged("reading", L("Reading", "阅读") + (i ? " 2" : ""), r, r.stage === "done" ? of(r.first, Object.keys(r.ans || {}).length || 5) : L("started", "开始了"), rs));
   (S.app_saves || []).filter(a => a.kid === kid && !["amc", "mock", "grammar", "reading"].includes(a.app)).forEach(a => { const x = Object.values(a.data || {}).find(v => v && typeof v === "object" && (Array.isArray(v.events) || Array.isArray(v.log))); if (!x) return;
     const l = (Array.isArray(x.events) ? x.events : x.log).filter(e => e && e.ts); add(other, glPlain(appSubjName(kid, a.app)), "", glAnswers(l, d)); });
   const drawn = new Set([...(amc.length ? ["amc", "mock"] : []), ...(g ? ["grammar"] : []), ...(r ? ["reading"] : [])]);
@@ -435,7 +438,7 @@ function glTimeline(k, d) {
 function glanceKid(k) {
   const zh = lang === "zh", L = (en, z) => zh ? z : en, d = today(), hr = fhHour(), min = L("min", "分钟"), of = (r, n) => L(`${r} of ${n}`, `${r} / ${n}`);
   const secsOn = (day, app) => (S.app_time || []).filter(x => x.kid === k.id && x.date === day && (!app || x.app === app)).reduce((a, x) => a + (+x.secs || 0), 0);
-  const fc = fcSecs(k.id, d), tot = secsOn(d) + fc, goal = GL_AMC[k.id], full = GL_FULL[k.id] || goal, amcMin = Math.round(secsOn(d, "amc") / 60), minNow = Math.round(tot / 60);
+  const fc = fcSecs(k.id, d), tot = secsOn(d) + fc, goal = GL_AMC[k.id], full = (GL_FULL[k.id] || goal) * (dblDay(k.id, d) ? 2 : 1), amcMin = Math.round(secsOn(d, "amc") / 60), minNow = Math.round(tot / 60);
   const jt = jToday(k.id), bad = jBad(k), jReq = !!k.journal_required, minW = k.journal_min_words || 250;
   const flags = (S.integrity_flags || []).filter(f => f.kid === k.id && f.status === "open" && f.points > 0 && f.severity !== "low");
   const c = (S.checkins || []).find(x => x.kid === k.id && x.date === d) || {};
@@ -445,18 +448,18 @@ function glanceKid(k) {
   const todo = [];
   const jState = !jReq ? "na" : bad ? "bad" : jt && (jt.words || 0) >= minW ? "ok" : jt ? "part" : "no", jMin = Math.round(+((jt || {}).process || {}).active_min || 0);
   if (jReq) todo.push([L("Journal", "日记"), jState, bad ? L("too many mistakes, points paused until he fixes it", "错误太多，改正之前积分暂停") : jt ? L(jState === "ok" ? `${jt.words} words` : `${of(jt.words || 0, minW)} words`, jState === "ok" ? `${jt.words} 字` : `${jt.words || 0} / ${minW} 字`) + (jMin ? L(`, ${jMin} min`, `，${jMin} 分钟`) : "") : "", 1]);
-  const gReq = GRAMMAR_KIDS.includes(k.id), gd = gReq ? grammarDay(k.id, d) : null, gOk = !!(gd && gd.done);
-  if (gReq) todo.push([L("Grammar", "语法"), gOk ? "ok" : gd && gd.q ? "part" : "no", gOk ? L(`${of(gd.first, gd.q.length)} first try`, `一次答对 ${gd.first} / ${gd.q.length}`) : gd && gd.q ? L(`${of(Object.keys(gd.right || {}).length, gd.q.length)} right`, `答对 ${Object.keys(gd.right || {}).length} / ${gd.q.length}`) : "", 1]);
+  const RS = rounds(k.id, d), nth = n => RS.length > 1 ? L(`, round ${n}`, `，第 ${n} 轮`) : "";
+  const gReq = GRAMMAR_KIDS.includes(k.id), gOk = gReq && RS.every(n => (grammarDay(k.id, d, n) || {}).done);
+  if (gReq) RS.forEach(n => { const gd = grammarDay(k.id, d, n), gOk = !!(gd && gd.done); todo.push([L("Grammar", "语法") + nth(n), gOk ? "ok" : gd && gd.q ? "part" : "no", gOk ? L(`${of(gd.first, gd.q.length)} first try`, `一次答对 ${gd.first} / ${gd.q.length}`) : gd && gd.q ? L(`${of(Object.keys(gd.right || {}).length, gd.q.length)} right`, `答对 ${Object.keys(gd.right || {}).length} / ${gd.q.length}`) : "", 1]); });
   const mk = MOCK_KIDS.includes(k.id), cur = mk ? mockCur() : null, mt = cur ? mockSave(k.id, cur.id) : null, mOpen = !!cur && !(mt && mt.done && (!cur.fix || mt.fixDone));
   if (mOpen) todo.unshift([L("AMC 8 practice test", "AMC 8 模拟考"), mt ? "part" : "no", !mt ? L("his other apps are locked until it's done", "做完之前其他功能都锁着") : mt.done ? L(`${of(mt.score, mt.total)}, fixing his mistakes`, `${mt.score} / ${mt.total}，正在改错`) : L(`started ${glTime(mt.startedAt)}`, `${glTime(mt.startedAt)} 开始`), 1]);
-  if (CT_KIDS.includes(k.id) && ctOnDay(d)) {
-    const sp = sprintDay(k.id, d), away = sp ? Math.round((sp.away || 0) / 60000) : 0;
-    todo.push([L("AMC contest set", "AMC 比赛练习"), !sp ? "no" : sp.done && sp.fixDone ? "ok" : "part", !sp ? "" : !sp.done ? "" : L(`${of(sp.score, sp.of)} in ${Math.round(sp.used / 60000)} min`, `${sp.score} / ${sp.of}，用时 ${Math.round(sp.used / 60000)} 分钟`) + (away ? L(`, off screen ${away} min`, `，离开屏幕 ${away} 分钟`) : "") + (sp.fixDone ? "" : L(", fixing his mistakes", "，正在改错")), 1]);
-    const pl = planDay(k.id, d), it = [].concat(((pl || {}).lad || {}).items || []), rv = [].concat(((pl || {}).rev || {}).items || []), r = a => a.filter(x => x.you === x.a).length;
-    if (pl || !mk || !MOCK_TESTS.some(t => !t.plan && fhDay(Date.parse(t.start)) === d)) todo.push([L("AMC topic and review", "AMC 专题和复习"), !pl ? "no" : pl.fixDone ? "ok" : "part", !pl ? "" : [it.length ? L(`topic ${of(r(it), it.length)}`, `专题 ${r(it)} / ${it.length}`) : "", rv.length ? L(`review ${of(r(rv), rv.length)}`, `复习 ${r(rv)} / ${rv.length}`) : "", pl.revDone && !pl.fixDone ? L("fixing his mistakes", "正在改错") : ""].filter(Boolean).join(L(", ", "，")), 1]);
-  }
-  const rd = READING_KIDS.includes(k.id) ? readingDay(k.id, d) : null;
-  if (READING_KIDS.includes(k.id)) todo.push([L("Reading (optional)", "阅读（选做）"), rd && rd.stage === "done" ? "ok" : rd ? "part" : "no", rd && rd.stage === "done" ? L(`${rd.first} right first try`, `一次答对 ${rd.first} 题`) : "", 0]);
+  if (CT_KIDS.includes(k.id) && ctOnDay(d)) RS.forEach(n => {
+    const sp = sprintDay(k.id, d, n), away = sp ? Math.round((sp.away || 0) / 60000) : 0;
+    todo.push([L("AMC contest set", "AMC 比赛练习") + nth(n), !sp ? "no" : sp.done && sp.fixDone ? "ok" : "part", !sp ? "" : !sp.done ? "" : L(`${of(sp.score, sp.of)} in ${Math.round(sp.used / 60000)} min`, `${sp.score} / ${sp.of}，用时 ${Math.round(sp.used / 60000)} 分钟`) + (away ? L(`, off screen ${away} min`, `，离开屏幕 ${away} 分钟`) : "") + (sp.fixDone ? "" : L(", fixing his mistakes", "，正在改错")), 1]);
+    const pl = planDay(k.id, d, n), it = [].concat(((pl || {}).lad || {}).items || []), rv = [].concat(((pl || {}).rev || {}).items || []), r = a => a.filter(x => x.you === x.a).length;
+    if (pl || !mk || !MOCK_TESTS.some(t => !t.plan && fhDay(Date.parse(t.start)) === d)) todo.push([L("AMC topic and review", "AMC 专题和复习") + nth(n), !pl ? "no" : pl.fixDone ? "ok" : "part", !pl ? "" : [it.length ? L(`topic ${of(r(it), it.length)}`, `专题 ${r(it)} / ${it.length}`) : "", rv.length ? L(`review ${of(r(rv), rv.length)}`, `复习 ${r(rv)} / ${rv.length}`) : "", pl.revDone && !pl.fixDone ? L("fixing his mistakes", "正在改错") : ""].filter(Boolean).join(L(", ", "，")), 1]);
+  });
+  if (READING_KIDS.includes(k.id)) RS.forEach(n => { const rd = readingDay(k.id, d, n); todo.push([L("Reading (optional)", "阅读（选做）") + nth(n), rd && rd.stage === "done" ? "ok" : rd ? "part" : "no", rd && rd.stage === "done" ? L(`${rd.first} right first try`, `一次答对 ${rd.first} 题`) : "", 0]); });
   if (STORY[k.id]) { const s = storyRun(k.id, d); todo.push([L("Story together", "一起读故事"), s.done ? "ok" : "no", s.n ? L(`${s.n} day${s.n === 1 ? "" : "s"} in a row`, `连续 ${s.n} 天`) : L("no streak yet", "还没有连续记录"), 0]); }
   const req = todo.filter(x => x[3]), reqOk = req.filter(x => x[1] === "ok").length, word = { ok: L("Done", "完成"), part: L("Started", "进行中"), no: L("Not yet", "还没做"), bad: L("Fix needed", "要改正") };
   const studyOk = goal ? amcMin >= goal : minNow >= GL_MIN_JONAH;
@@ -2483,60 +2486,60 @@ const AMC_GATE = { eric: { apps: ["quest"], min: 90 } }, AMC_FOR_APP = { ellis: 
    a card at the top of his page until it's done, a line on At a glance, and At a glance counts the day as "Needs a look" after 7 PM
    without it. GRAMMAR_GATE lists games that stay locked until today's grammar is done (Bobby 12/22 "Lock games"). ---- */
 const GRAMMAR_KIDS = ["eric", "ellis"], GRAMMAR_GATE = { eric: ["quest"], ellis: ["fencing"] };
-function grammarDay(kid, d) { d = d || today(); let P = null;
+function grammarDay(kid, d, r) { d = rKey(d || today(), r); let P = null;
   try { P = JSON.parse(localStorage.getItem(`${kid}_grammar`) || "null"); } catch (e) {}
   const row = (S.grammar || []).find(x => x.kid === kid), Q = row && row.data ? row.data[`${kid}_grammar`] : null;
   const a = P && P.days ? P.days[d] : null, b = Q && Q.days ? Q.days[d] : null;
   return (a && a.done) ? a : (b && b.done) ? b : (a || b || null); }
 async function grammarGateOk(cfg, kid) {
   const g = GRAMMAR_GATE[kid]; if (!isKid() || preview || !g || !g.includes(cfg.id)) return true;
-  try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "grammar").maybeSingle(); const Q = data && data.data ? data.data[`${kid}_grammar`] : null; if (Q && Q.days && Q.days[today()] && Q.days[today()].done) return true; } catch (e) {}
-  const gd = grammarDay(kid); if (gd && gd.done) return true;
+  try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "grammar").maybeSingle(); const Q = data && data.data ? data.data[`${kid}_grammar`] : null; if (Q && Q.days && rounds(kid).every(r => (Q.days[rKey(today(), r)] || {}).done)) return true; } catch (e) {}
+  if (rounds(kid).every(r => (grammarDay(kid, null, r) || {}).done)) return true;
   const zh = lang === "zh", ov = document.createElement("div"); ov.className = "amcgate";
-  ov.innerHTML = `<div class="amcgate-box"><div style="font-size:58px">📐</div><h2>${zh ? "先做今天的语法！" : "Grammar first!"}</h2><p style="font-size:18px">${zh ? "今天的 10 道语法题做完，这个游戏就会打开（约 10 分钟）。" : "This game opens after today's 10 grammar questions (about 10 minutes)."}</p>
+  ov.innerHTML = `<div class="amcgate-box"><div style="font-size:58px">📐</div><h2>${zh ? "先做今天的语法！" : "Grammar first!"}</h2><p style="font-size:18px">${dblDay(kid) ? (zh ? "今天的两轮语法题都做完，这个游戏就会打开。" : "This game opens after both rounds of today's grammar (10 questions each).") : zh ? "今天的 10 道语法题做完，这个游戏就会打开（约 10 分钟）。" : "This game opens after today's 10 grammar questions (about 10 minutes)."}</p>
     <div class="amcgate-row"><button class="btn primary" data-go="1">📐 ${zh ? "去做语法" : "Open Grammar Gym"}</button><button class="btn" data-x="1">${zh ? "返回" : "Back"}</button></div></div>`;
   document.body.appendChild(ov);
   ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-go]").onclick = () => { ov.remove(); openApp("grammar/", kid); };
   return false; }
 function grammarCardHtml(k) {
   if (!GRAMMAR_KIDS.includes(k.id)) return "";
-  const zh = lang === "zh", gd = grammarDay(k.id);
+  const zh = lang === "zh", rn = dblDay(k.id) && (grammarDay(k.id) || {}).done ? 2 : 1, gd = grammarDay(k.id, null, rn);
   if (gd && gd.done) return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">📐</div><div style="flex:1"><b>${zh ? "今天的语法完成了！" : "Today's grammar is done!"}</b><div class="meta">${zh ? `一次答对 ${gd.first}/${gd.q.length}` : `First try: ${gd.first}/${gd.q.length}`}</div></div><button class="btn" data-app="grammar/" data-appkid="${k.id}">${zh ? "看看" : "View"}</button></div></div>`;
   const left = gd && gd.q ? Math.max(0, gd.q.length - Object.keys(gd.right || {}).length) : 10;
   return `<div class="card" style="border:3px solid #f97316;background:#fff7ed"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">📐</div>
-    <div style="flex:1;min-width:200px"><b>${zh ? "今天必做：语法健身房" : "Required today: Grammar Gym"}</b><div class="meta">${gd && gd.q ? (zh ? `还剩 ${left} 题没答对` : `${left} of 10 still to get right`) : (zh ? "10 道题，约 10 分钟。完成 +10 分，一次答对 8 题以上再 +5。" : "10 questions, about 10 minutes. +10 points, +5 more for 8+ right first try.")}</div></div>
+    <div style="flex:1;min-width:200px"><b>${zh ? "今天必做：语法健身房" : "Required today: Grammar Gym"}${rOf(k.id, rn)}</b><div class="meta">${gd && gd.q ? (zh ? `还剩 ${left} 题没答对` : `${left} of 10 still to get right`) : rn === 2 ? (zh ? "10 道新题，约 10 分钟。" : "10 new questions, about 10 minutes.") : (zh ? "10 道题，约 10 分钟。完成 +10 分，一次答对 8 题以上再 +5。" : "10 questions, about 10 minutes. +10 points, +5 more for 8+ right first try.")}</div></div>
     <button class="btn primary" data-app="grammar/" data-appkid="${k.id}">${gd && gd.q ? (zh ? "继续 →" : "Keep going →") : (zh ? "开始 →" : "Start →")}</button></div></div>`; }
 /* ---- 🏁 Daily AMC contest set (Bobby 2026-12-23 "Build all of it"): 10 problems in 15 min inside the AMC app, required before any other
    AMC work every day Dec 23 – Jan 22, then fix-your-mistakes. A card on his page and a line on At a glance; no points either way. ---- */
 const CT_KIDS = ["eric", "ellis"], ctOnDay = d => d >= "2026-12-23" && d <= "2027-01-22";
-function sprintDay(kid, d) { d = d || today(); let a = null, b = null;
+function sprintDay(kid, d, r) { d = rKey(d || today(), r); let a = null, b = null;
   try { const P = JSON.parse(localStorage.getItem(`${kid}_amc_progress`) || "null"); a = P && P.sprint ? P.sprint[d] : null; } catch (e) {}
   const row = (S.app_saves || []).find(x => x.kid === kid && x.app === "amc"), Q = row && row.data ? row.data[`${kid}_amc_progress`] : null; b = Q && Q.sprint ? Q.sprint[d] : null;
   const pr = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length; return pr(a) >= pr(b) ? a : b; }
-function planDay(kid, d) { d = d || today(); let a = null, b = null;
+function planDay(kid, d, r) { d = rKey(d || today(), r); let a = null, b = null;
   try { const P = JSON.parse(localStorage.getItem(`${kid}_amc_progress`) || "null"); a = P && P.plan ? P.plan[d] : null; } catch (e) {}
   const row = (S.app_saves || []).find(x => x.kid === kid && x.app === "amc"), Q = row && row.data ? row.data[`${kid}_amc_progress`] : null; b = Q && Q.plan ? Q.plan[d] : null;
   const pr = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).length; return pr(a) >= pr(b) ? a : b; }
 function sprintCardHtml(k) {
-  if (!CT_KIDS.includes(k.id) || !ctOnDay(today())) return ""; const zh = lang === "zh", s = sprintDay(k.id);
-  if (s && s.done && s.fixDone) return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">🏁</div><div style="flex:1"><b>${zh ? "今天的比赛练习完成了！" : "Today's contest set is done!"}</b><div class="meta">${s.score} / ${s.of}</div></div></div></div>`;
+  if (!CT_KIDS.includes(k.id) || !ctOnDay(today())) return ""; const zh = lang === "zh", d2 = dblDay(k.id), s1 = sprintDay(k.id), rn = d2 && s1 && s1.fixDone && (planDay(k.id) || {}).fixDone ? 2 : 1, s = sprintDay(k.id, null, rn), topicNext = d2 && rn === 1 && !!(s && s.done && s.fixDone);
+  if (s && s.done && s.fixDone && !topicNext) return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">🏁</div><div style="flex:1"><b>${zh ? "今天的比赛练习完成了！" : "Today's contest set is done!"}</b><div class="meta">${s.score} / ${s.of}</div></div></div></div>`;
   return `<div class="card" style="border:3px solid #7c3aed;background:#f5f3ff"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">🏁</div>
-    <div style="flex:1;min-width:200px"><b>${zh ? "今天必做：AMC 比赛练习" : "Required today: AMC contest set"}</b><div class="meta">${s && s.done ? (zh ? "交卷了，现在改错。" : "Handed in. Now fix your mistakes.") : s ? (zh ? "已经开始了，时间在走。" : "Started, and the clock is running.") : (zh ? "10 道题，15 分钟。做完才能做其他 AMC。" : "10 problems, 15 minutes. Your other AMC work opens after it.")}</div></div>
+    <div style="flex:1;min-width:200px"><b>${topicNext ? (zh ? "今天必做：AMC 专题" : "Required today: AMC topic") : zh ? "今天必做：AMC 比赛练习" : "Required today: AMC contest set"}${rOf(k.id, rn)}</b><div class="meta">${topicNext ? (zh ? "这一轮的比赛练习完成了，接下来做专题。" : "This round's contest set is done. The topic comes next.") : s && s.done ? (zh ? "交卷了，现在改错。" : "Handed in. Now fix your mistakes.") : s ? (zh ? "已经开始了，时间在走。" : "Started, and the clock is running.") : (zh ? "10 道题，15 分钟。做完才能做其他 AMC。" : "10 problems, 15 minutes. Your other AMC work opens after it.")}</div></div>
     <button class="btn primary" data-app="amc/" data-appkid="${k.id}">${s ? (zh ? "继续 →" : "Keep going →") : (zh ? "开始 →" : "Start →")}</button></div></div>`; }
 /* ---- 📖 Daily Reading (Bobby 2026-12-22: daily reading for all three boys; each boy picks the type of story he reads).
    A card on each boy's page (next to Grammar Gym for Eric and Ellis) and a line on At a glance. Not a gate: nothing locks without it. ---- */
 const READING_KIDS = ["eric", "ellis", "jonah"];
-function readingDay(kid, d) { d = d || today(); let P = null;
+function readingDay(kid, d, r) { d = rKey(d || today(), r); let P = null;
   try { P = JSON.parse(localStorage.getItem(`${kid}_reading`) || "null"); } catch (e) {}
   const row = (S.reading || []).find(x => x.kid === kid), Q = row && row.data ? row.data[`${kid}_reading`] : null;
   const a = P && P.days ? P.days[d] : null, b = Q && Q.days ? Q.days[d] : null;
   return (a && a.stage === "done") ? a : (b && b.stage === "done") ? b : (a || b || null); }
 function readingCardHtml(k) {
   if (!READING_KIDS.includes(k.id)) return "";
-  const zh = lang === "zh", rd = readingDay(k.id), little = k.id === "jonah";
+  const zh = lang === "zh", rn = dblDay(k.id) && (readingDay(k.id) || {}).stage === "done" ? 2 : 1, rd = readingDay(k.id, null, rn), little = k.id === "jonah";
   if (rd && rd.stage === "done") return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">📖</div><div style="flex:1"><b>${zh ? "今天的阅读完成了！" : "Today's reading is done!"}</b><div class="meta">${zh ? `一次答对 ${rd.first} 题` : `${rd.first} right first try`}</div></div><button class="btn" data-app="reading/" data-appkid="${k.id}">${zh ? "看看" : "View"}</button></div></div>`;
   return `<div class="card" style="border:3px solid #4dabf7;background:#eff6ff"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">📖</div>
-    <div style="flex:1;min-width:200px"><b>${zh ? "每日阅读" : "Daily Reading"}</b><div class="meta">${rd ? (zh ? "今天的文章读到一半了。" : "Today's piece is started.") : little ? (zh ? "选一个故事，和爸爸妈妈一起读。" : "Pick a story and read it with Mom or Dad.") : (zh ? "自己选一类文章：读一篇，答 5 题，写几句话。+10 分；回答切题又没有错误再 +5。" : "Pick what you want to read: one piece, 5 questions and a short written answer. +10 points, +5 more when your answer fits the question and has no mistakes.")}</div></div>
+    <div style="flex:1;min-width:200px"><b>${zh ? "每日阅读" : "Daily Reading"}${rOf(k.id, rn)}</b><div class="meta">${rd ? (zh ? "今天的文章读到一半了。" : "Today's piece is started.") : little ? (zh ? "选一个故事，和爸爸妈妈一起读。" : "Pick a story and read it with Mom or Dad.") : rn === 2 ? (zh ? "再选一篇：读一篇，答 5 题，写几句话。" : "Pick a second piece: 5 questions and a short written answer.") : (zh ? "自己选一类文章：读一篇，答 5 题，写几句话。+10 分；回答切题又没有错误再 +5。" : "Pick what you want to read: one piece, 5 questions and a short written answer. +10 points, +5 more when your answer fits the question and has no mistakes.")}</div></div>
     <button class="btn primary" data-app="reading/" data-appkid="${k.id}">${rd ? (zh ? "继续 →" : "Keep going →") : (zh ? "选一篇 →" : "Pick one →")}</button></div></div>`; }
 function storyKidHtml(k) { // 📖 one big button; big words and few of them (he is 5)
   if (!STORY[k.id] || !S.metrics.some(m => m.id === STORY[k.id])) return "";
@@ -2554,7 +2557,7 @@ async function amcDaySec(kid) {
   return Math.max(db, local);
 }
 async function amcGateOk(cfg, kid) {
-  if (AMC_FOR_APP[kid] && AMC_FOR_APP[kid][cfg.id]) { try { localStorage.setItem("fh_amc_today", JSON.stringify({ kid, d: dayStr(), s: await amcDaySec(kid), need: AMC_FOR_APP[kid][cfg.id] * 60 })); } catch (e) {} }
+  if (AMC_FOR_APP[kid] && AMC_FOR_APP[kid][cfg.id]) { try { localStorage.setItem("fh_amc_today", JSON.stringify({ kid, d: dayStr(), s: await amcDaySec(kid), need: AMC_FOR_APP[kid][cfg.id] * 60 * rounds(kid).length })); } catch (e) {} }
   const g = AMC_GATE[kid];
   if (!isKid() || preview || !g || !g.apps.includes(cfg.id)) return true;
   const need = g.min * 60, sec = await amcDaySec(kid); if (sec >= need) return true;
@@ -2652,7 +2655,7 @@ async function openApp0(cfg, url, kid) {
   window.addEventListener("storage", onStore);
   window.fhSaveNow = async () => { clearTimeout(timer); await push(); }; // 🏁 a checkpoint is paid only from a saved pass, so save first
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261227ac2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261227db1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
