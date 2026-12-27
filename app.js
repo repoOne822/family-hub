@@ -426,7 +426,7 @@ function glanceKid(k) {
     const sp = sprintDay(k.id, d), away = sp ? Math.round((sp.away || 0) / 60000) : 0;
     todo.push([L("AMC contest set", "AMC 比赛练习"), !sp ? "no" : sp.done && sp.fixDone ? "ok" : "part", !sp ? "" : !sp.done ? "" : L(`${of(sp.score, sp.of)} in ${Math.round(sp.used / 60000)} min`, `${sp.score} / ${sp.of}，用时 ${Math.round(sp.used / 60000)} 分钟`) + (away ? L(`, off screen ${away} min`, `，离开屏幕 ${away} 分钟`) : "") + (sp.fixDone ? "" : L(", fixing his mistakes", "，正在改错")), 1]);
     const pl = planDay(k.id, d), it = [].concat(((pl || {}).lad || {}).items || []), rv = [].concat(((pl || {}).rev || {}).items || []), r = a => a.filter(x => x.you === x.a).length;
-    if (pl || !mk || !MOCK_TESTS.some(t => fhDay(Date.parse(t.start)) === d)) todo.push([L("AMC topic and review", "AMC 专题和复习"), !pl ? "no" : pl.fixDone ? "ok" : "part", !pl ? "" : [it.length ? L(`topic ${of(r(it), it.length)}`, `专题 ${r(it)} / ${it.length}`) : "", rv.length ? L(`review ${of(r(rv), rv.length)}`, `复习 ${r(rv)} / ${rv.length}`) : "", pl.revDone && !pl.fixDone ? L("fixing his mistakes", "正在改错") : ""].filter(Boolean).join(L(", ", "，")), 1]);
+    if (pl || !mk || !MOCK_TESTS.some(t => !t.plan && fhDay(Date.parse(t.start)) === d)) todo.push([L("AMC topic and review", "AMC 专题和复习"), !pl ? "no" : pl.fixDone ? "ok" : "part", !pl ? "" : [it.length ? L(`topic ${of(r(it), it.length)}`, `专题 ${r(it)} / ${it.length}`) : "", rv.length ? L(`review ${of(r(rv), rv.length)}`, `复习 ${r(rv)} / ${rv.length}`) : "", pl.revDone && !pl.fixDone ? L("fixing his mistakes", "正在改错") : ""].filter(Boolean).join(L(", ", "，")), 1]);
   }
   const rd = READING_KIDS.includes(k.id) ? readingDay(k.id, d) : null;
   if (READING_KIDS.includes(k.id)) todo.push([L("Reading (optional)", "阅读（选做）"), rd && rd.stage === "done" ? "ok" : rd ? "part" : "no", rd && rd.stage === "done" ? L(`${rd.first} right first try`, `一次答对 ${rd.first} 题`) : "", 0]);
@@ -1906,7 +1906,7 @@ function viewPerformance() {
 let dtKid = null, dtDays = 14;
 const DT_CONTEST = "2027-01-23";
 const DT_APPS = [["amc", "AMC", "var(--sky)"], ["mock", "Practice test", "var(--purple)"], ["fencing", "Fencing", "var(--pink)"], ["grammar", "Grammar", "var(--lime)"], ["reading", "Reading", "#f5c542"], ["robot", "Robot Lab", "#5ce0b0"], ["other", "Other", "#6b6b66"]];
-const DT_TESTS = { base: ["Dec 23 AM", "12月23日上午"], retake: ["Dec 23 retake", "12月23日重考"], jan4: ["Jan 4", "1月4日"], jan11: ["Jan 11", "1月11日"], jan18: ["Jan 18", "1月18日"] };
+const DT_TESTS = { base: ["Dec 23 AM", "12月23日上午"], retake: ["Dec 23 retake", "12月23日重考"], dec27: ["Dec 27", "12月27日"], jan4: ["Jan 4", "1月4日"], jan11: ["Jan 11", "1月11日"], jan18: ["Jan 18", "1月18日"] };
 function dtAmcDays(kid, dates) {
   const save = (S.app_saves || []).find(a => a.kid === kid && a.app === "amc"), P = save && save.data ? save.data[`${kid}_amc_progress`] : null;
   const ev = amcRep((P && P.events) || []).filter(e => "ok" in e && typeof e.s === "number" && !e.blank && !e.rep && !["read", "ask", "scratch"].includes(e.m));
@@ -2416,7 +2416,8 @@ let appOpen = null;
 // 🔁 Bobby 2026-12-23 10:42 AM: "i want them to retake the test today" (retake, new forms I/J, same lock, fixes after).
 // 📅 Bobby 2026-12-23 "Build all of it": the same lock again on Mondays Jan 4, 11 and 18 (3 AM PT), and from Jan 4 the hub also
 // waits until he has fixed his mistakes on the test (no answer keys shown). Must match mock/data.js schedule.
-const MOCK_KIDS = ["eric", "ellis"], MOCK_TESTS = [{ id: "base", start: "2026-12-23T11:00:00Z", fix: false }, { id: "retake", start: "2026-12-23T18:54:00Z", fix: true }, { id: "jan4", start: "2027-01-04T11:00:00Z", fix: true }, { id: "jan11", start: "2027-01-11T11:00:00Z", fix: true }, { id: "jan18", start: "2027-01-18T11:00:00Z", fix: true }];
+// 📅 Bobby 2026-12-26 9:50 PM "Set it for tomorrow AM": one more on Sun Dec 27, 3 AM PT (forms K/L), same lock. plan: true = his daily topic still counts that day.
+const MOCK_KIDS = ["eric", "ellis"], MOCK_TESTS = [{ id: "base", start: "2026-12-23T11:00:00Z", fix: false }, { id: "retake", start: "2026-12-23T18:54:00Z", fix: true }, { id: "dec27", start: "2026-12-27T11:00:00Z", fix: true, plan: true }, { id: "jan4", start: "2027-01-04T11:00:00Z", fix: true }, { id: "jan11", start: "2027-01-11T11:00:00Z", fix: true }, { id: "jan18", start: "2027-01-18T11:00:00Z", fix: true }];
 const MOCK_START = Date.parse(MOCK_TESTS[0].start);
 const MOCK_TARGET = { jan4: { eric: 17, ellis: 11 }, jan11: { eric: 19, ellis: 13 }, jan18: { eric: 21, ellis: 15 } }; // 🎯 Bobby Dec 23 "Make all of it": Honor Roll plan targets (must match mock/data.js)
 const mockCur = () => MOCK_TESTS.filter(x => Date.parse(x.start) <= Date.now()).pop() || null;
@@ -2622,7 +2623,7 @@ async function openApp0(cfg, url, kid) {
   const onStore = e => { if (e.key && e.key.startsWith(pre) && !cfg.skip.includes(e.key) && !(cfg.skipPre || []).some(x => e.key.startsWith(x))) { clearTimeout(timer); timer = setTimeout(push, 1500); } };
   window.addEventListener("storage", onStore);
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261227hd1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261227mk2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
@@ -4371,7 +4372,7 @@ function kidChallengeHtml(k) {
 /* ----- the exam screen ----- */
 let EXS = null; // {id, attempt, qs, prog, i, kid, wk}
 const loadScript = src => new Promise((res, rej) => { if (document.querySelector(`script[data-src="${src}"]`)) return res(); const s = document.createElement("script"); s.src = src; s.dataset.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-async function examBanks() { const v = "?v=20261224d5"; await Promise.all(["physics/lessons.js", "quest/gen.js", "amc/lessons.js", "exam/banks.js", "amc/gym.js", "physics/gen.js", "shared/qkeys.js", "mock/data.js"].map(s => loadScript(s + v))); await Promise.all(["amc/gym2.js", "exam/exam.js"].map(s => loadScript(s + v))); }
+async function examBanks() { const v = "?v=20261227mk2"; await Promise.all(["physics/lessons.js", "quest/gen.js", "amc/lessons.js", "exam/banks.js", "amc/gym.js", "physics/gen.js", "shared/qkeys.js", "mock/data.js"].map(s => loadScript(s + v))); await Promise.all(["amc/gym2.js", "exam/exam.js"].map(s => loadScript(s + v))); }
 const speak = txt => { try { if (!window.speechSynthesis || !txt) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.rate = .9; u.lang = "en-US"; speechSynthesis.speak(u); } catch (e) {} };
 async function startExam(attempt) {
   const k = S.kids[0], L = CHL(); if (preview) return setStatus(T().previewNoSave);
