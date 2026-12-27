@@ -342,6 +342,14 @@ document.addEventListener("click", async e => {
 const GL_AMC = { eric: 45, ellis: 45 }; // daily AMC focus target (Bobby 2026-12-10: lowered so real daily practice earns the reward)
 const GL_FULL = { eric: 90, ellis: 60 }; // the full daily AMC goal, which also opens his games (same numbers as AMC_GATE and AMC_FOR_APP)
 const GL_MIN_JONAH = 20, GL_NEWCLOCK = "2026-12-23"; // minutes before this day came from the old clock, which ran high
+/* ---- 📖 Jonah's story star (Bobby 2026-12-26 "Build all three"): one tap a day after a story, with a streak he can see. It fills his own
+   "Read together" habit (jonah-readaloud), so that habit's usual points and weekly goal apply and nothing new is paid. ---- */
+const STORY = { jonah: "jonah-readaloud" };
+function storyRun(kid, d = today()) { // the run ends today, or yesterday while today's star is still open
+  const on = new Set((S.readings || []).filter(r => r.metric === STORY[kid] && +r.value > 0).map(r => r.date)), done = on.has(d); let n = 0, best = 0, run = 0, prev = null;
+  for (let c = done ? d : addDays(d, -1); on.has(c); c = addDays(c, -1)) n++;
+  [...on].sort().forEach(x => { run = prev && addDays(prev, 1) === x ? run + 1 : 1; best = Math.max(best, run); prev = x; });
+  return { done, n, best, week: [...Array(7)].map((_, i) => addDays(d, i - 6)).map(x => [x, on.has(x)]) }; }
 const glPlain = s => String(s).replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0E\uFE0F\u200D\u20E3]+ ?/gu, "");
 const glTime = ms => new Date(ms).toLocaleTimeString(lang === "zh" ? "zh-CN" : "en-US", { hour: "numeric", minute: "2-digit" });
 const glDate = (d, o) => new Date(d + "T12:00").toLocaleDateString(lang === "zh" ? "zh-CN" : "en-US", o || { weekday: "short", month: "short", day: "numeric" });
@@ -422,6 +430,7 @@ function glanceKid(k) {
   }
   const rd = READING_KIDS.includes(k.id) ? readingDay(k.id, d) : null;
   if (READING_KIDS.includes(k.id)) todo.push([L("Reading (optional)", "阅读（选做）"), rd && rd.stage === "done" ? "ok" : rd ? "part" : "no", rd && rd.stage === "done" ? L(`${rd.first} right first try`, `一次答对 ${rd.first} 题`) : "", 0]);
+  if (STORY[k.id]) { const s = storyRun(k.id, d); todo.push([L("Story together", "一起读故事"), s.done ? "ok" : "no", s.n ? L(`${s.n} day${s.n === 1 ? "" : "s"} in a row`, `连续 ${s.n} 天`) : L("no streak yet", "还没有连续记录"), 0]); }
   const req = todo.filter(x => x[3]), reqOk = req.filter(x => x[1] === "ok").length, word = { ok: L("Done", "完成"), part: L("Started", "进行中"), no: L("Not yet", "还没做"), bad: L("Fix needed", "要改正") };
   const studyOk = goal ? amcMin >= goal : minNow >= GL_MIN_JONAH;
   // ---- status
@@ -2500,6 +2509,13 @@ function readingCardHtml(k) {
   return `<div class="card" style="border:3px solid #4dabf7;background:#eff6ff"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">📖</div>
     <div style="flex:1;min-width:200px"><b>${zh ? "每日阅读" : "Daily Reading"}</b><div class="meta">${rd ? (zh ? "今天的文章读到一半了。" : "Today's piece is started.") : little ? (zh ? "选一个故事，和爸爸妈妈一起读。" : "Pick a story and read it with Mom or Dad.") : (zh ? "自己选一类文章：读一篇，答 5 题，写几句话。+10 分，写得没有错误再 +5。" : "Pick what you want to read: one piece, 5 questions and a short written answer. +10 points, +5 more for a clean answer.")}</div></div>
     <button class="btn primary" data-app="reading/" data-appkid="${k.id}">${rd ? (zh ? "继续 →" : "Keep going →") : (zh ? "选一篇 →" : "Pick one →")}</button></div></div>`; }
+function storyKidHtml(k) { // 📖 one big button; big words and few of them (he is 5)
+  if (!STORY[k.id] || !S.metrics.some(m => m.id === STORY[k.id])) return "";
+  const zh = lang === "zh", s = storyRun(k.id), days = n => zh ? `连续 ${n} 天` : `${n} day${n === 1 ? "" : "s"} in a row`;
+  return `<div class="kw-card" id="storyCard" style="margin:14px 0;text-align:center"><button class="kw-tap ${s.done ? "done" : "todo"}" id="storyTap" ${s.done ? "disabled" : ""}><span class="big">${s.done ? "🌟" : "📖"}</span>${s.done ? (zh ? "今天读过故事了！" : "Story done today!") : (zh ? "我们读了一个故事！" : "We read a story!")}</button>
+    <div style="font:700 24px var(--kfont);margin-top:14px" id="storyRun">🔥 ${s.n ? days(s.n) : (zh ? "读一个故事，点亮第一颗星" : "Read a story to light your first star")}</div>
+    <div style="display:flex;justify-content:center;gap:8px;margin-top:8px">${s.week.map(([x, on], i) => `<span data-star="${on ? 1 : 0}" style="font-size:28px;line-height:1.2;${on ? "" : "filter:grayscale(1);opacity:.3;"}${i === 6 ? "border-bottom:4px solid currentColor;" : ""}" title="${esc(fmtDate(x))}">⭐</span>`).join("")}</div>
+    <div class="kw-sub" style="margin-top:8px">${s.done ? (zh ? "明天再来点一颗星！" : "Come back tomorrow for the next star!") : s.n ? (zh ? `今天读一个故事，就是 ${s.n + 1} 天！` : `Read one today to make it ${s.n + 1}!`) : (zh ? "和爸爸妈妈读完故事，再点一下。" : "Read with Mom or Dad, then tap.")}${s.best > s.n ? ` · ${zh ? `最好成绩：${s.best} 天` : `Best: ${s.best} days`}` : ""}</div></div>`; }
 const dayStr = () => fhDay();
 async function amcDaySec(kid) {
   const d = dayStr(), sum = P => ((P && P.sessions) || []).filter(x => x && x.date === d).reduce((a, x) => a + (+x.active || 0), 0);
@@ -3750,7 +3766,7 @@ function kidRender() {
         <div class="kw-streak ${g.streak ? "" : "rest"}"><span class="fire">${KI("fire", 44)}</span><div>${g.streak ? t.streak(g.streak) : t.streakRest}<div class="kw-sub" style="opacity:.7">${g.best ? KI("trophy", 16) + " " + g.best : ""}</div></div></div>
       </div>
       <div class="kw-layout"><div class="kw-main"><section id="ks-home" class="kw-sec">
-      ${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${fcKidHtml(k)}${little ? "" : sprintCardHtml(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
+      ${storyKidHtml(k)}${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${fcKidHtml(k)}${little ? "" : sprintCardHtml(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
       <section id="ks-money" class="kw-sec">${kidChallengeHtml(k)}</section>
       ${morningKidHtml(k) ? `<section id="ks-ml" class="kw-sec">${morningKidHtml(k)}</section>` : ""}
       ${DW_KIDS.includes(k.id) ? `<section id="ks-dw" class="kw-sec">${doneWellKidHtml(k)}</section>` : ""}
@@ -3820,6 +3836,8 @@ function kidRender() {
   });
   const R = async fn => { if (preview) { $("#avModal")?.classList.remove("open"); return setStatus(t.previewNoSave); } try { await fn(); await loadAll(); kidRender(); } catch (err) { setStatus(err.message || "Save failed", true); } };
   $("#kTap").onclick = () => kidTapIn();
+  if ($("#storyTap")) $("#storyTap").onclick = e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; const done = R(async () => { const { error } = await sb.rpc("kid_story_tap"); if (error) throw error; confetti(); gmSay(lang === "zh" ? "太棒了！今天的星星点亮了。" : "Hooray! You lit today's star."); });
+    done.then(() => { b.disabled = false; }); }; // saved: the page was redrawn with today's star. Not saved: he can tap again
   const curPx = Pix.parse(k.avatar);
   let avTab = curPx ? (curPx.a > 0 ? "pets" : "build") : (little || !k.avatar ? (little ? "pets" : "build") : "animals");
   let avSpec = curPx && !curPx.a ? curPx : Pix.random(), petSpec = curPx && curPx.a ? curPx : { ...Pix.defaultSpec(), a: 1 };
