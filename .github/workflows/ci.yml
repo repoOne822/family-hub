@@ -38,6 +38,8 @@ jobs:
         run: node tests/norepeat.mjs
       - name: Round 2 problem kinds are all correct (every kind, thousands of draws)
         run: node tests/gym3.mjs
+      - name: Contest-set problem kinds (all correct, hard enough, never met before)
+        run: node tests/gym4.mjs
       - name: Round 2 checkpoints (order, same points once, fixes, wait, no repeats)
         run: node tests/round2.mjs
       - name: Day starts at 5 AM, Ellis's first 10 without hints, open pages take new versions

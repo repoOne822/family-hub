@@ -40,6 +40,13 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
 - **Method lessons** (`METHODS` in `amc/index.html`): a kind he keeps missing is taught once, before the day's contest set. Tries are in `P.method.<id>.tries`, never in the answer log.
 - **Eric's free practice:** the choices open after 10 s on screen (`PR_WAIT`).
 
+## Harder contest sets, Dec 27, 2026 (`amc/gym4.js`, `tests/gym4.mjs`, `tests/contest.mjs`)
+- **Where the problems come from:** `GYM.contest` in `amc/gym4.js`, used by the daily contest set only. Every kind has a place in a real contest: band 3 = #8 to 12, 4 = #13 to 18, 5 = #19 to 25
+  (saved as `lv`). `MIX` sets how many of each band a week: 5 of 10 from band 5, then 6 from Jan 6. One-step kinds are left out. Old `lv` 3 and 4 in sets before Dec 27 don't mean the same thing.
+- **Time:** still 15 minutes for 10 (the contest gives 96 s a problem). Choices open after 20, 30 or 45 s by band, for both boys. Don't tighten this: understanding comes before speed (Bobby, Dec 26).
+- **Every miss teaches:** after he fixes it, he reads the kind's big idea and tries a new problem of that kind (`fix[i].twin`: q, you, a, ok, s), at most 5 a day. It isn't in the answer log.
+  An idea he still misses (`ctDue`) comes back in a later set (`back: 1`), at most 2 a set. The answer is never shown to him. No points either way.
+
 ## Rules added Dec 26, 2026 (`tests/tryfirst.mjs`, `tests/story.mjs`)
 - **Eric's thinking time:** his contest set opens its choices after 20 s a problem (`ctUnlock`), his daily plan after 20 s, or 30 s from level 4 (`plWait`), free practice after 10 s. The test fails if any drops below 10 s.
 - **Ellis tries first:** in every practice (gym, Starter, Challenge, mixed) and in the basics, the hint opens only after he has tried an answer (`TRY_FIRST`), and Ask Buddy
