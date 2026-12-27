@@ -547,7 +547,7 @@ body.duelfocus main{padding-top:6px}
     <div id="pdLevels" style="margin-top:12px"></div>
   </div>
   <div class="card" id="pdGame" style="display:none;position:relative">
-    <div class="pauseov" id="pdPauseOv"><div class="modalBox"><div style="font-size:54px">⏸️</div><h2 id="pdPauseH">Paused</h2><p class="small" id="pdPauseP">Take a breath. Look at the steps on the right to see what happened.</p><button class="btn" id="pdResumeBtn">▶️ Resume</button></div></div>
+    <div class="pauseov" id="pdPauseOv"><div class="modalBox"><div style="font-size:54px">⏸️</div><h2 id="pdPauseH">Paused</h2><p class="small" id="pdPauseP">Take a breath. Look at the steps on the right to see what happened.</p><button class="btn" id="pdResumeBtn">▶️ Resume</button><button class="btn ghost sm" id="pdLeaveBtn" style="display:none;margin-top:8px">Leave anyway</button></div></div>
     <div class="row pdtop"><button class="btn ghost sm" id="pdQuit">← Menu</button><b id="pdName" class="pdname"></b><div class="dscore" id="pdScore"></div><button class="btn sm" id="pdPauseBtn">⏸️ Pause</button><button class="btn ghost sm" id="pdHintBtn"></button></div>
     <div class="pdlayout">
       <div class="pdA">
@@ -2268,8 +2268,9 @@ let pdLaterT=null;
 function pdLater(fn,ms){clearTimeout(pdLaterT);PD.later={fn,end:performance.now()+ms};pdLaterT=setTimeout(()=>{PD.later=null;fn()},ms)}
 function pdPause(why){
   if(!PD||PD.over||PD.paused)return;PD.paused=true;const idle=why==='idle';PD.idleN=0;
-  $('pdPauseH').textContent=idle?'Still there? 👋':'Paused';
-  $('pdPauseP').innerHTML=idle?`The timer ran out 3 times in a row, so I paused the bout for you. No touches can happen while it's paused. Score: <b>${PD.score[0]}–${PD.score[1]}</b>. Tap Resume when you're ready, and pick your move before the bar runs out.`:'Take a breath. Look at the steps on the right to see what happened.';
+  const lv=why==='leave',o=PD.L;$('pdLeaveBtn').style.display=lv?'inline-block':'none';$('pdResumeBtn').textContent=lv?'⚔️ Keep fencing':'▶️ Resume';
+  $('pdPauseH').textContent=lv?`You're ${PD.score[0]}–${PD.score[1]} up! 🔥`:idle?'Still there? 👋':'Paused';
+  $('pdPauseP').innerHTML=lv?`This bout is to <b>${o.win}</b> touches. <b>${o.win-PD.score[0]} more</b> and it counts as a finished WIN.${o.rival?' 🥷 Shadow only learns from finished bouts.':''}${pdLeft()<=0?' ⏰ Time is up for today, but you can still finish this bout.':''} Your choices are working. Keep making them!`:idle?`The timer ran out 3 times in a row, so I paused the bout for you. No touches can happen while it's paused. Score: <b>${PD.score[0]}–${PD.score[1]}</b>. Tap Resume when you're ready, and pick your move before the bar runs out.`:'Take a breath. Look at the steps on the right to see what happened.';
   if(PD.timing){clearInterval(pdTimerI);PD.tRemain=PD.tT-(performance.now()-PD.t0)}
   if(PD.later){clearTimeout(pdLaterT);PD.laterRemain=Math.max(300,PD.later.end-performance.now())}
   $('pdPauseOv').style.display='flex';$('pdPauseBtn').textContent='▶️ Resume';
@@ -2597,7 +2598,11 @@ function pdAheadNote(){const o=PD.L,left=o.win-PD.score[0];
 // (12/13) he left both bouts today right after going down 1–3, so the leave card links straight to the 📉 "way behind" Worry Buster
 function pdOpenBehind(){const k=[...document.querySelectorAll('#bvWorries [data-wq]')].findIndex(b=>/way behind/i.test(b.textContent));window.bvOpenWorry?window.bvOpenWorry(k<0?0:k):goTo('brave')}
 function duelPause(){document.body.classList.remove('duelfocus');clearTimeout(pdLaterT);clearInterval(pdTimerI);if(PD&&!PD.over)pdMenu()}
-$('pdQuit').onclick=pdMenu;$('pdPauseBtn').onclick=pdTogglePause;$('pdResumeBtn').onclick=pdResume;
+// (12/26) he led Shadow v6 5–1, 5–0, 6–0 and left all three (bouts to 10), as on 12/24 (5–0 twice): the after-card came too late,
+// so ← Menu while ahead past halfway first asks once (Keep fencing / Leave anyway). Leaving is never blocked.
+function pdQuitTap(){if(PD&&!PD.over&&!PD.leaveAsked&&PD.raw&&PD.raw.length>=3&&PD.L.win>=10&&PD.score[0]>PD.score[1]&&PD.score[0]>=Math.floor(PD.L.win/2)){PD.leaveAsked=true;if(PD.paused)pdResume();pdPause('leave');return}
+  if(PD&&PD.paused){PD.paused=false;$('pdPauseOv').style.display='none';$('pdPauseBtn').textContent='⏸️ Pause'}pdMenu()}
+$('pdQuit').onclick=pdQuitTap;$('pdLeaveBtn').onclick=pdQuitTap;$('pdPauseBtn').onclick=pdTogglePause;$('pdResumeBtn').onclick=pdResume;
 $('pdHintBtn').onclick=()=>{if(state.pdDiff==='elite'){toast('💀 Elite mode: no hints!');return}state.pdHints=!hintsOn();save();if(PD&&!PD.over)pdRender()};
 document.addEventListener('keydown',ev=>{if(PD&&!PD.over&&$('duel').classList.contains('on')&&(ev.key===' '||ev.key==='p'||ev.key==='P')){ev.preventDefault();return pdTogglePause()}
   if(!PD||PD.over||PD.locked||PD.paused||!$('duel').classList.contains('on'))return;
