@@ -97,6 +97,15 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
 - The extension must stay in the open: no hiding, no way round a browser's warnings, no page access (no `content_scripts`, no other `host_permissions`).
 - `tests/screen.mjs` runs it in a pretend browser against the real `screen-log` code; `tests/screen-browser.mjs` installs it in a real Chromium on GitHub.
 
+## Realm of Forces, beyond the Seal (Dec 28, 2026; `quest/deep.js`, `quest/app.js`, `tests/realm.mjs`)
+Bobby: "Eric said the Realm game is completed and too easy, we need to update the game, make it more updated, better logics and more difficult questions".
+- **New:** acts 6 to 11 and the Endless Rift, 18 skills and 94 problem kinds in `quest/deep.js` (2 to 4 steps, graphs to read, force diagrams, tables, "which line has the first mistake"). They open when the five old bosses are beaten. A new skill starts at level 2 (forces at 1) and adapts.
+- **Battle rules (all acts):** a right first answer is one blow, whatever the gear. A boss takes 8 (old), 10 (new) or 12 (last) right answers and throws him out at the 3rd miss, with no scrolls and no second tries. Elsewhere a miss gives a clue and one second try for half a blow. The answer is never shown after a miss. Answers open after 10 s of reading (5 s for the old typed ones).
+- **Cracks:** an idea missed twice, or missed in a boss fight, has to be mended with a new problem of the same kind before that region's boss opens. Closing the page on an open boss problem or second try leaves a crack too.
+- **No question twice:** hashes in `deep.seen` in the save; the same numbers count as the same problem whatever the names in it.
+- **Points:** nothing new pays. The old checkpoints still pay 30, and 5 more for 100%, once each.
+- **Save:** everything new is in `deep` inside `eric_quest_save`; the old fields are untouched. New log entries: `k` = `x:<skill>`, `t` kind, `lv`, `l` the Physics lesson, `act`, `m` fight type, `f2`/`a2` the second try. Never remove an `ok: false` entry: the server flags it.
+
 ## Double days (`tests/double.mjs`)
 - `TWICE` in `shared/day.js` lists the dates on which a boy has two rounds of work (Bobby, Dec 27 2026: "Double Ellis's work for today"). Only Ellis, only Dec 27, 2026. To add a day, add its date there and a second topic in `PL_ROUND2` (`amc/index.html`).
 - After round 1 (contest set, topic, review, fixes) round 2 opens with new problems; grammar and reading offer a second round when the first is done. The AMC goal and the Piste Duel lock are twice as long.
