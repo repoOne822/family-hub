@@ -96,6 +96,11 @@ h2{font-size:19px;margin:4px 0 10px;color:var(--gold)}
 @media(max-width:640px){.actions{grid-template-columns:repeat(2,1fr)}.floors{grid-template-columns:repeat(3,1fr)}.mrow{grid-template-columns:1fr 1fr;}.herobox{flex-direction:column;text-align:center}}
 .simov{position:fixed;inset:0;z-index:50;background:#000a;display:grid;place-items:center;padding:12px}.simbox{width:min(760px,100%);max-height:94vh;overflow:auto;background:#f6f1e6;color:#1d1a16;border-radius:14px;padding:14px}.simbox .btn.ghost{color:#1d1a16}
 
+.wait{position:relative;height:18px;background:#e4d4b0;border-radius:6px;overflow:hidden;margin:8px 0}.wait i{position:absolute;inset:0 auto 0 0;width:100%;background:linear-gradient(90deg,#d9b45b,#c98a2e);transition:width .2s linear}.wait span{position:relative;display:block;text-align:center;font-size:12px;line-height:18px;font-weight:700;color:#2a1d12}.wait.off{display:none}
+.hint2{color:#6b4a22;font-size:14px;margin:8px 0}.wlines{list-style:none;margin:8px 0;padding:8px 12px;background:#fffaf0;border:1px solid #cdb98f;border-radius:8px}.wlines li{margin:4px 0}.wlines b{color:#8a6a2e;margin-right:6px}
+.hearts{font-size:18px;letter-spacing:3px;margin-top:4px}.crk{color:#ffcf85}.mc button:disabled{opacity:.55;cursor:default}
+.numrow .btn:disabled{opacity:.45}
+
 /* walkable world */
 .qw{position:relative;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#050404;box-shadow:0 10px 30px #000a;touch-action:none;user-select:none}
 .qw-cv{display:block;width:100%;cursor:pointer}
@@ -109,6 +114,7 @@ h2{font-size:19px;margin:4px 0 10px;color:var(--gold)}
 .qw-toast{position:absolute;left:50%;bottom:54px;transform:translate(-50%,20px);background:#000d;border:1px solid var(--gold2);border-radius:10px;padding:8px 14px;font-weight:700;opacity:0;transition:.25s;z-index:3;pointer-events:none;max-width:90%;text-align:center}
 .qw-toast.on{opacity:1;transform:translate(-50%,0)}
 .qw-pop{position:absolute;inset:0;display:none;place-items:center;background:#0008;z-index:4;padding:14px}.qw-pop.on{display:grid}
+.mc.inrow{display:flex;flex-wrap:wrap}.mc.inrow button{padding:8px 11px}/* long questions in a chest */.qw-pop{overflow:auto}
 .qw-card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:2px solid var(--gold2);border-radius:12px;padding:16px;max-width:460px;width:100%;text-align:center;animation:popin .25s ease-out;max-height:100%;overflow:auto}
 @keyframes popin{from{transform:scale(.85);opacity:0}}
 .qw-help{position:absolute;left:10px;bottom:10px;font-size:12px;color:#fff9;z-index:2;pointer-events:none}
@@ -130,11 +136,12 @@ h2{font-size:19px;margin:4px 0 10px;color:var(--gold)}
 <div id="app"></div>
 <script src="../shared/day.js?v=20261224d5"></script>
 <script src="../physics/lessons.js?v=20261123ad1"></script>
-<script src="gen.js?v=20261123ad1"></script>
-<script src="data.js?v=20261123ad1"></script>
+<script src="gen.js?v=20261228rf2"></script>
+<script src="deep.js?v=20261228rf2"></script>
+<script src="data.js?v=20261228rf2"></script>
 <script src="../physics/sims.js?v=20261123ad1"></script>
-<script src="anim.js?v=20261123ad1"></script>
-<script src="world.js?v=20261123ad1"></script>
-<script src="app.js?v=20261224d5"></script>
+<script src="anim.js?v=20261228rf2"></script>
+<script src="world.js?v=20261228rf2"></script>
+<script src="app.js?v=20261228rf2"></script>
 </body>
 </html>

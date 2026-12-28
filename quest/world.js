@@ -48,6 +48,12 @@ const THEMES = {
   a3: { floor: "#3a3646", floor2: "#322f3d", wall: "#58546a", top: "#7d7894", torch: "#ffd27a", amb: .8, mote: "#d9d2ff" },
   a4: { floor: "#4a2219", floor2: "#401d15", wall: "#6e3022", top: "#9a4632", torch: "#ff8a3d", amb: .66, mote: "#ff9a4a" },
   a5: { floor: "#1d3a4f", floor2: "#183245", wall: "#2d5670", top: "#477a99", torch: "#8fe3ff", amb: .66, mote: "#9fe8ff" },
+  a6: { floor: "#3d4654", floor2: "#343c49", wall: "#5b6778", top: "#8794a8", torch: "#ffe27a", amb: .72, mote: "#dfe9ff" },
+  a7: { floor: "#46352a", floor2: "#3b2c23", wall: "#6d5242", top: "#a07a5c", torch: "#ff9d4a", amb: .78, mote: "#ffc48a" },
+  a8: { floor: "#2f4a5c", floor2: "#284050", wall: "#5b8299", top: "#a9cfe0", torch: "#bff0ff", amb: .62, mote: "#eafaff" },
+  a9: { floor: "#4b2016", floor2: "#3e1a12", wall: "#7a2f1d", top: "#b8502f", torch: "#ffb03d", amb: .74, mote: "#ff7a3a" },
+  a10: { floor: "#132f45", floor2: "#10283b", wall: "#1f4c69", top: "#3f7ea3", torch: "#7af0e0", amb: .8, mote: "#8ff5e8" },
+  a11: { floor: "#362446", floor2: "#2e1f3c", wall: "#5a3f73", top: "#8f6bb0", torch: "#f3d27a", amb: .78, mote: "#e6c8ff" },
   m1: { floor: "#2c2c3a", floor2: "#262633", wall: "#46465c", top: "#66668a", torch: "#c9b6ff", amb: .8, mote: "#c9b6ff" }
 };
 
@@ -100,7 +106,7 @@ function genFloor(act, floor) {
     if (tiles[y * W + x] === 0 && tiles[(y + 1) * W + x] === 1 && Math.random() < .09) map.decor.push({ k: "torch", x, y });
     else if (tiles[y * W + x] === 1 && Math.random() < .035) map.decor.push({ k: pick(["bones", "crack", "moss", "pebbles"]), x, y });
   }
-  map.need = floor === 5 ? 0 : 2;   // monsters to defeat before the stairs open
+  map.need = floor === 5 ? 0 : act.deep && floor >= 3 ? 3 : 2;   // monsters to defeat before the stairs open
   return map;
 }
 
@@ -441,7 +447,7 @@ function hud(html) { if (cur) cur.wrap.querySelector(".qw-hud").innerHTML = html
 // ---------- animated battle backdrop (per act) ----------
 function arenaFX(el, actId) {
   if (!el || RM) return; const c = document.createElement("canvas"); c.className = "qw-afx"; el.prepend(c); const g = c.getContext("2d");
-  const kind = { a1: "motes", a2: "sand", a3: "sparks", a4: "embers", a5: "bubbles", m1: "glyphs" }[actId] || "motes";
+  const kind = { a1: "motes", a2: "sand", a3: "sparks", a4: "embers", a5: "bubbles", m1: "glyphs", a6: "sand", a7: "embers", a8: "motes", a9: "embers", a10: "bubbles", a11: "glyphs", rift: "sparks" }[actId] || "motes";
   const P = []; let last = performance.now();
   const fit = () => { const r = el.getBoundingClientRect(); c.width = r.width; c.height = r.height; }; fit();
   const spawn = () => { const w = c.width, h = c.height; const base = { x: Math.random() * w, y: h + 10, t: 0, life: rnd(3, 7), s: rnd(1.5, 3.5) };
