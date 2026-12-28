@@ -1413,12 +1413,12 @@ function contestParentHtml() {
 
 // ===================== 🧱 Basics first (Bobby 2026-12-27: "adjust the learning based on what they did wrong, and you know what they really know") =====================
 // From Dec 28:
-//   1. What he "really knows" comes ONLY from tests a parent watched. BA below holds it by hand. Homework scores never change BA.
+//   1. What he "really knows" comes ONLY from tests a parent watched. BA below holds the start by hand; watched checks open topics. Homework scores never change BA.
 //   2. The daily set, the topic of the day, its review, the gym, the mixed review and the daily exam use amc/gym5.js: 12 topics, 5 small steps each, from the
 //      plain idea to problems like 1-8 of a real AMC 8. Each new step is taught first (idea, method, a worked example that is never asked).
 //   3. Three right in a row opens the next step; two misses in a row teach the step again with a new example, and two more go one step down.
-//      Homework can climb these 5 steps, nothing more. Contest-level problems in a topic stay closed until a watched check shows he has it: then add the
-//      topic to BA[kid].open by hand. (Round 2 checkpoints and the Jan 4/11/18 tests are as they were; so are all points.)
+//      Homework can climb these 5 steps, nothing more. Contest-level problems in a topic stay closed until a watched check shows he has it (4 of 5):
+//      then the hub adds the topic to BA.open. (Round 2 checkpoints and the Jan 4/11/18 tests are as they were; so are all points.)
 //   4. Every miss still goes to fix-your-mistakes, then the same idea with new numbers (ctTwin). Never the answer, never the same problem twice (qSeen).
 // His step in each topic: P.base[topic] = { st, at, top (day he finished step 5) }.
 const BA_FROM = "2026-12-28", B5 = GYM.basics;
@@ -1427,6 +1427,8 @@ const BA = ({
   eric: { weak: ["factors", "counting", "triangles", "parity", "volumes", "circles"], known: ["equations", "ratios", "stats", "probability", "polygons", "sequences"],
     start: { equations: 3, ratios: 2, stats: 2, probability: 2, polygons: 2, sequences: 2 }, open: [] },
   ellis: { weak: ["factors", "counting", "ratios", "triangles", "parity", "volumes"], known: ["equations", "sequences", "stats", "probability", "polygons", "circles"], start: { equations: 2 }, open: [] } })[KID] || { weak: [], known: [], start: {}, open: [] };
+// 👀 4 of 5 right in a topic on a watched check (sealed/, a parent beside him) opens it: the hub reads the result from the server and leaves the list here
+try { const o = JSON.parse(localStorage.getItem(`fh_open_${KID}`) || "[]"); if (Array.isArray(o) && B5) o.forEach(id => { if (B5.TOPICS.includes(id) && !BA.open.includes(id)) BA.open.push(id); }); } catch (e) {}
 // Two days in a row on each weak topic (the second day starts one step back), then once around the rest, then the weak ones again.
 const BA_DAYS = {
   eric: { "2026-12-28": ["factors"], "2026-12-29": ["factors"], "2026-12-30": ["counting"], "2026-12-31": ["counting"], "2027-01-01": ["triangles"], "2027-01-02": ["triangles"], "2027-01-03": ["parity"],
@@ -1448,8 +1450,8 @@ const pickOf = a => a[Math.floor(Math.random() * a.length)];
 // The answer log (and the nightly repeat check) keeps 90 characters, so two long problems that differ only later would look like one: refuse those too.
 const baCut = q => qNear(qKey(q)).filter(k => k[0] === "a"), baSeen = q => qSeen(q) || baCut(q).some(k => P.qn[k]), baMark = q => { qMark(q); baCut(q).forEach(k => { P.qn[k] = 1; }); };
 // a new problem in a topic, never one he has met. step = that step (then nearby ones); no step = any step he has reached, mostly the newest
-function baNew(id, step, not, quiet) {
-  if (!baHas(id)) { const o = BA.weak.concat(BA.known).filter(baHas); if (!o.length) return null; id = pickOf(o); }
+function baNew(id, step, not, quiet, keep) { // keep = a topic of the day begun on the basics is finished on them, even if a watched check opened it meanwhile
+  if (!baHas(id) && !(keep && B5.TOPICS.includes(id))) { const o = BA.weak.concat(BA.known).filter(baHas); if (!o.length) return null; id = pickOf(o); }
   const st = baStep(id), want = step || (Math.random() < 0.6 ? st : 1 + Math.floor(Math.random() * st)), order = [want, want - 1, want + 1, want - 2, want + 2, want - 3, want - 4].filter(x => x >= 1 && x <= Math.max(st, want));
   for (const x of order) { const tid = `${id}:b${x}`; if (not && not.has(tid)) continue; for (let i = 0; i < 60; i++) { const p = B5.make(tid); if (!p) break; if (baSeen(p.q)) continue; if (!quiet) baMark(p.q); return p; } }
   return null; }
@@ -1471,7 +1473,7 @@ function baBuild() { // 🏁 the daily set: 7 from the topics he is building (st
   return items.slice(0, CT_N).map((p, i) => [p, i]).sort((x, y) => x[0].lv - y[0].lv || x[1] - y[1]).map(([p]) => ({ q: p.q, c: p.c, a: p.a, steps: p.steps, trap: p.trap, topic: p.topic, lv: p.lv, tid: p.tid, ...(p.back ? { back: 1 } : {}) })); }
 function baTeach(s, head) { // 📖 one step: the idea, the method, and an example worked all the way through (a problem that is never asked)
   const st = s.lad, id = s.topics[0], k = B5.at(id, st.lv), l = LES[lessonOf(id)]; setCtx({ screen: "daily plan", test: false });
-  if (!st.ex || st.ex.tid !== k.tid) { const p = baNew(id, st.lv); st.ex = p ? { tid: k.tid, q: p.q, steps: p.steps, trap: p.trap } : { tid: k.tid }; save(); } // always a new problem; if none is left, just the idea and the method
+  if (!st.ex || st.ex.tid !== k.tid) { const p = baNew(id, st.lv, null, false, true); st.ex = p ? { tid: k.tid, q: p.q, steps: p.steps, trap: p.trap } : { tid: k.tid }; save(); } // always a new problem; if none is left, just the idea and the method
   app.innerHTML = `${head}${st.msg ? `<div class="fb ${st.msg.startsWith("⬆") ? "ok" : "hint"}">${esc(st.msg)}</div>` : ""}<div class="card"><div class="sub">${l.emoji} ${esc(l.title)} · step ${st.lv} of 5</div><div class="q">${esc(k.name)}</div><p style="font-size:20px">💡 ${esc(k.idea)}</p><ol>${k.how.map(h => `<li>${esc(h)}</li>`).join("")}</ol></div>
     <div class="card">${st.ex.q ? `<div class="sub">Watch one get solved</div><p class="q" style="white-space:pre-line">${esc(st.ex.q)}</p><div class="sol">${st.ex.steps.map((x, n) => `<div class="step s${n}"><span class="lb">${LABELS[n]}</span><div>${esc(x)}</div></div>`).join("")}<div class="trap">⚠️ <b>Trap:</b> ${esc(st.ex.trap)}</div></div>` : ""}
       <div class="row"><button class="btn go" id="baGo" disabled>My turn →</button> <span class="sub" id="baW"></span></div></div>`;
@@ -1589,7 +1591,7 @@ function plRun(s, part, head) {
   let cur = st.items.length - 1;
   if (cur < 0 || st.items[cur].you != null) {
     const lv = part === "lad" ? st.lv : ctLevels()[1], tp = part === "lad" ? s.topics[st.items.length % s.topics.length] : st.topics[st.items.length % st.topics.length];
-    const p = s.base || (baOn() && part === "rev") ? baNew(tp, part === "lad" ? st.over ? pickOf([3, 4, 5]) : lv : null) || baElse(tp) : plMake(s, tp, lv);
+    const p = s.base || (baOn() && part === "rev") ? baNew(tp, part === "lad" ? st.over ? pickOf([3, 4, 5]) : lv : null, null, false, !!s.base && part === "lad") || baElse(tp) : plMake(s, tp, lv);
     if (!p) { s[part + "Done"] = true; s[part + "Short"] = st.items.length; save(); return planScreen(); } // nothing new anywhere: finish this part with what he did, never stuck
     p.view = 0; p.t0 = Date.now(); st.items.push(p); cur = st.items.length - 1; save();
   }
