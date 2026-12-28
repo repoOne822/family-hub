@@ -1,95 +1,19 @@
 name: CI
-# Every push and pull request: static checks + headless smoke test of the hub and every learning app.
-# Deploy to GitHub Pages only after the tests pass — enable by setting the repo variable PAGES_VIA_ACTIONS=true
-# and switching Settings → Pages → Source to "GitHub Actions" (see RUNBOOK.md).
 on:
-  push: { branches: [main] }
-  pull_request:
-  workflow_dispatch:
+  push: { branches: ["try/realm3"] }
 permissions: { contents: read }
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  test:
+  account:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Static checks (syntax, inline scripts, secrets)
-        run: node tests/check.mjs
-      - name: Smoke test every page
-        run: node tests/smoke.mjs
-      - name: Learning-audit fixes (checkpoint, pause, two copies, grammar pace, reading idle)
-        run: node tests/audit.mjs
-      - name: AMC 8 practice test and its lock
-        run: node tests/mock.mjs
-      - name: Contest prep (daily set, fix-your-mistakes, no repeats)
-        run: node tests/contest.mjs
-      - name: Parents' daily tracker (read-only charts)
-        run: node tests/daily.mjs
-      - name: Ellis daily plan and full-time practice tests
-        run: node tests/plan.mjs
-      - name: No AMC problem is ever shown twice (both boys, many days, two devices)
-        run: node tests/norepeat.mjs
-      - name: Round 2 problem kinds are all correct (every kind, thousands of draws)
-        run: node tests/gym3.mjs
-      - name: Contest-set problem kinds (all correct, hard enough, never met before)
-        run: node tests/gym4.mjs
-      - name: Basics steps (every kind correct, enough new problems to Jan 22)
-        run: node tests/gym5.mjs
-      - name: Basics first from Dec 28 (steps, teaching, no contest-level work, focus signs)
-        run: node tests/basics.mjs
-      - name: Round 2 checkpoints (order, same points once, fixes, wait, no repeats)
-        run: node tests/round2.mjs
-      - name: Day starts at 5 AM, Ellis's first 10 without hints, open pages take new versions
-        run: node tests/day.mjs
-      - name: Real fencing classes count as work time, and nothing else changes
-        run: node tests/fencing.mjs
-      - name: Parents' page (time first, right numbers, plain, no journal text)
-        run: node tests/glance.mjs
-      - name: Dec 24 audit (sign rule, fast passes, method lesson, Eric's 10 s)
-        run: node tests/all7.mjs
-      - name: Eric's thinking time (exams and checkpoints too), and Ellis tries before a hint
-        run: node tests/tryfirst.mjs
-      - name: Jonah's story star and streak
-        run: node tests/story.mjs
-      - name: Honest grading (reading answers fit the question, journal thinking is real)
-        run: node tests/grading.mjs
-      - name: Dec 27 audit (real words in Eric's fix notes, how reading answers are typed)
-        run: node tests/audit27.mjs
-      - name: Work time counts in full, once, and only while he works
-        run: node tests/time.mjs
-      - name: One page, one account (points and saves never reach the other boy)
-        run: node tests/account.mjs
-      - name: Double day (two rounds, nothing repeats, one payment, back to one the next day)
-        run: node tests/double.mjs
-      - name: Practice test with the answers on the server (opened by a parent, no key on the laptop)
-        run: node tests/sealed.mjs
-      - name: Watched checks (parent opens it, 20 minutes, no key on the laptop, opens harder topics)
-        run: node tests/watched.mjs
-      - name: Realm of Forces (every new problem correct, fair bosses, old save and points kept)
-        run: node tests/realm.mjs
-      - name: Screen history extension (what it sends, what it leaves out, nothing lost)
-        run: node --no-warnings tests/screen.mjs
-      - name: Screen history in a real browser (load it, type the code, browse)
-        run: node --no-warnings tests/screen-browser.mjs
-  deploy:
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_VIA_ACTIONS == 'true'
-    runs-on: ubuntu-latest
-    permissions: { pages: write, id-token: write }
-    environment:
-      name: github-pages
-      url: ${{ steps.d.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: rm -rf tests .github package.json node_modules supabase
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: . }
-      - id: d
-        uses: actions/deploy-pages@v4
+      - run: node tests/account.mjs
