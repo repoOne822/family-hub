@@ -145,7 +145,7 @@ function record(q, ok, secs, ans) {
   const m = P.mastery[q.key] = P.mastery[q.key] || []; m.push(ok ? 1 : 0); if (m.length > 12) m.shift();
   // adapt this skill's level: 4 of the last 5 right → harder; 3 of the last 4 wrong → easier
   P.lvl = P.lvl || {}; const r = P.lvlRun = P.lvlRun || {}; const run = r[q.key] = (r[q.key] || []).concat(ok ? 1 : 0).slice(-5);
-  const lv = skillLvl(q.key);
+  const lv = skillLvl(q.key); P.lvl[q.key] = lv; // written down, so reports see his real level
   if (run.length >= 5 && run.reduce((a, b) => a + b, 0) >= 4 && lv < 3) { P.lvl[q.key] = lv + 1; r[q.key] = []; P.lvlUps = (P.lvlUps || []).concat({ d: today(), k: q.key, to: lv + 1 }).slice(-60); }
   else if (run.length >= 4 && run.slice(-4).reduce((a, b) => a + b, 0) <= 1 && lv > 1) { P.lvl[q.key] = lv - 1; r[q.key] = []; }
   P.stats.q++; if (ok) P.stats.ok++;
