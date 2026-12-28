@@ -82,7 +82,7 @@ function practiced(saves, kid) {
   const wk = weekStart(), out = {};
   const bump = (k, n = 1) => { out[k] = (out[k] || 0) + n; };
   const get = (app, key) => { const r = saves.find(s => s.app === app); return r && r.data ? r.data[key] : null; };
-  const q = get("quest", `${kid}_quest_save`); if (q && q.log) q.log.filter(x => x.d >= wk).forEach(x => bump(x.k.startsWith("g:") ? x.k : "phy:" + x.k, x.ok ? 1 : 2));
+  const q = get("quest", `${kid}_quest_save`); if (q && q.log) q.log.filter(x => x.d >= wk).forEach(x => bump(x.k.startsWith("g:") ? x.k : "phy:" + (x.l || x.k), x.ok ? 1 : 2));
   const p = get("physics", `${kid}_physics_progress`); if (p && p.events) p.events.filter(x => x.d >= wk && x.t).forEach(x => bump("phy:" + x.t, x.ok === false ? 2 : 1));
   const a = get("amc", `${kid}_amc_progress`); if (a && a.events) a.events.filter(x => x.d >= wk && x.t).forEach(x => bump("amc:" + x.t, x.ok === false ? 2 : 1));
   return out;
