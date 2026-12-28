@@ -50,7 +50,7 @@ async function open(save, q = "k=eric") {
   await page.addInitScript(s => { window.__QTEST = 1; if (s && !localStorage.getItem("eric_quest_save")) localStorage.setItem("eric_quest_save", s); }, save ? JSON.stringify(save) : null);
   await page.goto(`${base}/__hub?q=${encodeURIComponent(q)}`); const f = page.frame({ url: /quest\/index/ }); await f.waitForFunction(() => window.__quest);
   const run = ms => page.clock.runFor(ms), ev = (fn, a) => f.evaluate(fn, a), text = () => ev(() => document.getElementById("app").innerText), click = s => ev(x => { const b = document.querySelector(x); if (!b) throw new Error("no " + x); if (b.disabled) throw new Error("disabled " + x); b.click(); }, s), has = s => ev(x => !!document.querySelector(x), s);
-  const shot = async n => { if (SHOTS) { await run(400); await page.screenshot({ path: path.join(SHOTS, n + ".png") }); } };
+  const shot = async n => { if (SHOTS) { await run(400); await page.screenshot({ path: path.join(SHOTS, n + ".jpg"), type: "jpeg", quality: 45 }); } };
   const paid = () => page.evaluate(() => window.paid), saved = () => ev(() => JSON.parse(localStorage.getItem("eric_quest_save")));
   // get to an open question: strike, read the scroll if there is one, wait
   const strike = async (x = "strike") => { await click(`[data-x=${x}]`); if (await has("#rd")) { await run(8600); await click("#rd"); } await run(10600); return ev(() => { const q = __quest.q(); return JSON.parse(JSON.stringify(q)); }); };

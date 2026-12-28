@@ -14,6 +14,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: REALM_SHOTS=shots node tests/realm.mjs
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots, path: shots }
+        run: for f in shots/*.jpg; do echo "PIC $(basename $f)"; base64 -w 4000 $f; done; echo PICEND
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
       - run: npm test
