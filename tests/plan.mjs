@@ -114,8 +114,8 @@ for (const kid of ["ellis", "eric"]) { const t0 = Date.parse("2027-01-04T18:00:0
 // ---------- targets beside the score in the parent view ----------
 { const t0 = Date.parse("2027-01-04T18:00:00Z");
   const { w } = await open("mock/index.html?k=eric&p=1", { eric_mock: { v: 1, tests: { jan4: { form: "C", startedAt: t0 - 41 * 60000, ans: {}, view: {}, first: {}, chg: {}, done: false } } } }, t0);
-  ok(/Target for this test: 17/.test(w.document.body.textContent) && /17 short/.test(w.document.body.textContent), "Jan 4 parent view: Eric's target 17 beside his score"); w.close(); }
+  ok(/Target for this test: 9/.test(w.document.body.textContent) && /9 short/.test(w.document.body.textContent), "Jan 4 parent view: Eric's target 9 beside his score"); w.close(); }
 { const src = fs.readFileSync(path.join(ROOT, "app.js"), "utf8"), ctx = {}; const m = src.match(/const MOCK_TARGET = (\{[^\n;]*\});/);
   const T = Function("return " + m[1])(), D = {}; ({ window: D.w = {} }); const c = { window: {} }; (await import("node:vm")).runInNewContext(fs.readFileSync(path.join(ROOT, "mock/data.js"), "utf8"), c);
-  ok(c.window.AMC_MOCK.schedule.filter(x => x.target).every(x => T[x.id] && T[x.id].eric === x.target.eric && T[x.id].ellis === x.target.ellis), "hub targets match the test schedule (Eric 17/19/21, Ellis 11/13/15)"); }
+  ok(c.window.AMC_MOCK.schedule.filter(x => x.target).every(x => T[x.id] && T[x.id].eric === x.target.eric && T[x.id].ellis === x.target.ellis), "hub targets match the test schedule (Eric 9/11/13, Ellis 5/7/9)"); }
 server.close(); console.log(bad ? `${bad} failed` : "all plan checks passed"); process.exit(bad ? 1 : 0);

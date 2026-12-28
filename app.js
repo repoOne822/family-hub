@@ -2460,7 +2460,7 @@ const MOCK_KIDS = ["eric", "ellis"], MOCK_TESTS = [{ id: "base", start: "2026-12
 // ⛔ void: true = Bobby said it doesn't count (Dec 27, 3:30 PM). His answers stay saved and the hub stays open, but the score isn't used for the
 // latest result, the topics or the contest focus, and wherever parents see it, it says "not counted".
 const MOCK_START = Date.parse(MOCK_TESTS[0].start);
-const MOCK_TARGET = { jan4: { eric: 17, ellis: 11 }, jan11: { eric: 19, ellis: 13 }, jan18: { eric: 21, ellis: 15 } }; // 🎯 Bobby Dec 23 "Make all of it": Honor Roll plan targets (must match mock/data.js)
+const MOCK_TARGET = { jan4: { eric: 9, ellis: 5 }, jan11: { eric: 11, ellis: 7 }, jan18: { eric: 13, ellis: 9 } }; // 🎯 new targets, Bobby Dec 27 "Both" (they replace the ones of Dec 23; must match mock/data.js)
 // 🔐 the test a parent opens (block below mockGateOk)
 const sealedOf = kid => (S.sealed || []).find(x => x.kid === kid && x.open) || null, sealedNeeded = kid => { const x = sealedOf(kid); return isKid() && !preview && !!x && !(x.done && x.fix_done); };
 const mockCur = () => MOCK_TESTS.filter(x => Date.parse(x.start) <= Date.now()).pop() || null;
@@ -2693,7 +2693,7 @@ async function openApp0(cfg, url, kid) {
   window.addEventListener("storage", onStore);
   window.fhSaveNow = async () => { clearTimeout(timer); await push(); }; // 🏁 a checkpoint is paid only from a saved pass, so save first
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261228ba2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261228tg1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);

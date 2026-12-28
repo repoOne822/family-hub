@@ -55,7 +55,7 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
 - **In the saves:** `sprint[day].base` and `plan[day].base` = 1, `lv` = step 1 to 5, `tid` = topic:b1 to b5; in the answer log `k` = tid. Don't compare these scores or levels with days before Dec 28.
 - **Focus signs:** `sg` on an answer (and `sprint[day].sg`, `twin.sg`): h = seconds the page was hidden, w = another window or panel in use, p = the page squeezed by a side panel, c = copies, r = right-clicks.
   They prove nothing by themselves and can't see a phone. A panel opened before the page isn't seen as p. The boys' pages don't show them.
-- **Not changed:** points, round 2 checkpoints, the weekly exam, the Jan 4/11/18 tests and their targets.
+- **Not changed:** points, round 2 checkpoints, the weekly exam, the Jan 4/11/18 tests. Targets since Dec 27 ("Both"): Eric 9, 11, 13 and Ellis 5, 7, 9 (`MOCK_TARGET` in app.js and `target` in mock/data.js must match).
 
 ## Rules added Dec 26, 2026 (`tests/tryfirst.mjs`, `tests/story.mjs`)
 - **Eric's thinking time:** his contest set opens its choices after 20 s a problem (`ctUnlock`), his daily plan after 20 s, or 30 s from level 4 (`plWait`), free practice after 10 s. The test fails if any drops below 10 s.
