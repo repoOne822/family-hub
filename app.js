@@ -3307,7 +3307,7 @@ const journalCounts = j => (S.point_ledger || []).some(r => r.ref === "journal:"
 const jMin = () => S.kids[0]?.journal_min_words ?? JOURNAL_MIN_WORDS;
 /* ---- 📓 Journal gate (Bobby 2026-11-21): Eric & Ellis write a 250+ word journal every day before anything else opens.
    Too many mistakes (1+ per 50 words: 250 words → 4 allowed, 5 pauses) doesn't lock; it ⏸️ pauses ALL other points (server-side,
-   private.journal_frozen) until that entry is fixed, even on later days. The spell + grammar check runs on the device (shared/jcheck.js).
+   private.journal_frozen) until that entry is fixed, even on later days; since Dec 28 what he earns meanwhile waits (private.award_waits) and is paid after the fix. The spell + grammar check runs on the device (shared/jcheck.js).
    Parents can turn it off or skip one day. Jonah is exempt. ---- */
 const JV = "20261121jg3";
 let jcheckP = null;
@@ -3386,7 +3386,7 @@ function jApplyPause(k) {
   if (!b) { if (bar) bar.remove(); return; }
   if (!bar) { bar = document.createElement("div"); bar.id = "jPauseBar"; bar.className = "jlockbar jpause"; root.querySelector(".kw-layout").before(bar); }
   const allowed = jLockAt(k, b.words) - 1, day = b.date === today() ? (zh ? "今天" : "today") : fmtDate(b.date);
-  bar.innerHTML = `<div class="jl-ic">⏸️</div><div><b>${zh ? "积分暂停了" : "Points are paused"}</b><div>${zh ? `${day}的日记有 ${b.mistakes} 个错误（最多 ${allowed} 个）。改好之前，做任何事都不会得分。` : `Your journal from ${day} has ${b.mistakes} mistakes (${allowed} allowed). Until you fix them, nothing earns points.`}</div></div><button type="button" class="btn primary" id="jPauseGo">✏️ ${zh ? "去改" : "Fix it"}</button>`;
+  bar.innerHTML = `<div class="jl-ic">⏸️</div><div><b>${zh ? "积分暂停了" : "Points are paused"}</b><div>${zh ? `${day}的日记有 ${b.mistakes} 个错误（最多 ${allowed} 个）。改好之前，新的积分都先等着；改好就发给你。` : `Your journal from ${day} has ${b.mistakes} mistakes (${allowed} allowed). New points wait until you fix them. Then you get them.`}</div></div><button type="button" class="btn primary" id="jPauseGo">✏️ ${zh ? "去改" : "Fix it"}</button>`;
   bar.querySelector("#jPauseGo").onclick = jGoWrite;
 }
 function jApplyLock(st) {
@@ -4036,7 +4036,7 @@ function kidRender() {
       const pd = row.traits && row.traits.padded, ptsJ = pd ? Math.max(0, Math.round(row.quality * 0.15) - 5) : 5 + Math.round(row.quality * 0.15);
       setStatus(zhJ ? `${pd ? "⚠️ 日记保存了，但看起来像凑字数" : "✅ 日记完成！"}写作分 ${row.quality}${avg != null ? `（你的平均 ${avg}）` : ""} · 思考 ${row.traits.think}/5 · +${ptsJ} 分。` : `${pd ? "⚠️ Saved, but it looks like filling words. " : "✅ Journal done! "}Writing score ${row.quality}${avg != null ? ` (your average: ${avg})` : ""} · Thinking ${row.traits.think}/5 · +${ptsJ} points.`, !!pd); if (!pd) try { confetti(); } catch (e2) {} }
     else if (vd.pass) { setStatus(zhJ ? "✅ 日记完成！所有功能都打开了，积分照常。" : "✅ Journal done! Everything is open and points are on."); try { confetti(); } catch (e2) {} }
-    else setStatus(zhJ ? `已保存，但有 ${r.mistakes} 个错误（最多 ${vd.allowed} 个）。改好之前，所有积分都暂停。` : `Saved, but it has ${r.mistakes} mistakes (${vd.allowed} allowed). All your points are paused until you fix them.`, true);
+    else setStatus(zhJ ? `已保存，但有 ${r.mistakes} 个错误（最多 ${vd.allowed} 个）。改好之前，所有积分都暂停；改好就发给你。` : `Saved, but it has ${r.mistakes} mistakes (${vd.allowed} allowed). New points wait until you fix them.`, true);
   };
   $("#root").onclick = e => {
     const x = e.target.closest("[data-unprop],[data-delwin],[data-delj],[data-kdoc],[data-lwin]"); if (!x) return;

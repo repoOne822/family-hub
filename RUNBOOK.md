@@ -85,6 +85,8 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
   lists). On for Eric in the AMC app, practice tests and watched checks (`real: true`). A note that comes back is counted: `nbad` (times) and `nlast` (the last one). Ellis's page is as before.
 - **How reading answers go in:** `days[date].wproc` in the reading save, for both boys: `typed_ratio`, `big_inserts`, `big_chars`, `max_insert`, `pastes`, `paste_chars`, `deletes`, `events`, `active_min`, `wpm`, `kinds`
   (`none: 1` = no typing seen). The same counts as the journal's `process`. Never the pasted words. Points, locks and flags don't read it, and by itself it proves nothing.
+- **Points earned while a journal entry needs fixes** wait in `private.award_waits` and are paid once, dated the day he earned them, when no entry is over the mistake limit (`private.award_settle`, run by
+  the `zz_journal_settle` trigger on `journal` and before any new award). Daily caps count waiting points. Nothing is paid during the pause. `supabase/migrations/20261228_award_waits.sql`.
 - **Points a parent keeps on hold:** `integrity_flags.detail.parent_hold = true` is never released by the 3-day rule, and a new scan of that day keeps it (`supabase/migrations/20261228_parent_hold.sql`).
 
 ## Screen history extension
