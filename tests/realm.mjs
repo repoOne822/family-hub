@@ -23,6 +23,9 @@ const rd = f => fs.readFileSync(path.join(ROOT, f), "utf8");
         for (const v of [q.ans * 2, q.ans / 2, q.ans * 1000]) { const h = X.why(q, v, true) || ""; if (a.length > 1 && !["100", "1000", "3600", "60", "10"].includes(a) && !q.q.includes(a) && new RegExp(`(^|[^\\d.])${a.replace(".", "\\.")}([^\\d.]|$)`).test(h)) say(q.t, "the hint holds the answer", q); } } }
     if (met.size < 9) few.push(`${sk}:${k.t} ${met.size}`); }
   ok(!wrong.length, `${kinds} kinds, ${draws} problems: all pass${wrong.length ? "\n   " + [...new Set(wrong)].slice(0, 12).join("\n   ") : ""}`); ok(kinds >= 90, "at least 90 kinds"); ok(!few.length, "every kind has at least 9 different problems " + few.join(", "));
+  // 6 m/s = 21.6 km/h counts, unless the question names the unit it wants
+  const u = (q, v, unit) => X.same(Object.assign({ type: "num", q: "How fast?" }, q), v, unit); ok(u({ ans: 6, unit: "m/s" }, 21.6, "km/h") && u({ ans: 90, unit: "s" }, 1.5, "min") && !u({ ans: 6, unit: "m/s" }, 6, "km/h") && !u({ ans: 6, unit: "m/s" }, 6, "m") && !u({ q: "How many METERS?", ans: 1500, unit: "m" }, 1.5, "km"), "an equal answer in another unit counts, unless one unit is asked for");
+  ok(X.make("weigh", 1, "bag").q && !/\b[Aa] (8|11|18)\b/.test(Array.from({ length: 400 }, () => X.make("fric", 2, "byweight").q + X.make("cons", 2, "bottom").q).join(" ")), "an 8 kg, an 18 kg");
   const S = new Set(w.PHY_LESSONS.map(l => l.id)); ok(X.skills.every(s => S.has(X.SK[s].lesson)), "every new skill belongs to a Physics lesson");
   // the weekly exam reads the same log: a new entry has to name a real lesson
   const src = rd("exam/exam.js"); ok(/"phy:" \+ \(x\.l \|\| x\.k\)/.test(src), "the weekly exam counts a new problem for its lesson"); }
@@ -96,6 +99,13 @@ const bossRun = async (x, act, plan) => { await x.ev(i => { const a = __quest.D.
   r = await bossRun(x, 10, all(16)); ok(r.right === 12, `the last boss takes 12 (${r.right})`); ok((await x.paid()).length === 0, "still no points");
   r = await bossRun(x, 2, all(12)); ok(r.right === 8, `an old boss takes 8 now (${r.right})`); const p = await x.paid(); ok(JSON.stringify(p) === JSON.stringify([["quest", "cp:a3", 30], ["quest", "cp10:a3", 5]]), "an old checkpoint he had not passed still pays 30 and 5, once " + JSON.stringify(p));
   r = await bossRun(x, 2, all(12)); ok((await x.paid()).length === 2, "never twice"); r = await bossRun(x, 0, all(12)); ok((await x.paid()).length === 2, "nor for the one he had passed before"); await x.close(); }
+
+// closing the page on an open problem doesn't make it go away; time running out keeps the gold
+{ const s0 = Object.assign(oldSave(), { deep: { intro: true, since: "2026-12-28" } }), x = await open(s0);
+  await x.ev(() => { __quest.P.acts.a6 = { floor: 5, max: 5, cleared: false, bossBest: null, bossWins: 0 }; __quest.startRun(__quest.D.acts[5], 5); __quest.fight("boss"); }); await x.run(300); await x.strike(); let s = await x.saved(); ok(s.deep.open && s.deep.open.boss && !s.deep.cracks.length, "an open boss problem is remembered"); await x.close();
+  const y = await open(s); s = await y.saved(); ok(s.deep.cracks.length === 1 && !s.deep.open && s.log.length === 40, "a reload in a boss fight leaves a crack, and invents no answer");
+  await y.ev(() => { __quest.startRun(__quest.D.acts[5], 1); __quest.fight("fight"); }); await y.run(300); await y.strike(); s = await y.saved(); await y.close(); const z = await open(s); s = await z.saved(); ok(s.deep.left === 1 && s.deep.cracks.length === 1, "in a normal fight it is only counted for parents");
+  await z.ev(() => { __quest.startRun(__quest.D.acts[5], 1); __quest.RUN().gold = 77; __quest.P.settings.limit = 1; __quest.P.daily = { date: "2026-12-28", secs: 999 }; __quest.startMend("a6"); }); s = await z.saved(); ok(s.hero.gold === 10077, "when time is up he keeps the gold he found " + s.hero.gold); await z.close(); }
 
 // nothing is asked twice, over many draws and a reload
 { const x = await open(Object.assign(oldSave(), { deep: { intro: true, since: "2026-12-28" } })); const r = await x.ev(() => { const seen = new Set(); let twice = 0, none = 0, n = 0; for (const a of __quest.D.acts) for (const p of ["normal", "hard"]) for (let i = 0; i < 60; i++) { const q = __quest.makeQ(a, 1, p); if (!q) { none++; continue; } n++; const k = q.deep ? q.sig : q.q; if (seen.has(k)) twice++; seen.add(k); } return { twice, none, n, seen: __quest.P.deep.seen.length }; });
