@@ -72,6 +72,8 @@ jobs:
         run: node tests/sealed.mjs
       - name: Watched checks (parent opens it, 20 minutes, no key on the laptop, opens harder topics)
         run: node tests/watched.mjs
+      - name: Realm of Forces (every new problem correct, fair bosses, old save and points kept)
+        run: node tests/realm.mjs
       - name: Screen history extension (what it sends, what it leaves out, nothing lost)
         run: node --no-warnings tests/screen.mjs
       - name: Screen history in a real browser (load it, type the code, browse)

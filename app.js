@@ -4491,7 +4491,7 @@ function kidChallengeHtml(k) {
 /* ----- the exam screen ----- */
 let EXS = null; // {id, attempt, qs, prog, i, kid, wk}
 const loadScript = src => new Promise((res, rej) => { if (document.querySelector(`script[data-src="${src}"]`)) return res(); const s = document.createElement("script"); s.src = src; s.dataset.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-async function examBanks() { const v = "?v=20261228st1"; await Promise.all(["physics/lessons.js", "quest/gen.js", "amc/lessons.js", "exam/banks.js", "amc/gym.js", "physics/gen.js", "shared/qkeys.js", "mock/data.js"].map(s => loadScript(s + v))); await Promise.all(["amc/gym2.js", "exam/exam.js"].map(s => loadScript(s + v))); }
+async function examBanks() { const v = "?v=20261228rf1"; await Promise.all(["physics/lessons.js", "quest/gen.js", "amc/lessons.js", "exam/banks.js", "amc/gym.js", "physics/gen.js", "shared/qkeys.js", "mock/data.js"].map(s => loadScript(s + v))); await Promise.all(["amc/gym2.js", "exam/exam.js"].map(s => loadScript(s + v))); }
 const speak = txt => { try { if (!window.speechSynthesis || !txt) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.rate = .9; u.lang = "en-US"; speechSynthesis.speak(u); } catch (e) {} };
 async function startExam(attempt) {
   const k = S.kids[0], L = CHL(); if (preview) return setStatus(T().previewNoSave);
