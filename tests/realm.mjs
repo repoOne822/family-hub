@@ -45,7 +45,7 @@ const oldSave = () => ({ v: 1, hero: { cls: "vanguard", name: "Tester", lvl: 9, 
   log: Array.from({ length: 40 }, (_, i) => ({ ts: T0 - 864e5 * 5 + i * 6e4, d: "2026-12-23", k: i % 2 ? "g:wave" : "forces", ok: i % 4 !== 0, secs: 14, q: "Old question " + i, a: "1", r: "2" })), baseline: { date: "2026-11-23", skills: {}, items: [], pct: 70, score: 50, secs: 900 }, daily: { date: "2026-12-23", secs: 700 }, settings: { limit: 0, sound: false }, stats: { q: 177, ok: 127, kills: 66, deaths: 0 } });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 async function open(save, q = "k=eric") {
-  const ctx = await browser.newContext({ viewport: { width: 1200, height: 1520 }, timezoneId: "America/Los_Angeles", reducedMotion: SHOTS ? "no-preference" : "reduce" }), page = await ctx.newPage(), errors = []; page.on("pageerror", e => errors.push(e.message));
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 1520 }, timezoneId: "America/Los_Angeles", reducedMotion: "reduce" }), page = await ctx.newPage(), errors = []; page.on("pageerror", e => errors.push(e.message));
   await page.clock.install({ time: new Date(T0) });
   await page.addInitScript(s => { window.__QTEST = 1; if (s && !localStorage.getItem("eric_quest_save")) localStorage.setItem("eric_quest_save", s); }, save ? JSON.stringify(save) : null);
   await page.goto(`${base}/__hub?q=${encodeURIComponent(q)}`); const f = page.frame({ url: /quest\/index/ }); await f.waitForFunction(() => window.__quest);
