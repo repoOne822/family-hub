@@ -80,6 +80,13 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
   doesn't pay without it. Jonah's wins are buttons and aren't checked. Add words to the list in `win_ok` if a real sentence is refused.
 - **Eric's 10 seconds** (`PR_WAIT`) now also cover his daily exam, weekly test and both rounds of checkpoints. Skipping ahead is allowed; each problem keeps what he has waited.
 
+## Rules added after the Dec 27, 2026 audit (Bobby, Dec 28: "All four"; `tests/audit27.mjs`)
+- **Eric's fix notes need real words:** the sentence after a fixed mistake is checked by `FixIt.realWords` in `shared/fixit.js`, the same rule and word list as `private.win_ok`. Change both together (the test compares the
+  lists). On for Eric in the AMC app, practice tests and watched checks (`real: true`). A note that comes back is counted: `nbad` (times) and `nlast` (the last one). Ellis's page is as before.
+- **How reading answers go in:** `days[date].wproc` in the reading save, for both boys: `typed_ratio`, `big_inserts`, `big_chars`, `max_insert`, `pastes`, `paste_chars`, `deletes`, `events`, `active_min`, `wpm`, `kinds`
+  (`none: 1` = no typing seen). The same counts as the journal's `process`. Never the pasted words. Points, locks and flags don't read it, and by itself it proves nothing.
+- **Points a parent keeps on hold:** `integrity_flags.detail.parent_hold = true` is never released by the 3-day rule, and a new scan of that day keeps it (`supabase/migrations/20261228_parent_hold.sql`).
+
 ## Screen history extension
 - `screen-extension/` is the browser extension; `screen-extension.zip` is the copy the setup page hands out. **Rebuild the zip after any change** (`tests/screen.mjs` fails if they differ):
   `cd screen-extension && rm ../screen-extension.zip && zip -X ../screen-extension.zip manifest.json background.js options.html options.js popup.html popup.js icon*.png`, and raise `version` in `manifest.json`.

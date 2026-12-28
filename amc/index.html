@@ -183,7 +183,7 @@ button{font:inherit;cursor:pointer}
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
 <script src="../mock/data.js?v=20261228st1"></script>
-<script src="../shared/fixit.js?v=20261228ba1"></script>
+<script src="../shared/fixit.js?v=20261228af1"></script>
 <script>
 (() => {
 const KID = ((new URLSearchParams(location.search).get("k")) || "eric").toLowerCase().replace(/[^a-z]/g, "") || "eric";
@@ -1349,7 +1349,7 @@ function sprintScreen() {
     if (!s.fixDone && fx.length) {
       setCtx({ screen: "fix mistakes", test: true });
       app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1><span class="pill">${s.score} / ${s.of}</span></div><p class="sub">You got ${s.score} of ${s.of} in ${ctMMSS(s.used)}. Work out each miss yourself: one hint, never the answer. ${s.hard || s.base ? "Then use the same idea on a new problem. " : ""}AMC opens when every one is done.</p><div id="fixBox"></div>`;
-      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, signs: SIGNS.take, again: s.hard || s.base ? it => ctTwin(s, it) : null, done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); sprintScreen(); } });
+      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.hard || s.base ? it => ctTwin(s, it) : null, done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); sprintScreen(); } });
       return;
     }
     app.innerHTML = `<div class="top"><h1>🏁 Contest set done</h1><span class="pill">${s.score} / ${s.of}</span></div><div class="card"><p>Time: ${ctMMSS(s.used)} of ${CT_MIN}:00${s.reason === "time" ? " (time ran out)" : ""}.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.${ctTwins(s).length ? ` New problems with the same idea: ${ctTwins(s).filter(t => t.ok).length} of ${ctTwins(s).length} right.` : ""}` : " Every one right! 🎉"}</p>
@@ -1398,7 +1398,7 @@ function fixQueue(kind, label, list) { // list: [{ q, c, a, you, steps }]
 function fixPending() {
   const f = P.fixq; setCtx({ screen: "fix mistakes", test: true }); window.scrollTo(0, 0);
   app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1></div><p class="sub">${esc(f.label)}: work out each miss yourself. One hint, never the answer. Your lessons open when every one is done.</p><div id="fixBox"></div>`;
-  window.FixIt.run(document.getElementById("fixBox"), f.items, f.store, { save, done: () => { f.done = true; f.doneAt = Date.now(); P.fixLog = (P.fixLog || []).concat([{ kind: f.kind, label: f.label, d: f.d, items: f.items.map(x => ({ q: qKey(x.q), you: x.you })), store: f.store }]).slice(-30); P.fixq = null; save(); home(); } });
+  window.FixIt.run(document.getElementById("fixBox"), f.items, f.store, { save, real: KID === "eric", done: () => { f.done = true; f.doneAt = Date.now(); P.fixLog = (P.fixLog || []).concat([{ kind: f.kind, label: f.label, d: f.d, items: f.items.map(x => ({ q: qKey(x.q), you: x.you })), store: f.store }]).slice(-30); P.fixq = null; save(); home(); } });
 }
 function contestFocusHtml() {
   if (!ctOn()) return ""; const w = ctWeak();
@@ -1573,7 +1573,7 @@ function planScreen() {
   if (!s.fixDone && fx.length) {
     setCtx({ screen: "fix mistakes", test: true });
     app.innerHTML = `${head}<h2>🔧 Fix your mistakes</h2><p class="sub">Work out each miss from today's plan yourself: one hint, never the answer. AMC opens when every one is done.</p><div id="fixBox"></div>`;
-    window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, signs: SIGNS.take, again: s.base ? it => ctTwin(s, it) : null, done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); planScreen(); } });
+    window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.base ? it => ctTwin(s, it) : null, done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); planScreen(); } });
     return;
   }
   if (!s.fixDone) { s.fixDone = true; save(); }

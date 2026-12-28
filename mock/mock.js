@@ -126,7 +126,7 @@ function results() {
 function fixScreen() {
   const t = T(); t.fix = t.fix || {};
   app.innerHTML = `<div class="top"><h1>🔧 ${L("Fix your mistakes", "改错")}</h1><span class="pill">${t.score} / ${t.total}</span></div><p class="sub">${L("Work out each one yourself. You get a hint, never the answer. The hub opens when every one is done.", "每题自己想。有提示，没有答案。全部改完，其他功能才打开。")}</p><div id="fixBox"></div>`;
-  window.FixIt.run(document.getElementById("fixBox"), fixItems(t), t.fix, { zh, save, done: () => { t.fixDone = true; t.fixDoneAt = Date.now(); save(); render(); } });
+  window.FixIt.run(document.getElementById("fixBox"), fixItems(t), t.fix, { zh, save, real: KID === "eric", done: () => { t.fixDone = true; t.fixDoneAt = Date.now(); save(); render(); } });
 }
 function inProgressParent() {
   const t = T(), left = LIMIT - (Date.now() - t.startedAt);

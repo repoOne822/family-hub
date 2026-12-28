@@ -60,6 +60,8 @@ jobs:
         run: node tests/story.mjs
       - name: Honest grading (reading answers fit the question, journal thinking is real)
         run: node tests/grading.mjs
+      - name: Dec 27 audit (real words in Eric's fix notes, how reading answers are typed)
+        run: node tests/audit27.mjs
       - name: Work time counts in full, once, and only while he works
         run: node tests/time.mjs
       - name: One page, one account (points and saves never reach the other boy)

@@ -151,6 +151,19 @@ let JC = null; const jc = () => JC || (JC = import("../shared/jcheck.js").then((
 const fits = (p, t) => { try { return window.READ_ANSWER.check(p, t); } catch (e) { return { ok: true, why: "", missing: [] }; } }; // the checker didn't load: never his fault
 const fitHtml = f => `<div class="fb bad" id="fitMsg"><b>${f.why === "part" ? L("Good start, but part of the question isn't answered yet.", "开头不错，但问题还有一部分没回答。") : f.why === "short" ? L("Most of these words are repeats or come from the question. Say it in your own words.", "大部分词是重复的，或者是从题目里抄的。用自己的话写。") : L("This doesn't answer the question yet.", "这还没有回答问题。")}</b>${f.missing.length ? `<div>${L("Still needed:", "还需要：")}</div><ul class="issues">${f.missing.map(m => `<li>${esc(zh ? m[1] : m[0])}</li>`).join("")}</ul>` : ""}
     <div>${f.giveup ? `${L("Give it your best try, even if you're not sure.", "不确定也没关系，尽力试一试。")} ` : ""}${f.tip ? `${esc(zh ? f.tip[1] : f.tip[0])} ` : ""}${PAYS() ? L("Read the question again, look back at the text, and fix your answer to earn the +5.", "再读一遍问题，回去看看原文，改好回答就能拿到 +5。") : L("Read the question again, look back at the text, and fix your answer.", "再读一遍问题，回去看看原文，把回答改好。")}</div></div>`;
+// ⌨️ How the written answer went in: typed key by key or in big pieces (Bobby 2026-12-28, "All four": "Track typing in reading answers").
+// The same counts the journal keeps, plus pastes. Numbers only, never the pasted words. Nothing depends on them: no points, no locks, and it proves nothing by itself.
+function typeLog(w, d) {
+  if (PARENT) return; const G = () => d.wlog || (d.wlog = { typed: 0, big: 0, bigc: 0, max: 0, del: 0, ev: 0, ms: 0, last: 0, paste: 0, pastec: 0, kinds: {} }); let len = w.value.length;
+  w.addEventListener("paste", e => { const g = G(); let n = 0; try { n = (e.clipboardData.getData("text") || "").length; } catch (x) {} g.paste++; g.pastec += n; save(); });
+  w.addEventListener("input", e => { const g = G(), now = Date.now(), t = e.inputType || "", comp = t === "insertCompositionText", grew = w.value.length - len, n = comp ? grew : Math.max((e.data || "").length, grew); len = w.value.length;
+    if (g.last && now - g.last < 60000) g.ms += now - g.last; g.last = now; g.ev++;
+    if (/^delete/.test(t)) return void g.del++; if (n <= 0) return;
+    if (t !== "insertText" && !comp) g.kinds[t || "other"] = (g.kinds[t || "other"] || 0) + 1;
+    if (n > 3) { g.big++; g.bigc += n; g.max = Math.max(g.max, n); } else g.typed += n; });
+}
+function typeSum(g, text) { if (!g) return { v: 1, none: 1 }; const chars = String(text || "").replace(/\s/g, "").length || 1, min = Math.round(g.ms / 6000) / 10; // none: no input was seen at all
+  return { v: 1, typed_ratio: Math.round(100 * Math.min(1, g.typed / chars)) / 100, big_inserts: g.big, big_chars: g.bigc, max_insert: g.max, pastes: g.paste, paste_chars: g.pastec, deletes: g.del, events: g.ev, active_min: min, wpm: min >= 0.5 ? Math.round(words(text) / min) : null, kinds: g.kinds }; }
 function writeView() {
   const d = D(), p = byId[d.id], min = p.write.min_words || 15;
   app.innerHTML = `${head()}<div class="card"><h2>✍️ ${L("Write your answer", "写下你的回答")}</h2><p class="q" style="font-size:19px">${esc(p.write.prompt)}</p>
@@ -160,13 +173,14 @@ function writeView() {
     <button class="btn go" id="sub" disabled>${L("Done ✓", "完成 ✓")}</button> <button class="btn" id="nob" hidden>${PAYS() ? L("Finish without the +5", "不要 +5，直接完成") : L("Finish anyway", "直接完成")}</button></div>`;
   const w = document.getElementById("w"), wc = document.getElementById("wc"), iss = document.getElementById("iss"), sub = document.getElementById("sub"), fitEl = document.getElementById("fit"), nob = document.getElementById("nob");
   let tm = null, last = null;
+  typeLog(w, d);
   const show = () => { const n = words(w.value); wc.textContent = L(`${n} of ${min} words`, `${n} / ${min} 个词`) + (last && last.mistakes ? PAYS() ? L(` · ${last.mistakes} thing(s) to fix for the bonus`, ` · 还有 ${last.mistakes} 处要改（改完有奖励分）`) : L(` · ${last.mistakes} thing(s) to fix`, ` · 还有 ${last.mistakes} 处要改`) : last && n >= min ? L(" · no mistakes found ⭐", " · 没有发现错误 ⭐") : ""); sub.disabled = n < min; };
   const run = async () => { try { const J = await jc(), v = w.value, r = await J.check(v); if (w.value !== v) return; last = r;
     iss.innerHTML = (r.issues || []).slice(0, 8).map(x => `<li>⚠️ "<b>${esc(v.slice(x.start, x.end))}</b>" ${esc(x.msg || "")}${x.fix ? ` → <b>${esc(Array.isArray(x.fix) ? x.fix[0] : x.fix)}</b>` : ""}</li>`).join(""); show(); } catch (e) { last = null; } };
   w.oninput = () => { d.write = w.value; save(); last = null; iss.innerHTML = ""; fitEl.innerHTML = ""; show(); clearTimeout(tm); tm = setTimeout(run, 700); };
   show(); if (w.value) run();
   // 🎯 An answer that doesn't address the question comes back to him with what's missing. He can fix it as often as he likes, or finish without the +5.
-  const done = async () => { sub.disabled = nob.disabled = true; await run(); d.write = w.value; d.wwords = words(w.value); d.wmist = last ? last.mistakes : null; d.wok = fits(p, w.value).ok; save(); finish(); };
+  const done = async () => { sub.disabled = nob.disabled = true; await run(); d.write = w.value; d.wwords = words(w.value); d.wmist = last ? last.mistakes : null; d.wok = fits(p, w.value).ok; d.wproc = typeSum(d.wlog, w.value); delete d.wlog; save(); finish(); };
   if (d.wtry) nob.hidden = false;
   sub.onclick = () => { const f = fits(p, w.value); if (f.ok) return done();
     d.wtry = (d.wtry || 0) + 1; save(); sub.disabled = true; nob.hidden = false; fitEl.innerHTML = fitHtml(f); };
