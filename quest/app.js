@@ -26,7 +26,7 @@ P.settings = Object.assign({ limit: 30, sound: true }, P.settings || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
 // Beyond the Seal: everything new lives in P.deep, so the old save stays as it is.
 // seen = questions already asked (hashes) · cracks = ideas he missed twice or in a boss fight, to be mended with a new problem · taught = scrolls read · boss = tries per boss · rift = endless mode
-P.deep = Object.assign({ v: 1, since: null, intro: false, seen: [], cracks: [], taught: {}, boss: {}, fix: { n: 0, good: 0 }, rift: { best: 0, runs: 0 } }, P.deep || {});
+P.deep = Object.assign({ v: 1, since: null, intro: false, seen: [], cracks: [], taught: {}, boss: {}, fix: { n: 0, good: 0 }, rift: { best: 0, runs: 0 }, left: 0 }, P.deep || {});
 const XD = window.QDEEP || { SK: {}, skills: [], why: () => "" };
 const H = () => P.hero;
 const actState = id => (P.acts[id] = P.acts[id] || { floor: 1, max: 1, cleared: false, bossBest: null, bossWins: 0 });
@@ -51,7 +51,7 @@ function stats() {
   const h = H(), c = CLS(), s = { dmg: c.dmg + 2 * h.lvl + 3 * h.skills.might, arm: c.arm + h.lvl, hp: c.hp + 8 * h.lvl + 12 * h.skills.vit, crit: c.crit + 2 * h.skills.focus, gold: 0, xp: 0, swift: 2 * h.skills.focus, mp: 30 + 3 * h.lvl + (c.mp || 0) };
   Object.values(h.equip).forEach(it => { if (it) Object.entries(it.stats).forEach(([k, v]) => s[k] = (s[k] || 0) + v); });
   s.crit = Math.min(60, s.crit); s.block = Math.min(.4, s.arm / (s.arm + 250)); // armor stops at most 40% of a hit, so gear never makes a wrong answer free
-  s.clarity = 1 + Math.floor(h.skills.insight / 2); s.skillMult = c.skill.mult * (1 + .12 * h.skills.mastery);
+  s.clarity = 1 + Math.floor(h.skills.insight / 2); s.skillCost = Math.max(6, c.skill.cost - h.skills.mastery);
   return s;
 }
 const xpNeed = l => Math.round(60 * Math.pow(l, 1.45));
@@ -90,7 +90,8 @@ const skillName = k => k.startsWith("x:") ? (XD.SK[k.slice(2)] || { name: k }).n
 const actSkills = a => a.deep ? a.skills.map(x => "x:" + x) : [...a.lessons, ...a.gens.map(g => "g:" + g)];
 // each physics skill has its own difficulty level (1–3): it starts from the Sage's Trial (the baseline) and adapts as he plays
 const FOCUS = ["g:weight", "g:netforce", "g:fma", "forces"];
-const skillLvl = k => (P.lvl && P.lvl[k]) || 1;
+// beyond the Seal a skill starts at level 2 (it was too easy), except forces, where his last class test had gaps; it adapts from there
+const skillLvl = k => (P.lvl && P.lvl[k]) || (k.startsWith("x:") && !/^x:(fbd|fric|weigh|fma)$/.test(k) ? 2 : 1);
 function pickKey(act, not) {
   // weaker skills come up more often (weight 4 − level), so play targets what he still needs
   // FOCUS: skills he missed on his last real class test count double until he's at level 3 in them (Unit 3 Forces exam, 11/2026)
@@ -149,7 +150,7 @@ function record(q, ok, secs, ans) {
   else if (run.length >= 4 && run.slice(-4).reduce((a, b) => a + b, 0) <= 1 && lv > 1) { P.lvl[q.key] = lv - 1; r[q.key] = []; }
   P.stats.q++; if (ok) P.stats.ok++;
   const e = { ts: Date.now(), d: today(), k: q.key, ok, secs, q: q.q.slice(0, q.deep ? 320 : 140), a: String(ans).slice(0, 60), r: q.type === "mc" ? q.c[q.a] : answerText(q) };
-  if (q.deep) Object.assign(e, { t: q.t, lv: q.lv, l: XD.SK[q.key.slice(2)].lesson }); if (F && F.kind) e.m = F.kind;
+  if (q.deep) Object.assign(e, { t: q.t, lv: q.lv, l: XD.SK[q.key.slice(2)].lesson }); if (F && F.kind) e.m = F.kind; if (q.deep && RUN) e.act = RUN.act.id;
   P.log.push(e);
   if (P.log.length > 1500) P.log = P.log.slice(-1500);
   return e;
@@ -188,7 +189,7 @@ function trialStep() {
   const T = P.trial;
   if (T.idx >= TRIAL.length) return trialDone();
   const [k, name] = TRIAL[T.idx], d = T.stage === 1 ? 2 : 3;
-  const q = makeQ(null, d, `trial:${realKey(k).replace(":", "-")}:${d}`); q.trialKey = k;
+  const q = makeQ(null, d, `trial:${realKey(k).replace(":", "-")}:${d}`); q.trialKey = k; save();
   const area = TRIAL_AREAS.find(a => T.idx >= a[1] && T.idx < a[2]);
   window.scrollTo(0, 0);
   app.innerHTML = `<div class="hdr"><h1>📜 The Sage's Trial</h1><span class="sp"></span><span class="gold">${T.idx + 1} / ${TRIAL.length}</span></div>
@@ -365,20 +366,20 @@ function chest() {
 function runeChest() {
   const act = RUN.act, kinds = act.skills.flatMap(k => XD.SK[k].kinds.filter(x => /^fix/.test(x.t)).map(x => [k, x.t])); const own = kinds.length ? kinds : XD.skills.flatMap(k => XD.SK[k].kinds.filter(x => /^fix/.test(x.t)).map(x => [k, x.t]));
   const [k, t] = pick(own), q = draw1("x:" + k, "normal", 0, t); if (!q) return openChest(); markSeen(q); save();
-  const t0 = Date.now(); F = { kind: "chest" };
-  QW.popup(`<h2>🔐 A rune-locked chest</h2><div class="qcard" style="text-align:left"><div class="qq" style="font-size:16px">${esc(q.stem)}</div>${linesHtml(q)}<div class="hint2">${esc(q.ask)} You have one try.</div><div class="wait"><i id="wt"></i></div><div class="mc">${q.c.map((c, j) => `<button data-c="${j}" disabled>${esc(c)}</button>`).join("")}</div></div><div class="row c"><button class="btn ghost sm" id="leave">Leave it closed</button></div>`, (el, close) => {
-    openAfter(el, 10, () => el.querySelectorAll("[data-c]").forEach(b => b.disabled = false));
+  const t0 = Date.now(); let open = false; F = { kind: "chest" };
+  QW.popup(`<h2>🔐 A rune-locked chest</h2><div class="qcard" style="text-align:left"><div class="qq" style="font-size:16px">${esc(q.stem)}</div>${linesHtml(q)}<div class="hint2">${esc(q.ask)} You have one try.</div><div class="wait"><i id="wt"></i></div><div class="mc">${q.c.map((c, j) => `<button data-c="${j}" disabled>${esc(c)}</button>`).join("")}</div></div><div class="row c"><button class="btn ghost sm" id="leave">Leave it (the chest is lost)</button></div>`, (el, close) => {
+    openAfter(el, 10, () => { open = true; el.querySelectorAll("[data-c]").forEach(b => b.disabled = false); });
     el.querySelector("#leave").onclick = () => { F = null; close(); refreshHud(); };
-    el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const ok = +b.dataset.c === q.a; record(q, ok, Math.round((Date.now() - t0) / 1000), q.c[+b.dataset.c]); if (ok) mend(q); F = null; save(); close();
+    el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { if (!open) return; const ok = +b.dataset.c === q.a; record(q, ok, Math.round((Date.now() - t0) / 1000), q.c[+b.dataset.c]); if (ok) mend(q); F = null; save(); close();
       if (ok) return openChest(esc(q.why)); SFX.miss(); const g = ri(3, 8) * act.n; RUN.gold += g;
       QW.popup(`<h2>🔒 The lock snaps shut</h2><p>That isn't the line. Only 🪙 ${g} fell out through a gap.</p><p class="hint">Next time: solve it yourself first, then check the lines one by one from the top.</p><div class="row c"><button class="btn go" id="pc">OK →</button></div>`, (e2, c2) => { e2.querySelector("#pc").onclick = () => { c2(); refreshHud(); }; }); });
   });
 }
 const linesHtml = q => `<ol class="wlines">${q.lines.map((l, i) => `<li><b>Line ${i + 1}</b> ${esc(l)}</li>`).join("")}</ol>`;
 // answers open after a short reading time that only runs while the page is on screen
-function openAfter(root, secs, done) {
-  const bar = root.querySelector("#wt"); let left = secs * 1000, last = Date.now(); const all = left;
-  const iv = setInterval(() => { if (!root.isConnected || !bar.isConnected) return clearInterval(iv); const n = Date.now(); if (document.visibilityState === "visible") left -= Math.min(1000, n - last); last = n; bar.style.width = Math.max(0, left / all * 100) + "%"; if (left <= 0) { clearInterval(iv); bar.parentElement.classList.add("off"); done(); } }, 200);
+function openAfter(root, secs, done, keep = {}) { // keep.left: time still to wait when the card is drawn again
+  const bar = root.querySelector("#wt"), all = secs * 1000; let left = keep.left ?? all, last = Date.now();
+  const iv = setInterval(() => { if (!root.isConnected || !bar.isConnected) return clearInterval(iv); const n = Date.now(); if (document.visibilityState === "visible") left -= Math.min(1000, n - last); keep.left = left; last = n; bar.style.width = Math.max(0, left / all * 100) + "%"; if (left <= 0) { clearInterval(iv); bar.parentElement.classList.add("off"); done(); } }, 200);
 }
 function openChest(note) {
   const ilvl = ilvlNow(), it = makeItem(ilvl, rollRarity([45, 40, 13, 2])), g = ri(10, 25) * (RUN.act.side ? 2 : RUN.act.n);
@@ -407,7 +408,7 @@ function endRun(died) {
   got.forEach(it => { if (h.bag.length < 24) h.bag.push(it); else h.gold += sellPrice(it); });
   save();
   app.innerHTML = top(died ? "💀 You have fallen" : "🌀 Back in Haven") + `<div class="panel center">${died ? `<p>The healer pulls you back to town. You dropped 🪙 ${lost} gold, but kept everything you found.</p><p class="hint">Tip: wrong answers let enemies hit you hard. Read the clue after a miss: the same idea comes back with new numbers.</p>` : `<p>You return safely.</p>`}
-    ${RUN.rift ? `<p>🕳️ You reached depth <b>${RUN.depth}</b>. Best: <b>${P.deep.rift.best}</b>.</p>` : ""}<p>Brought home: 🪙 ${RUN.gold} gold${got.length ? ` and ${got.length} item${got.length > 1 ? "s" : ""}` : ""}.</p>${got.map(it => itemHtml(it, true)).join("")}<button class="btn go" id="ok">To town</button></div>`;
+    ${RUN.rift ? `<p>🕳️ You fell or left at depth <b>${RUN.depth}</b>. Best depth cleared: <b>${P.deep.rift.best}</b>.</p>` : ""}<p>Brought home: 🪙 ${RUN.gold} gold${got.length ? ` and ${got.length} item${got.length > 1 ? "s" : ""}` : ""}.</p>${got.map(it => itemHtml(it, true)).join("")}<button class="btn go" id="ok">To town</button></div>`;
   wire(); RUN = null; $("#ok").onclick = town;
 }
 
@@ -437,7 +438,7 @@ function combatView(msg) {
    </div>
    <div class="actions" id="acts">
     <button class="abtn" data-x="strike">⚔️<b>Strike</b><small>Answer a question</small></button>
-    <button class="abtn" data-x="skill"${RUN.mp < c.skill.cost ? " disabled" : ""}>${c.skill.icon}<b>${c.skill.name}</b><small>${c.skill.cost} mana · harder question</small></button>
+    <button class="abtn" data-x="skill"${RUN.mp < s.skillCost ? " disabled" : ""}>${c.skill.icon}<b>${c.skill.name}</b><small>${s.skillCost} mana · harder question</small></button>
     <button class="abtn" data-x="potion"${H().potions && RUN.hp < s.hp && !(F.deep && F.pots) ? "" : " disabled"}>🧪<b>Potion</b><small>${H().potions} left · heal 50%${F.deep ? " · 1 a fight" : ""}</small></button>
     <button class="abtn" data-x="flee">🏃<b>${F.kind === "train" ? "Stop" : "Flee"}</b><small>${F.kind === "train" ? "Back to the Codex" : "Portal to town"}</small></button>
    </div><div id="qbox"></div>`;
@@ -453,7 +454,8 @@ function act(x) {
   const skill = x === "skill", train = F.kind === "train";
   const q = makeQ(RUN.act, F.level, skill && !train ? (F.purpose === "boss" ? "boss" : "hard") : F.purpose);
   if (!q) return trainDone(true); // training only: this skill has no question he hasn't met
-  if (skill) RUN.mp -= c.skill.cost;
+  if (skill) RUN.mp -= s.skillCost;
+  if (q.deep) P.deep.open = { t: q.t, act: RUN.act.rift ? homeAct(q.key.slice(2)) : RUN.act.id, boss: F.kind === "boss", second: false };
   save(); // the question counts as met from here on, also if he leaves
   const sk = q.deep && q.key.slice(2), low = q.deep && skillLvl(q.key) === 1 && (P.mastery[q.key] || []).slice(-4).length === 4 && (P.mastery[q.key] || []).slice(-4).reduce((a, b) => a + b, 0) <= 1;
   if (sk && F.kind !== "boss" && (!P.deep.taught[sk] || (low && !(F.scroll || {})[sk]))) { (F.scroll = F.scroll || {})[sk] = 1; return scroll(sk, () => ask(q, skill)); }
@@ -466,31 +468,34 @@ function scroll(sk, next) {
   openAfter($("#qbox"), 8, () => { const b = $("#rd"); if (b) b.disabled = false; });
   $("#rd").onclick = () => { P.deep.taught[sk] = today(); save(); next(); };
 }
-const addCrack = q => { if (!q.deep) return; const act = RUN.act.rift ? homeAct(q.key.slice(2)) : RUN.act.id; if (!P.deep.cracks.some(c => c.t === q.t && c.act === act) && cracksOf(act).length < 5) P.deep.cracks.push({ t: q.t, act, d: today() }); };
+const crackAt = (t, act) => { if (P.deep.cracks.some(c => c.t === t && c.act === act)) return true; if (cracksOf(act).length >= 6) return false; P.deep.cracks.push({ t, act, d: today() }); return true; };
+const addCrack = q => q.deep && crackAt(q.t, RUN.act.rift ? homeAct(q.key.slice(2)) : RUN.act.id);
+// a page closed on an open problem: in a boss fight, or after a first miss, the idea stays open as a crack; otherwise parents see how often it happened
+function leftOpen() { const o = P.deep.open; if (!o) return; P.deep.open = null; if (o.boss || o.second) crackAt(o.t, o.act); else P.deep.left = (P.deep.left || 0) + 1; save(); }
 const mend = q => { if (!q.deep) return false; const n = P.deep.cracks.length; P.deep.cracks = P.deep.cracks.filter(c => c.t !== q.t); return P.deep.cracks.length < n; };
 const WAIT = q => q.type === "mc" ? 10 : q.deep ? 10 : 5; // seconds of reading before he can answer
 function ask(q, skill) {
   $("#acts").style.display = "none";
   const s = stats(), box = $("#qbox"), t0 = Date.now(), boss = F.kind === "boss", train = F.kind === "train";
-  let second = false, clar = 0, bad = null, opened = false, entry = null; CURQ = q;
+  let second = false, clar = 0, bad = null, opened = false, entry = null; const wait = {}; CURQ = q;
   const draw = () => {
     const mending = q.deep && P.deep.cracks.some(c => c.t === q.t);
     box.innerHTML = `<div class="qcard"><div class="qhead"><span>${second ? "🔁 Second try" : skill ? CLS().skill.icon + " " + CLS().skill.name : "⚔️ Strike"}${mending ? " · 🩹 mends a crack" : ""}</span><span class="qskill">${esc(skillName(q.key))}${q.deep ? " " + "◆".repeat(q.lv) + "◇".repeat(3 - q.lv) : ""}</span></div>
       <div class="qq">${esc(q.err ? q.stem : q.q)}</div>${q.err ? linesHtml(q) + `<div class="hint2">${esc(q.ask)}</div>` : ""}${q.fig || ""}
       <div class="wait${opened ? " off" : ""}"><i id="wt"></i><span>Read it, then plan on paper</span></div>
       ${q.type === "mc" ? `<div class="mc">${q.c.map((c, j) => `<button data-c="${j}"${opened && j !== bad && !(q.kill || []).includes(j) ? "" : " disabled"}${j === bad || (q.kill || []).includes(j) ? " class='gone'" : ""}>${q.err ? "" : `<b>${"ABCDEF"[j]}</b> `}${esc(c)}</button>`).join("")}</div>`
-        : `<div class="numrow"><input id="ans" inputmode="decimal" autocomplete="off" placeholder="${q.kind === "frac" ? "e.g. 7/12 or 3" : "your answer"}">${q.units && q.units.length > 1 ? `<select id="unit"><option value="">unit…</option>${q.units.map(u => `<option>${esc(u)}</option>`).join("")}</select>` : q.unit ? `<span class="u">${esc(q.unit)}</span>` : ""}<button class="btn go" id="sub"${opened ? "" : " disabled"}>Cast!</button></div>
+        : `<div class="numrow"><input id="ans" inputmode="${q.t === "graph:vtslope" ? "text" : "decimal"}" autocomplete="off" placeholder="${q.kind === "frac" ? "e.g. 7/12 or 3" : "your answer"}">${q.units && q.units.length > 1 ? `<select id="unit"><option value="">unit…</option>${q.units.map(u => `<option>${esc(u)}</option>`).join("")}</select>` : q.unit ? `<span class="u">${esc(q.unit)}</span>` : ""}<button class="btn go" id="sub"${opened ? "" : " disabled"}>Cast!</button></div>
            <div class="hint">Calculator OK. ${q.units && q.units.length > 1 ? "Pick the unit too. Units matter!" : ""}</div>`}
       ${clar ? `<div class="clar">📜 ${clueLines(q).slice(0, clar).map(esc).join("<br>📜 ")}</div>` : ""}
       <div class="row">${F.clarity > 0 && !second && clar < (q.deep ? clueLines(q).length : 1) ? `<button class="btn ghost sm" id="clar">📜 Scroll of Clarity (${F.clarity})</button>` : ""}</div></div>`;
-    if (!opened) openAfter(box, WAIT(q), () => { opened = true; box.querySelectorAll("[data-c]").forEach(b => { if (!b.classList.contains("gone")) b.disabled = false; }); if ($("#sub")) $("#sub").disabled = false; });
-    if (q.type === "mc") box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => resolve(+b.dataset.c === q.a, q.c[+b.dataset.c], "", +b.dataset.c));
-    else { const go = () => { if (!opened) return; const v = $("#ans").value, u = $("#unit") ? $("#unit").value : q.unit; if (!v.trim()) return $("#ans").focus(); if ($("#unit") && !u) return $("#unit").focus(); const r = check(q, v, u); if (r.why === "number") { $("#ans").value = ""; $("#ans").placeholder = "a number, please"; return; } resolve(r.ok, v + (u ? " " + u : ""), r.why, Number(String(v).replace(/,/g, "").replace(/−/g, "-")), u); }; $("#sub").onclick = go; $("#ans").onkeydown = e => { if (e.key === "Enter") go(); }; setTimeout(() => $("#ans") && $("#ans").focus(), 50); }
-    const cb = $("#clar"); if (cb) cb.onclick = () => { F.clarity--; clar++; const keep = $("#ans") && $("#ans").value; if (q.type === "mc" && !q.deep) q.kill = shuffle([0, 1, 2, 3].filter(j => j !== q.a)).slice(0, 1); draw(); if (keep && $("#ans")) $("#ans").value = keep; };
+    if (!opened) openAfter(box, WAIT(q), () => { opened = true; box.querySelectorAll("[data-c]").forEach(b => { if (!b.classList.contains("gone")) b.disabled = false; }); if ($("#sub")) $("#sub").disabled = false; }, wait);
+    if (q.type === "mc") box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const j = +b.dataset.c; if (!opened || j === bad || (q.kill || []).includes(j)) return; resolve(j === q.a, q.c[j], "", j); });
+    else { const go = () => { if (!opened) return; const v = $("#ans").value, u = $("#unit") ? $("#unit").value : q.unit; if (!v.trim()) return $("#ans").focus(); if ($("#unit") && !u) return $("#unit").focus(); const r = check(q, v, u); if (!r.ok && q.deep && XD.same(q, Number(String(v).replace(/,/g, "").replace(/−/g, "-")), u)) r.ok = true; if (r.why === "number") { $("#ans").value = ""; $("#ans").placeholder = "a number, please"; return; } resolve(r.ok, v + (u ? " " + u : ""), r.why, Number(String(v).replace(/,/g, "").replace(/−/g, "-")), u); }; $("#sub").onclick = go; $("#ans").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) go(); } }; setTimeout(() => $("#ans") && $("#ans").focus(), 50); }
+    const cb = $("#clar"); if (cb) cb.onclick = () => { F.clarity--; clar++; const keep = $("#ans") && $("#ans").value, ku = $("#unit") && $("#unit").value; if (q.type === "mc" && !q.deep) q.kill = shuffle([0, 1, 2, 3].filter(j => j !== q.a)).slice(0, 1); draw(); if (keep && $("#ans")) $("#ans").value = keep; if (ku && $("#unit")) $("#unit").value = ku; };
   };
-  // the blow for a right answer: bosses always take exactly one; others half a blow more for a crit or the special attack, half a blow for a second try
+  // a right answer is always one blow, a second try half of one. A critical hit always blocks; the special attack also stuns, heals or blocks.
   const strike = done => {
-    const s2 = stats(), crit = Math.random() * 100 < s2.crit, blow = second ? .5 : boss ? 1 : 1 + Math.min(.5, (crit ? .5 : 0) + (skill ? .5 : 0));
+    const s2 = stats(), crit = Math.random() * 100 < s2.crit, blow = second ? .5 : 1;
     const dmg = Math.max(1, Math.round(F.max / F.hits * blow)); F.hp -= F.max / F.hits * blow; if (F.hp < F.max / F.hits * .05) F.hp = 0; (crit ? SFX.crit : SFX.hit)();
     if (window.QA) QA.heroHit({ cls: H().cls, skill, crit, dmg, kill: F.hp <= 0 }); else { floatNum("#foe", dmg, crit); shake("#foe"); }
     let msg = `${crit && !second ? "💥 CRITICAL! " : ""}${second ? "Your second try" : skill ? CLS().skill.name : "Strike"} lands for ${dmg}!`;
@@ -498,7 +503,7 @@ function ask(q, skill) {
     if (skill && !second && H().cls === "arcanist") { const heal = Math.round(s2.hp * .12); RUN.hp = Math.min(s2.hp, RUN.hp + heal); msg += ` (+${heal} HP)`; }
     RUN.mp = Math.min(s2.mp, RUN.mp + 5);
     // Steady: right answers in a row (and Focus, and "Steady" on gear) make a block more likely. Speed doesn't matter.
-    const block = !second && (Math.random() * 100 < Math.min(95, 45 + 3 * s2.swift + 10 * Math.min(4, F.run - 1)) || (skill && H().cls === "ranger"));
+    const block = !second && (crit || Math.random() * 100 < Math.min(95, 45 + 3 * s2.swift + 10 * Math.min(4, F.run - 1)) || (skill && H().cls === "ranger"));
     done(() => F.hp <= 0 ? victory() : enemyTurn(msg, block, second));
   };
   const resolve = (ok, ans, why, val, unit) => {
@@ -506,7 +511,8 @@ function ask(q, skill) {
       entry = record(q, ok, Math.round((Date.now() - t0) / 1000), ans); F.qs++; if (ok) { F.right++; F.run++; } else { F.miss++; F.run = 0; }
       if (train) F.trainLeft--;
     } else { entry.f2 = ok ? 1 : 0; entry.a2 = String(ans).slice(0, 60); P.deep.fix.n++; if (ok) P.deep.fix.good++; }
-    const mended = ok && !second && mend(q); if (!ok && (boss || second)) { addCrack(q); F.missed.push(q); }
+    const mended = ok && !second && mend(q); let cracked = false; if (!ok && (boss || second)) { cracked = addCrack(q); F.missed.push(q); }
+    if (P.deep.open) P.deep.open = !ok && !second && !boss && q.deep ? Object.assign(P.deep.open, { second: true }) : null;
     save();
     if (ok) {
       const go = next => feedback(q, { ok: true, second, mended }, next);
@@ -516,7 +522,7 @@ function ask(q, skill) {
     SFX.miss(); if (window.QA && !train) QA.heroMiss(H().cls, skill); else shake("#me");
     const clue = missClue(q, ans, why, val, unit, second), last = second || boss;
     if (!last) return feedback(q, { ok: false, ans, clue, retry: true }, () => { second = true; bad = q.type === "mc" ? val : null; q.kill = q.kill || []; draw(); });
-    feedback(q, { ok: false, ans, clue, second, boss }, train ? trainNext("Not this one. The idea will come back with new numbers.") : boss && F.miss >= 3 ? bossLost : () => enemyTurn(`❌ Your ${skill ? CLS().skill.name : "strike"} misses!`));
+    feedback(q, { ok: false, ans, clue, second, boss, cracked }, train ? trainNext("Not this one. The idea will come back with new numbers.") : boss && F.miss >= 3 ? bossLost : () => enemyTurn(`❌ Your ${skill ? CLS().skill.name : "strike"} misses!`));
   };
   draw();
 }
@@ -543,7 +549,7 @@ function feedback(q, r, next) {
       <div class="row c">${topic ? `<button class="btn ghost" id="seeit">🧪 See it move</button>` : ""}<button class="btn go" id="cont">Continue →</button></div></div>`
     : `<div class="qcard bad"><div class="verdict">❌ Not ${r.second ? "this time" : "yet"}.</div><div class="yours">You said: <b>${esc(r.ans)}</b></div>
       ${r.clue.own ? `<div class="why">🔎 ${esc(r.clue.own)}</div>` : ""}<div class="steps">${r.clue.lines.map(s => `<div>▸ ${esc(s)}</div>`).join("")}</div>
-      <p class="hint2">${r.retry ? "Find what went wrong on your paper, then try again. This battle isn't lost." : q.deep ? "Work it out on paper later if you like. This idea leaves a crack: it comes back with new numbers until you get one right." : `Read the ${esc((LMAP[lesson] || LMAP[SIM_OF[q.key.slice(2)]] || { title: "Physics" }).title)} lesson in the Physics app if you're stuck.`}</p>
+      <p class="hint2">${r.retry ? "Find what went wrong on your paper, then try again. This battle isn't lost." : q.deep ? `Work it out on paper if you like.${r.cracked ? " This idea leaves a crack: it comes back with new numbers until you get one right." : ""}` : `Read the ${esc((LMAP[lesson] || LMAP[SIM_OF[q.key.slice(2)]] || { title: "Physics" }).title)} lesson in the Physics app if you're stuck.`}</p>
       <div class="row c">${topic ? `<button class="btn ghost" id="seeit">🧪 See it move</button>` : ""}<button class="btn go" id="cont">${r.retry ? "Try again" : "Go on"} →</button></div></div>`;
   const b = $("#cont"); b.focus(); b.onclick = next;
   const si = $("#seeit"); if (si) si.onclick = () => openSim(topic);
@@ -578,12 +584,13 @@ function victory() {
   let bossHtml = "";
   if (boss) {
     const st = actState(act.id), pct = Math.round(F.right / F.qs * 100), first = !st.cleared;
+    if (first && P.deep.boss[act.id]) P.deep.boss[act.id].won = P.deep.boss[act.id].tries;
     st.cleared = true; st.bossWins++; st.bossBest = Math.max(st.bossBest || 0, pct);
     // The regions beyond the Seal (act.deep) never pay points: that needs Bobby's yes.
     // checkpoint: ≥ 80% first-try, all questions fresh, no hints → 30 points once per act (+5 for 100%). Points come only from this.
     P.cp = P.cp || {}; const cpPass = pct >= 80 && !F.stale && !act.deep, firstPass = cpPass && !P.cp[act.id];
     if (cpPass && !P.cp[act.id]) { P.cp[act.id] = { passed: today(), pct }; award(`cp:${act.id}`, 30, `Realm of Forces checkpoint passed: ${act.boss[1]}`, `力之境关卡通过：${act.zh}`); if (pct === 100) award(`cp10:${act.id}`, 5, `Realm of Forces checkpoint perfect: ${act.boss[1]}`, `力之境关卡满分：${act.zh}`); }
-    F.cpMsg = act.deep ? `🏆 Region mastered in ${P.deep.boss[act.id].tries} ${P.deep.boss[act.id].tries === 1 ? "try" : "tries"}.` : P.cp[act.id] ? (firstPass ? `🏁 Checkpoint passed! +30 points${pct === 100 ? " +5 perfect" : ""}.` : `🏁 Checkpoint already passed on ${P.cp[act.id].passed}.`) : F.stale ? "🏁 Not a checkpoint this time: this act ran out of brand-new boss questions." : `🏁 Checkpoint not passed yet: it needs 80% right with no hints. Train in the Codex and face the boss again (new questions every time).`;
+    F.cpMsg = act.deep ? `🏆 Region mastered in ${(P.deep.boss[act.id].won || P.deep.boss[act.id].tries)} ${(P.deep.boss[act.id].won || P.deep.boss[act.id].tries) === 1 ? "try" : "tries"}.` : P.cp[act.id] ? (firstPass ? `🏁 Checkpoint passed! +30 points${pct === 100 ? " +5 perfect" : ""}.` : `🏁 Checkpoint already passed on ${P.cp[act.id].passed}.`) : F.stale ? "🏁 Not a checkpoint this time: this act ran out of brand-new boss questions." : `🏁 Checkpoint not passed yet: it needs 80% right with no hints. Train in the Codex and face the boss again (new questions every time).`;
     bossHtml = `<div class="bosswin"><h2>👑 ${esc(act.boss[1])} is defeated!</h2><p><b>${esc(F.cpMsg || "")}</b><br>Mastery check: <b>${F.right} of ${F.qs}</b> answered correctly (${pct}%).${pct >= 80 ? " ⭐ That's mastery-level!" : " Keep training this unit in the Codex."}</p>${first && act.id === "a6" ? `<p>🕳️ The <b>Endless Rift</b> opens too. Look at the waypoints.</p>` : ""}${first && act.final ? `<p>👑 You have beaten everything the Realm had left. The Rift still goes deeper.</p>` : ""}${first && !act.side && D.acts[act.n] ? `<p>🌀 A new waypoint opens: <b>${esc(D.acts[act.n].name)}</b>!</p>` : ""}</div>`;
   }
   save();
@@ -632,7 +639,7 @@ function gear() {
 function skills() {
   window.scrollTo(0, 0);
   const h = H(), c = CLS();
-  const T = [["might", "💪", "Might", "+3 damage per point (bigger numbers; a right answer is always one blow)"], ["vit", "❤️", "Vitality", "+12 max health per point"], ["focus", "⏱️", "Focus", "+2 Steady (you block more often) and +2% crit per point"], ["insight", "📜", "Insight", "+1 Scroll of Clarity per fight every 2 points"], ["mastery", c.skill.icon, `${c.skill.name} mastery`, "+12% skill damage per point"]];
+  const T = [["might", "💪", "Might", "+3 damage per point (bigger numbers; a right answer is always one blow)"], ["vit", "❤️", "Vitality", "+12 max health per point"], ["focus", "⏱️", "Focus", "+2 Steady (you block more often) and +2% critical hits per point (a critical hit always blocks)"], ["insight", "📜", "Insight", "+1 Scroll of Clarity per fight every 2 points"], ["mastery", c.skill.icon, `${c.skill.name} mastery`, "Costs 1 less mana per point"]];
   app.innerHTML = top("✨ Skills", "Haven") + `<div class="panel"><p>You get 1 skill point each level. Points to spend: <b>${h.sp}</b></p>${T.map(([k, ic, n, d]) => `<div class="talent"><span class="big">${ic}</span><div><b>${n}</b> <span class="rank">${h.skills[k]} / 10</span><div class="hint">${d}</div></div><button class="btn go sm" data-t="${k}"${h.sp && h.skills[k] < 10 ? "" : " disabled"}>+1</button></div>`).join("")}</div>`;
   wire();
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { h.sp--; h.skills[b.dataset.t]++; SFX.lvl(); save(); skills(); });
@@ -662,7 +669,7 @@ function codex() {
 function trainDone(empty) {
   const xp = F.qs ? 15 + F.right * 6 : 0, up = gainXp(xp), a = RUN.act, k = F.mend ? null : F.purpose.slice(6), left = F.mend ? cracksOf(a.id).length : 0; save();
   app.innerHTML = top(F.mend ? "🩹 Mending done" : "🎯 Training complete") + `<div class="panel center"><h2>${F.right} / ${F.qs} right on the first try</h2><p>+${xp} XP${up ? ` · ⬆️ Level ${H().lvl}!` : ""}</p>
-    ${empty ? `<p>You have met every question the Codex had for <b>${esc(k ? skillName(k) : "this")}</b>. ${a.deep ? "" : "The harder ones wait beyond the Seal."}</p>` : ""}
+    ${empty && F.mend ? `<p>That idea has no new problems left, so its crack closed by itself.</p>` : empty ? `<p>You have met every question the Codex had for <b>${esc(k ? skillName(k) : "this")}</b>. ${a.deep ? "" : "The harder ones wait beyond the Seal."}</p>` : ""}
     ${F.mend ? `<p>${left ? `Still open: <b>${left}</b> crack${left > 1 ? "s" : ""}.` : `<b>All cracks are closed.</b> ${a.boss[0]} ${esc(a.boss[1])} has no shield now.`}</p>` : `<p>${esc(skillName(k))}: now ${mastery(k).pct}% over the last ${mastery(k).n}.</p>`}
     <div class="row c">${F.mend && !left ? `<button class="btn go" id="boss">${a.boss[0]} To the boss lair</button>` : empty ? "" : `<button class="btn go" id="again">${F.mend ? "Keep mending" : "Train again"}</button>`}<button class="btn ghost" id="cx">Codex</button></div></div>`;
   wire(codex);
@@ -671,7 +678,7 @@ function trainDone(empty) {
   $("#cx").onclick = () => { RUN = null; codex(); };
 }
 function rest() {
-  if (RUN && RUN.loot.length) { const h = H(); h.gold += RUN.gold; RUN.loot.forEach(it => h.bag.length < 24 ? h.bag.push(it) : h.gold += sellPrice(it)); save(); }
+  if (RUN) { const h = H(); h.gold += RUN.gold; RUN.loot.forEach(it => h.bag.length < 24 ? h.bag.push(it) : h.gold += sellPrice(it)); save(); }
   RUN = null;
   app.innerHTML = top("🌙 The realm rests") + `<div class="panel center"><div class="big">🏕️</div><h2>That's today's adventure time (${P.settings.limit} min).</h2><p>Your hero camps by the fire. Your loot is safe in your bag. Come back tomorrow, stronger!</p><p class="hint">Go move around, read, or tell someone one thing you learned today. 🙂</p><button class="btn ghost" id="ok">Look at my gear</button></div>`;
   wire(); $("#ok").onclick = gear;
@@ -695,8 +702,8 @@ function parentHtml() {
 function deepParent() {
   const L = P.log.filter(e => String(e.k).startsWith("x:")), A = D.acts.filter(a => a.deep); if (!P.deep.intro) return `<p><b>Beyond the Seal (Dec 28, 2026):</b> six harder regions and the Endless Rift. He hasn't opened them yet.</p>`;
   const acc = l => l.length ? Math.round(l.filter(e => e.ok).length / l.length * 100) + "%" : "–";
-  return `<p><b>Beyond the Seal (since ${P.deep.since}):</b> ${L.length} problems, <b>${acc(L)}</b> right on the first try${P.deep.fix.n ? ` · second try fixed ${P.deep.fix.good} of ${P.deep.fix.n}` : ""} · open cracks (missed ideas still to redo): ${P.deep.cracks.length} · Rift best depth: ${P.deep.rift.best}</p>
-   <p>${A.map(a => { const st = actState(a.id), b = P.deep.boss[a.id], l = L.filter(e => a.skills.includes(e.k.slice(2))); return actOpen(a) ? `${a.boss[0]} <b>${esc(a.name)}</b>: ${st.cleared ? `boss beaten${b ? ` in ${b.tries} tr${b.tries === 1 ? "y" : "ies"}` : ""}` : `floor ${st.max} of 5${b ? `, boss tried ${b.tries}×` : ""}`}, ${l.length} problems, ${acc(l)}` : ""; }).filter(Boolean).join("<br>")}</p>
+  return `<p><b>Beyond the Seal (since ${P.deep.since}):</b> ${L.length} problems, <b>${acc(L)}</b> right on the first try${P.deep.fix.n ? ` · second try fixed ${P.deep.fix.good} of ${P.deep.fix.n}` : ""} · open cracks (missed ideas still to redo): ${P.deep.cracks.length} · Rift best depth: ${P.deep.rift.best}${P.deep.left ? ` · closed the page on an open problem: ${P.deep.left}×` : ""}</p>
+   <p>${A.map(a => { const st = actState(a.id), b = P.deep.boss[a.id], l = L.filter(e => e.act === a.id); return actOpen(a) ? `${a.boss[0]} <b>${esc(a.name)}</b>: ${st.cleared ? `boss beaten${b && b.won ? ` in ${b.won} tr${b.won === 1 ? "y" : "ies"}` : ""}` : `floor ${st.max} of 5${b ? `, boss tried ${b.tries}×` : ""}`}, ${l.length} problems, ${acc(l)}` : ""; }).filter(Boolean).join("<br>")}</p>
    <p class="hint">He plays alone here, so these numbers show practice, not proof of what he knows.</p>`;
 }
 function wireParent() { const s = $("#plim"); if (s) s.onchange = () => { P.settings.limit = +s.value; save(); town(); }; const r = $("#retest"); if (r) r.onclick = () => { P.retest = !P.retest; save(); town(); }; }
@@ -706,5 +713,6 @@ function shake(sel) { const el = $(sel); if (el) el.animate([{ transform: "trans
 function floatNum(sel, n, crit, hurt) { const el = $(sel); if (!el) return; const r = el.getBoundingClientRect(), d = document.createElement("div"); d.className = "dmg" + (crit ? " crit" : "") + (hurt ? " hurt" : ""); d.textContent = (hurt ? "-" : "") + n + (crit ? "!" : ""); d.style.left = r.left + r.width / 2 + scrollX + "px"; d.style.top = r.top + scrollY + "px"; document.body.appendChild(d); setTimeout(() => d.remove(), 1100); }
 
 if (window.__QTEST) window.__quest = { P, D, XD, check, F: () => F, RUN: () => RUN, q: () => CURQ, fight, startRun, startRift, startMend, town, waypoints, codex, runeChest, makeQ, actOpen, stats }; // for tests/realm.mjs only
+if (!PARENT) leftOpen();
 town();
 })();

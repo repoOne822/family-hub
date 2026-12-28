@@ -2,11 +2,11 @@
 window.QDATA = {
  classes: {
   vanguard: { name: "Vanguard", zh: "铁卫", icon: "🛡️", weapon: "⚔️", blurb: "Tough armored fighter. Most health and armor.", hp: 70, dmg: 9, arm: 10, crit: 5,
-   skill: { name: "Shield Slam", icon: "💥", mult: 2.0, cost: 15, desc: "Big hit that stuns: the enemy skips its next attack." } },
+   skill: { name: "Shield Slam", icon: "💥", mult: 2.0, cost: 15, desc: "A right answer stuns the enemy: it skips its next attack." } },
   ranger: { name: "Ranger", zh: "游侠", icon: "🏹", weapon: "🏹", blurb: "Quick and precise. Highest critical-hit chance.", hp: 58, dmg: 10, arm: 5, crit: 15,
-   skill: { name: "Piercing Volley", icon: "🎯", mult: 2.6, cost: 15, desc: "A volley of arrows: the biggest single hit." } },
+   skill: { name: "Piercing Volley", icon: "🎯", mult: 2.6, cost: 15, desc: "A right answer keeps the enemy at a distance: you always block its next attack." } },
   arcanist: { name: "Arcanist", zh: "奥术师", icon: "🔮", weapon: "🪄", blurb: "Master of energy. More mana; spells heal you.", hp: 54, dmg: 11, arm: 3, crit: 8, mp: 15,
-   skill: { name: "Arc Lightning", icon: "⚡", mult: 2.2, cost: 12, desc: "Lightning strike that heals you for 25% of the damage." } }
+   skill: { name: "Arc Lightning", icon: "⚡", mult: 2.2, cost: 12, desc: "A right answer also heals you a little (12% of your health)." } }
  },
  acts: [
   { id: "a1", n: 1, name: "The Proving Grounds", zh: "试炼之地", subject: "Physics", lessons: ["inquiry", "measure"], gens: ["conv"], bg: "#1f2a1c",
