@@ -3,9 +3,19 @@ on:
   push: { branches: ["try/realm"] }
 permissions: { contents: read }
 jobs:
-  test:
+  realm:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/realm.mjs
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,11 +27,21 @@ jobs:
         run: for f in shots/*.jpg; do echo "PIC $(basename $f)"; base64 -w 4000 $f; done; echo PICEND
   suite:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - "node tests/check.mjs && node tests/plan.mjs && node tests/round2.mjs && node tests/story.mjs && node tests/watched.mjs"
+          - "node tests/smoke.mjs && node tests/norepeat.mjs && node tests/day.mjs && node tests/grading.mjs && node --no-warnings tests/screen.mjs"
+          - "node tests/audit.mjs && node tests/gym3.mjs && node tests/fencing.mjs && node tests/time.mjs && node --no-warnings tests/screen-browser.mjs"
+          - "node tests/mock.mjs && node tests/gym4.mjs && node tests/glance.mjs && node tests/account.mjs"
+          - "node tests/contest.mjs && node tests/gym5.mjs && node tests/all7.mjs && node tests/double.mjs"
+          - "node tests/daily.mjs && node tests/basics.mjs && node tests/tryfirst.mjs && node tests/sealed.mjs"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - run: ${{ matrix.run }}
