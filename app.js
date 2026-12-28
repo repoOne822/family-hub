@@ -2630,8 +2630,9 @@ function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with 
   const cprog = x => !x ? -1 : (x.passed ? 1e6 : 0) + (x.tries || []).length, cps = {}; // 🏁 checkpoints, round 1 and round 2: a pass on either device stays a pass
   const mprog = x => !x ? -1 : (x.done ? 1e6 : 0) + (x.at || 0) * 1000 + (x.tries || []).length, mt = Object.assign({}, a.method || {}); // ➕➖ method lessons
   for (const id of Object.keys(b.method || {})) if (mprog(b.method[id]) > mprog(mt[id])) mt[id] = b.method[id];
+  const bs = Object.assign({}, a.base || {}); for (const id of Object.keys(b.base || {})) if (((b.base[id] || {}).at || 0) > ((bs[id] || {}).at || 0)) bs[id] = b.base[id]; // 🧱 his step in each topic
   for (const f of ["cp", "cp2"]) { cps[f] = Object.assign({}, a[f] || {}); for (const id of Object.keys(b[f] || {})) if (cprog(b[f][id]) > cprog(cps[f][id])) cps[f][id] = b[f][id]; }
-  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), qk: Object.assign({}, b.qk || {}, a.qk || {}), qn: Object.assign({}, b.qn || {}, a.qn || {}), ...(a.qt || b.qt ? { qt: Object.assign({}, b.qt || {}, a.qt || {}) } : {}), dayPts: Object.assign({}, b.dayPts || {}, a.dayPts || {}), sprint: sp, plan: pl, cp: cps.cp, cp2: cps.cp2, ...(a.method || b.method ? { method: mt } : {}) });
+  return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), qk: Object.assign({}, b.qk || {}, a.qk || {}), qn: Object.assign({}, b.qn || {}, a.qn || {}), ...(a.qt || b.qt ? { qt: Object.assign({}, b.qt || {}, a.qt || {}) } : {}), dayPts: Object.assign({}, b.dayPts || {}, a.dayPts || {}), sprint: sp, plan: pl, cp: cps.cp, cp2: cps.cp2, ...(a.method || b.method ? { method: mt } : {}), ...(a.base || b.base ? { base: bs } : {}) });
 }
 window.fhMergeAmcP = mergeAmcP;
 let appOpening = false, appKid = null; // 👥 the boy whose app is open
@@ -2692,7 +2693,7 @@ async function openApp0(cfg, url, kid) {
   window.addEventListener("storage", onStore);
   window.fhSaveNow = async () => { clearTimeout(timer); await push(); }; // 🏁 a checkpoint is paid only from a saved pass, so save first
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261228st1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261228ba2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);

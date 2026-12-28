@@ -36,7 +36,8 @@ async function visit(kid, store, day, rnd) {
   w.__onMark = (q, seen) => { shown++; if (seen) hits.push(q); };
   const mine = T.LES.filter(l => T.MYCH.includes(l.id)), L = k => mine[(rnd + k) % mine.length];
   T.ctBuild();
-  const pd = T.plDay(day); if (pd) { const s = { tids: [] }; (pd.topics.length ? pd.topics : ["factors"]).forEach((id, i) => { for (let k = 0; k < 12; k++) T.plMake(s, id, Math.min(5, 3 + Math.floor(k / 4))); }); for (let k = 0; k < 5; k++) { const rt = T.plRevTopics(); T.plMake(s, rt[k % rt.length], T.ctLevels()[1]); } }
+  if (T.baOn()) for (let k = 0; k < 20; k++) T.baNew(k < 12 ? T.plDay(day) && T.plDay(day).topics[0] || "factors" : T.BA.weak[k % 6], k < 12 ? 1 + Math.floor(k / 3) : null); // 🧱 topic of the day and review from Dec 28
+  const pd = T.plDay(day); if (pd && !T.baOn()) { const s = { tids: [] }; (pd.topics.length ? pd.topics : ["factors"]).forEach((id, i) => { for (let k = 0; k < 12; k++) T.plMake(s, id, Math.min(5, 3 + Math.floor(k / 4))); }); for (let k = 0; k < 5; k++) { const rt = T.plRevTopics(); T.plMake(s, rt[k % rt.length], T.ctLevels()[1]); } }
   for (let k = 0; k < 3; k++) { T.freshSet(L(k), "basic"); T.freshSet(L(k + 5), "challenge"); }
   for (const l of [L(1), L(2), T.LES.find(x => x.id === "counting"), T.LES.find(x => x.id === "probability")]) for (let k = 0; k < 15; k++) if (!T.gymNext(l)) break;
   T.buildExam("daily"); if (rnd % 3 === 0) T.buildExam("weekly");

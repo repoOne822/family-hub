@@ -1,7 +1,6 @@
 // Checks for the Jan 23 contest prep (Dec 23, 2026, Bobby "Build all of it" + "no answer keys" + "never the same question twice").
 // Run: node tests/contest.mjs  (needs the jsdom dev dependency)
 import http from "node:http";
-import { fhDay } from "./hubday.mjs"; // 🌅 the hub's day starts at 5 AM Pacific
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -13,12 +12,13 @@ const server = http.createServer((req, res) => { const u = new URL(req.url, "htt
   if (!fs.existsSync(p)) { res.writeHead(404); return res.end(); } res.writeHead(200, { "content-type": TYPES[path.extname(p)] || "application/octet-stream" }); fs.createReadStream(p).pipe(res); });
 await new Promise(r => server.listen(0, r));
 const base = `http://127.0.0.1:${server.address().port}`, sleep = ms => new Promise(r => setTimeout(r, ms));
+const AMC_NOW = Date.parse("2026-12-27T20:00:00Z"), DAY = "2026-12-27"; // 🏁 the AMC app checks below run on Dec 27, the last day of the contest-level sets; from Dec 28 the sets start from the basics (tests/basics.mjs)
 let bad = 0; const ok = (c, m) => { if (c) console.log(`✓ ${m}`); else { bad++; console.log(`✗ ${m}`); } };
 async function open(rel, seed = {}, now) {
   const errors = [], vc = new VirtualConsole();
   vc.on("jsdomError", e => { if (!/Could not load|not implemented|Failed to fetch|speechSynthesis|AudioContext/i.test(String(e.message))) errors.push(String(e.message)); });
   const dom = await JSDOM.fromURL(`${base}/${rel}`, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) { w.__FIXWAIT = 0; w.scrollTo = () => {}; w.confirm = () => true; if (now) { const d0 = Date.now(); w.Date.now = () => now + (Date.now() - d0); }
+    beforeParse(w) { w.__FIXWAIT = 0; w.scrollTo = () => {}; w.confirm = () => true; if (!now && /amc\/index/.test(rel)) now = AMC_NOW; if (now) { const RD = w.Date, d0 = RD.now(), at = () => now + (RD.now() - d0); class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(at()); } static now() { return at(); } } w.Date = FD; }
       for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
       if (/amc\/index\.html\?k=eric/.test(rel)) { const k = "eric_amc_progress", o = JSON.parse(w.localStorage.getItem(k) || "{}"); if (!o.method) { o.method = { sumdiff: { done: "2026-12-25", tries: [] } }; w.localStorage.setItem(k, JSON.stringify(o)); } } // the one-time method lesson is behind him (tests/all7.mjs checks it)
     } });
@@ -95,11 +95,11 @@ for (const [kid, form] of [["eric", "K"], ["ellis", "L"]]) { const t0 = Date.par
   ok(s.items.every((x, i) => T.ctUnlock(i) === { 3: 20000, 4: 30000, 5: 45000 }[x.lv]), "harder problems open their choices later (20, 30 or 45 s)");
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 { // a set where he worked every problem: hand in, fix, then lessons open
-  const d = fhDay(), items = [];
+  const d = DAY, items = [];
   for (let i = 0; i < 10; i++) items.push({ q: `Test problem ${i} about ${i * 7 + 3} apples?`, c: ["1", "2", "3", "4", "5"], a: 2, steps: ["Look: count them.", "Plan"], topic: "counting", lv: 3, tid: "" });
   const view = {}; for (let i = 0; i < 10; i++) view[i] = 50000;
   const ans = { 0: 2, 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 0 }; // 8 right, 1 wrong, 1 blank (seen)
-  const { w, errors } = await open("amc/index.html?k=ellis", { ellis_amc_progress: { sprint: { [d]: { start: Date.now() - 5 * 60000, items, ans, view, first: {}, capped: {}, away: 0, done: false } } } });
+  const { w, errors } = await open("amc/index.html?k=ellis", { ellis_amc_progress: { sprint: { [d]: { start: AMC_NOW - 5 * 60000, items, ans, view, first: {}, capped: {}, away: 0, done: false } } } });
   click(w, "#ctSub"); await sleep(100);
   const s = JSON.parse(w.localStorage.getItem("ellis_amc_progress")).sprint[d];
   ok(s.done && s.score === 8 && !s.fixDone, "hand-in scores 8/10 and asks for fixes");
@@ -111,8 +111,8 @@ for (const [kid, form] of [["eric", "K"], ["ellis", "L"]]) { const t0 = Date.par
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 { // Dec 26 Bobby "make sure they understand the concepts thorougly": after each fix, the big idea and a new problem of the same kind; a missed idea comes back
   const seedItems = async () => { const { w } = await open("amc/index.html?k=eric"); const X = w.AMC_GYM.contest, L = ["factors:c0", "counting:c5", "stats:c0"].map(t => X.make(t)); w.close(); return JSON.parse(JSON.stringify(L)); };
-  const d = fhDay(), L = await seedItems(), items = L.map(p => ({ q: p.q, c: p.c, a: p.a, steps: p.steps, topic: p.topic, lv: 5, tid: p.tid })), wrong = i => (items[i].a + 1) % 5;
-  const { w, errors } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: Date.now() - 5 * 60000, items, ans: { 0: wrong(0), 1: wrong(1), 2: items[2].a }, view: { 0: 50000, 1: 50000, 2: 50000 }, first: {}, capped: {}, away: 0, done: false, hard: 1 } } } });
+  const d = DAY, L = await seedItems(), items = L.map(p => ({ q: p.q, c: p.c, a: p.a, steps: p.steps, topic: p.topic, lv: 5, tid: p.tid })), wrong = i => (items[i].a + 1) % 5;
+  const { w, errors } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: AMC_NOW - 5 * 60000, items, ans: { 0: wrong(0), 1: wrong(1), 2: items[2].a }, view: { 0: 50000, 1: 50000, 2: 50000 }, first: {}, capped: {}, away: 0, done: false, hard: 1 } } } });
   const S = () => JSON.parse(w.localStorage.getItem("eric_amc_progress")).sprint[d], txt = () => w.document.getElementById("app").textContent, opt = j => [...w.document.querySelectorAll(".fixopt")].find(b => +b.dataset.j === j);
   click(w, "#ctSub"); await sleep(100);
   // first miss: fixed, then the idea on a new problem, right
@@ -131,8 +131,8 @@ for (const [kid, form] of [["eric", "K"], ["ellis", "L"]]) { const t0 = Date.par
     const n = JSON.parse(w.localStorage.getItem("eric_amc_progress")).sprint[d], b = n.items.filter(x => x.back); ok(b.length === 1 && b[0].tid === "counting:c5" && ![items[1].q, t.q].includes(b[0].q), "it comes back in the next set with new numbers"); w.close(); }
   { const { w } = await open("amc/index.html?k=eric&p=1", { eric_amc_progress: P }); ok(/like #19–25/.test(w.document.body.textContent) && /New problem, same idea/.test(w.document.body.textContent), "parents see where each problem would sit in a real contest, the idea, and how he did on the new one"); w.close(); } }
 { // never the same problem twice: the gym never repeats a problem, and seen problems never come back
-  const d = fhDay();
-  const { w } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: Date.now() - 20 * 60000, items: [], ans: {}, view: {}, done: true, fixDone: true, score: 0, of: 0, used: 0 } } } });
+  const d = DAY;
+  const { w } = await open("amc/index.html?k=eric", { eric_amc_progress: { sprint: { [d]: { start: AMC_NOW - 20 * 60000, items: [], ans: {}, view: {}, done: true, fixDone: true, score: 0, of: 0, used: 0 } } } });
   const A = w.__amc, S = w.__amcSeen, l = A.LES.find(x => A.GYM.G[x.id]), seen = new Set(); let dup = 0, n = 0;
   for (let i = 0; i < 150; i++) { const p = A.gymNext(l); if (!p) break; n++; if (seen.has(p.q)) dup++; seen.add(p.q); }
   ok(n > 20 && dup === 0, `gym: ${n} problems in a row, no repeats`);

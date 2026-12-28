@@ -40,6 +40,10 @@ jobs:
         run: node tests/gym3.mjs
       - name: Contest-set problem kinds (all correct, hard enough, never met before)
         run: node tests/gym4.mjs
+      - name: Basics steps (every kind correct, enough new problems to Jan 22)
+        run: node tests/gym5.mjs
+      - name: Basics first from Dec 28 (steps, teaching, no contest-level work, focus signs)
+        run: node tests/basics.mjs
       - name: Round 2 checkpoints (order, same points once, fixes, wait, no repeats)
         run: node tests/round2.mjs
       - name: Day starts at 5 AM, Ellis's first 10 without hints, open pages take new versions

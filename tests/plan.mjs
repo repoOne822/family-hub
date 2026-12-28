@@ -66,12 +66,12 @@ async function answer(w, right) { // pick a choice on the current plan problem
 { const d = "2026-12-24", { w, errors } = await open("amc/index.html?k=eric", { eric_amc_progress: doneSet(d) }, d);
   ok(/Today's contest training/.test(appText(w)) && /Factors/.test(appText(w)), "Eric Dec 24: his daily plan starts with factors");
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
-{ const d = "2027-01-03", { w } = await open("amc/index.html?k=eric", { eric_amc_progress: doneSet(d) }, d); ok(/Odd|Parity/i.test(appText(w)) && /Base/i.test(appText(w)), "Eric Jan 3 (trip): parity + number bases"); w.close(); }
+{ const d = "2027-01-03", { w } = await open("amc/index.html?k=eric", { eric_amc_progress: doneSet(d) }, d); ok(/Odd|Parity/i.test(appText(w)) && /step 1 of 5/.test(appText(w)), "Eric Jan 3 (trip): odd and even, from step 1"); w.close(); }
 { const d = "2026-12-28", { w, errors } = await open("amc/index.html?k=ellis", { ellis_amc_progress: doneSet(d) }, d);
-  ok(/Today's contest training/.test(appText(w)) && /Sequence|Pattern/i.test(appText(w)) && w.document.querySelector("#plRead"), "trip day Dec 28: a full topic day (sequences) with key ideas");
+  ok(/Today's contest training/.test(appText(w)) && /Factor/i.test(appText(w)) && w.document.querySelector("#baGo"), "trip day Dec 28: a full topic day (factors), taught from step 1 (more in tests/basics.mjs)");
   ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 { const d = "2027-01-04", { w } = await open("amc/index.html?k=ellis", { ellis_amc_progress: doneSet(d) }, d); ok(w.document.querySelector("[data-l]") && !/Today's contest training/.test(appText(w)), "Jan 4 test day: no plan"); w.close(); }
-{ const d = "2027-01-13", { w } = await open("amc/index.html?k=ellis", { ellis_amc_progress: doneSet(d) }, d); ok(/Odd|Parity/i.test(appText(w)) && /Base/i.test(appText(w)), "Jan 13: parity + number bases"); w.close(); }
+{ const d = "2027-01-13", { w } = await open("amc/index.html?k=ellis", { ellis_amc_progress: doneSet(d) }, d); ok(/Mean|Median|Data/i.test(appText(w)) && /step 1 of 5/.test(appText(w)), "Jan 13: mean and median, from step 1"); w.close(); }
 { const d = "2026-12-24", { w } = await open("amc/index.html?k=ellis&p=1", { ellis_amc_progress: { plan: { [d]: { kind: "topic", topics: ["factors"], ladDone: true, revDone: true, fixDone: true, lad: { items: [{ q: "x", c: ["1","2","3","4","5"], a: 1, you: 1, lv: 3, view: 40000, topic: "factors" }], top: 3 }, rev: { items: [] }, fix: {} } } } }, d);
   ok(/Daily plan/.test(w.document.body.textContent) && /top L3/.test(w.document.body.textContent), "parent view shows the daily plan table"); w.close(); }
 // ---------- Jan 4 practice test: Ellis can't hand in early, Eric still can ----------

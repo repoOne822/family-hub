@@ -47,6 +47,16 @@ their own rows; the database takes 15 to 240 minutes, one row per type and day (
 - **Every miss teaches:** after he fixes it, he reads the kind's big idea and tries a new problem of that kind (`fix[i].twin`: q, you, a, ok, s), at most 5 a day. It isn't in the answer log.
   An idea he still misses (`ctDue`) comes back in a later set (`back: 1`), at most 2 a set. The answer is never shown to him. No points either way.
 
+## Basics first, from Dec 28, 2026 (`amc/gym5.js`, "Basics first" in `amc/index.html`, `tests/gym5.mjs`, `tests/basics.mjs`)
+- **Why:** what a boy really knows comes only from tests a parent watched. `BA` in `amc/index.html` holds it by hand (weak topics, starting steps). Homework never changes `BA`.
+- **What:** 12 topics, 5 steps each (`GYM.basics`), from the plain idea to problems like 1 to 8 of a real AMC 8. Used by the daily set, topic of the day, review, gym, mixed review and daily exam until Jan 22.
+  A step is taught (idea, method, worked example) before it is asked. 3 right in a row opens the next step, 2 misses in a row teach it again, 2 more go one step back. His step: `P.base[topic]` = { st, at, top }.
+- **Contest-level problems stay closed** in a topic until a watched check shows he has it. Then add the topic to `BA[kid].open`. The contest sets (`amc/gym4.js`) are kept but not used from Dec 28 to Jan 22.
+- **In the saves:** `sprint[day].base` and `plan[day].base` = 1, `lv` = step 1 to 5, `tid` = topic:b1 to b5; in the answer log `k` = tid. Don't compare these scores or levels with days before Dec 28.
+- **Focus signs:** `sg` on an answer (and `sprint[day].sg`, `twin.sg`): h = seconds the page was hidden, w = another window or panel in use, p = the page squeezed by a side panel, c = copies, r = right-clicks.
+  They prove nothing by themselves and can't see a phone. A panel opened before the page isn't seen as p. The boys' pages don't show them.
+- **Not changed:** points, round 2 checkpoints, the weekly exam, the Jan 4/11/18 tests and their targets.
+
 ## Rules added Dec 26, 2026 (`tests/tryfirst.mjs`, `tests/story.mjs`)
 - **Eric's thinking time:** his contest set opens its choices after 20 s a problem (`ctUnlock`), his daily plan after 20 s, or 30 s from level 4 (`plWait`), free practice after 10 s. The test fails if any drops below 10 s.
 - **Ellis tries first:** in every practice (gym, Starter, Challenge, mixed) and in the basics, the hint opens only after he has tried an answer (`TRY_FIRST`), and Ask Buddy

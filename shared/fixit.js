@@ -46,7 +46,7 @@
         el.innerHTML = `${top}<p><b>${L("Now use it on a new one: same idea, different numbers.", "现在用在一道新题上：同样的想法，不同的数字。")}</b></p><p class="q" style="white-space:pre-line">${esc(t.q)}</p>
           <div class="fixwait" id="fixWait">✏️ ${L("Work it out on paper. The choices open in", "先在纸上算。选项")} <b>${Math.ceil(WAIT / 1000)}</b> ${L("s", "秒后打开")}</div>${opt(false)}</div>`;
         timer = setInterval(() => { const ms = WAIT - (Date.now() - t0), w = el.querySelector("#fixWait"); if (ms <= 0) { clearInterval(timer); if (w) w.remove(); el.querySelectorAll(".fixopt").forEach(b => { b.disabled = false; }); } else if (w) w.querySelector("b").textContent = Math.ceil(ms / 1000); }, 250);
-        el.querySelectorAll(".fixopt").forEach(b => b.onclick = () => { if (Date.now() - t0 < WAIT || t.you != null) return; t.you = +b.dataset.j; t.ok = t.you === t.a; t.s = Math.round((Date.now() - t0) / 1000); save(); next(); });
+        el.querySelectorAll(".fixopt").forEach(b => b.onclick = () => { if (Date.now() - t0 < WAIT || t.you != null) return; t.you = +b.dataset.j; t.ok = t.you === t.a; t.s = Math.round((Date.now() - t0) / 1000); if (o.signs) { const g = o.signs(t0, Date.now()); if (g) t.sg = g; } save(); next(); });
         return;
       }
       if (st.found && !st.learn) {
