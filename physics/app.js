@@ -433,7 +433,7 @@ function quiz() {
   testRun({ title: "⚡ Quick quiz", mode: "quiz", qs: shuffle(pool).slice(0, 5).map(mix), secs: 8 * 60, box: $("#play"), done: res => { P.quizzes.push({ date: today, score: res.score, of: res.of, secs: res.secs }); P.quizzes = P.quizzes.slice(-100); save(); } });
 }
 
-const HOUR = window.PHYHOUR ? PHYHOUR.create({ P, KID, PARENT, save, track, esc, phWait, waitHtml, openAfter, home: () => home(), app, confetti }) : { card: () => "", wire: () => {}, parentCard: () => "" };
+const HOUR = window.PHYHOUR ? PHYHOUR.create({ P, KID, PARENT, save, sync: () => { const o = load(); if (o && o.events) PHYDAY.merge(P, o); }, track, esc, phWait, waitHtml, openAfter, home: () => home(), app, confetti }) : { card: () => "", wire: () => {}, parentCard: () => "" };
 home();
 try { window.__phy = { lesson, AD, LES, HOUR, P }; } catch (e) {} // test/debug handle
 })();
