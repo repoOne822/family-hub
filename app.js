@@ -2744,7 +2744,7 @@ async function openApp0(cfg, url, kid) {
   window.addEventListener("storage", onStore);
   window.fhSaveNow = async () => { clearTimeout(timer); await push(); }; // 🏁 a checkpoint is paid only from a saved pass, so save first
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261230cw1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${cfg.sealed && sealedPick ? "&t=" + encodeURIComponent(sealedPick) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261230cw2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${cfg.sealed && sealedPick ? "&t=" + encodeURIComponent(sealedPick) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
@@ -2819,12 +2819,32 @@ function spanClock(gap = 120000) {
     take() { if (s != null && e - s >= 1000) { done.push([s, e]); s = e; } const o = done; done = []; return o; }
   };
 }
+// Where the page is, moment by moment: "f" in front, "h" out of sight, "w" behind another window or side panel. Bobby 2026-12-29 "Yes, fix the clock": only time in front counts.
+// Under 2 s away is a slip and stays "f". If the computer slept, the time since the last look is "h".
+function frontClock(min = 2000, asleep = 30000) {
+  let g = [], seen = 0;
+  const now = () => g.length ? g[g.length - 1].k : "";
+  return {
+    now,
+    at(k, t) { const l = g[g.length - 1], slept = l && l.k !== "h" && t - seen > asleep ? seen : 0; // tells when it last looked, if the computer slept since
+      if (slept) { if (seen > l.s) g.push({ k: "h", s: seen }); else l.k = "h"; }
+      if (!g.length || now() !== k) g.push({ k, s: t }); seen = t; return slept; },
+    news: () => g.length > 1, // he left or came back since the last save
+    take(t, all) { // finished stretches [start, end, kind], and the part so far if the page is in front; time away waits until he's back, or the app closes (all)
+      if (!g.length) return []; const o = [], l = g[g.length - 1], wait = l.k !== "f" && !all, n = wait ? g.length - 1 : g.length;
+      for (let i = 0; i < n;) { let m = i + 1; const x = g[i], away = x.k !== "f"; while (away && m < n && g[m].k !== "f") m++; // from one window to the next is one trip
+        const e = m < g.length ? g[m].s : t, slip = away && e - x.s < min;
+        for (let q = i; q < m; q++) { const a = g[q].s, b = q + 1 < g.length ? g[q + 1].s : t, k = slip ? "f" : g[q].k, p = o[o.length - 1]; if (b <= a) continue; if (p && p[2] === k && p[1] === a) p[1] = b; else o.push([a, b, k]); }
+        i = m; }
+      g = wait ? [l] : [{ k: l.k, s: t }]; return o; }
+  };
+}
 /*/SPANCLOCK*/
 // Stretches wait in localStorage until the save is confirmed, so a failed save or a closed page doesn't lose them. Sending one twice is harmless: overlaps count once.
 const SPAN_KEY = "fh_spans_pend";
 const spanPend = () => { try { const x = JSON.parse(localStorage.getItem(SPAN_KEY) || "[]"); return Array.isArray(x) ? x.filter(r => r && r.id && Array.isArray(r.spans) && r.at > Date.now() - 6 * 864e5) : []; } catch (e) { return []; } };
 const spanStore = f => { try { const x = f(spanPend()).slice(-600); if (x.length) localStorage.setItem(SPAN_KEY, JSON.stringify(x)); else localStorage.removeItem(SPAN_KEY); } catch (e) {} };
-const spanSend = (app, recs, secs, healed) => { if (!stillMe()) return Promise.reject(new Error("another account")); const l = recs.slice(0, 600), ids = new Set(l.map(r => r.id)); // one call for everything that waits
+const spanSend = (app, recs, secs, healed) => { if (!stillMe()) return Promise.reject(new Error("another account")); let c = 0; const l = recs.filter((r, i) => i < 600 && (c += r.spans.length) <= 2900 || !i), ids = new Set(l.map(r => r.id)); // one call for everything that waits
   return sb.rpc("log_app_spans", { p_app: app, p_secs: secs, p_now: Date.now(), p_spans: l.flatMap(r => r.spans), p_healed: healed || 0 }).then(r => { if (r.error) throw r.error; spanStore(x => x.filter(y => !ids.has(y.id))); return ids; }); };
 async function spanRetry(skip) { // left over from a page that closed; the app that's open sends its own
   if (!isKid() || preview) return; const kid = S.kids[0] && S.kids[0].id, by = {};
@@ -2835,29 +2855,35 @@ setTimeout(() => spanRetry(IDLE.app), 8000);
 function appTimeTrack(kid, cfg, fs) {
   if (!isKid() || preview) return () => {};
   idleSetApp(cfg.id);
-  let last = Date.now(), pend = 0, healed = 0, heard = false, told = 0; const clk = spanClock(), me = Math.random().toString(36).slice(2);
+  let last = Date.now(), pend = 0, healed = 0, heard = false, told = 0, focused = false; const clk = spanClock(), front = frontClock(), me = Math.random().toString(36).slice(2);
   let ch = null; try { ch = new BroadcastChannel("fh-time"); ch.onmessage = m => { if (m.data && m.data !== me) clk.cut(); }; } catch (e) {} // 🪟 he can only work in one window at a time
   const poke = () => { last = Date.now(); idlePoke(); }; // the old clock, kept only so points stay at least as easy to earn
-  const touch = () => { const n = Date.now(); if (document.hidden) return; poke(); clk.touch(n); if (ch && n - told > 1000) { told = n; try { ch.postMessage(me); } catch (e) {} } };
+  const look = () => { const n = Date.now(), has = document.hasFocus(); if (has && !document.hidden) focused = true;
+    const k = document.hidden ? "h" : (has || !focused) && !fs.querySelector(".coachov.on") ? "f" : "w", was = front.now(), slept = front.at(k, n); // the clock stops the moment he leaves the page or opens another window (a browser that never says it has focus counts as in front), and during a break
+    if (slept) { clk.end(slept); if (k === "f") clk.touch(n); } else if (was === "f" && k !== "f") clk.end(n); else if (was && was !== "f" && k === "f") clk.touch(n); };
+  const touch = () => { const n = Date.now(); if (document.hidden) return; look(); if (front.now() !== "f") return; poke(); clk.touch(n); if (ch && n - told > 1000) { told = n; try { ch.postMessage(me); } catch (e) {} } };
   const EV = ["pointerdown", "mousedown", "click", "keydown", "wheel", "touchstart", "input"]; // not "scroll": pages also scroll by themselves when they redraw
   const probe = () => { heard = true; };
   const hook = w => { try { EV.forEach(e => w.addEventListener(e, touch, { passive: true, capture: true })); w.addEventListener("scroll", poke, { passive: true, capture: true }); w.addEventListener("fhprobe", probe); } catch (e) {} };
-  const check = () => { try { const w = ifr && ifr.contentWindow; if (!w || !w.document || w.document.readyState !== "complete") return; heard = false; w.dispatchEvent(new w.Event("fhprobe")); if (!heard) { healed++; hook(w); } } catch (e) {} }; // 🩺 on Dec 23-25 the hub stopped hearing taps inside the app page
+  const check = () => { try { const w = ifr && ifr.contentWindow; if (!w || !w.document) return; heard = false; w.dispatchEvent(new w.Event("fhprobe")); if (!heard) { healed++; hook(w); } } catch (e) {} }; // 🩺 doesn't wait for the page to finish loading (a slow font could keep the hub from ever hearing it)
   const ifr = fs.querySelector("iframe"); hook(window);
   if (ifr) { ifr.addEventListener("load", () => { try { hook(ifr.contentWindow); errHook(ifr.contentWindow, () => "app:" + cfg.id); } catch (e) {} }); try { if (ifr.contentWindow) hook(ifr.contentWindow); } catch (e) {} }
+  window.fhTouch = touch; // 👆 the app pages also report taps themselves (shared/day.js): Dec 25-29 the hub didn't hear clicks inside them
   touch();
   let mine = [], busy = Promise.resolve();
   const send = () => { const got = new Set(mine.map(r => r.id)), recs = spanPend().filter(r => r.kid === kid && r.app === cfg.id && !got.has(r.id)).concat(mine), n = pend, h = healed; if (!n && !recs.length) return; pend = 0; healed = 0;
     return Promise.resolve().then(() => spanSend(cfg.id, recs, n, h)).then(ids => { mine = mine.filter(r => !ids.has(r.id)); }, () => { pend += n; healed += h; }); }; // what failed goes again with the next save
-  const flush = () => { const spans = clk.take(); if (spans.length) { const rec = { id: me + Math.random().toString(36).slice(2), kid, app: cfg.id, at: Date.now(), spans }; mine.push(rec); spanStore(l => l.concat(rec)); }
+  const flush = all => { look(); const w = clk.take(), spans = w.length || front.news() || all === true ? w.concat(front.take(Date.now(), all === true)) : w; // a page nobody touches has nothing to send
+    if (spans.length) { const rec = { id: me + Math.random().toString(36).slice(2), kid, app: cfg.id, at: Date.now(), spans }; mine.push(rec); spanStore(l => l.concat(rec)); }
     return busy = Promise.race([busy.then(send).catch(() => {}), new Promise(r => setTimeout(r, 8000))]); }; // waits for a save already on its way, but never hangs
-  window.fhFlushTime = flush; // 🛡️ the server only pays app points that are backed by active time, so report time before each award
+  window.fhFlushTime = () => flush(); // 🛡️ the server only pays app points that are backed by active time, so report time before each award
+  const eye = setInterval(look, 500);
   const tick = setInterval(() => { check(); if (!document.hidden && Date.now() - last < 90000) pend += 5; }, 5000);
-  const fl = setInterval(flush, 60000);
-  const vis = () => { if (document.hidden) { clk.end(Date.now()); flush(); } else if (document.hasFocus()) clk.touch(Date.now()); }, front = () => { if (!document.hidden) clk.touch(Date.now()); }, bye = () => { clk.end(Date.now()); flush(); };
-  document.addEventListener("visibilitychange", vis); window.addEventListener("pagehide", bye); window.addEventListener("focus", front); // coming back to this window starts a stretch; only a real touch ends another window's
+  const fl = setInterval(() => flush(), 60000);
+  const vis = () => { look(); if (document.hidden) flush(); }, bye = () => { look(); clk.end(Date.now()); flush(true); };
+  document.addEventListener("visibilitychange", vis); window.addEventListener("pagehide", bye); window.addEventListener("focus", look); window.addEventListener("blur", look); // coming back to this window starts a stretch; only a real touch ends another window's
   spanRetry(cfg.id);
-  return () => { clearInterval(tick); clearInterval(fl); window.fhFlushTime = null; document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", bye); window.removeEventListener("focus", front); EV.forEach(e => { try { window.removeEventListener(e, touch, true); } catch (x) {} }); window.removeEventListener("scroll", poke, true); window.removeEventListener("fhprobe", probe); clk.end(Date.now()); flush(); if (ch) try { ch.close(); } catch (e) {} idleSetApp("hub"); };
+  return () => { clearInterval(eye); clearInterval(tick); clearInterval(fl); window.fhFlushTime = null; if (window.fhTouch === touch) window.fhTouch = null; document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", bye); window.removeEventListener("focus", look); window.removeEventListener("blur", look); EV.forEach(e => { try { window.removeEventListener(e, touch, true); } catch (x) {} }); window.removeEventListener("scroll", poke, true); window.removeEventListener("fhprobe", probe); look(); if (front.now() === "f") clk.end(Date.now()); flush(true); if (ch) try { ch.close(); } catch (e) {} idleSetApp("hub"); };
 }
 const APP_NAMES = { grammar: ["📐 Grammar Gym", "📐 语法健身房"], reading: ["📖 Daily Reading", "📖 每日阅读"], amc: ["🏆 AMC 8", "🏆 AMC 8"], quest: ["⚔️ Realm of Forces", "⚔️ 力之境"], review: ["🔁 Look Back", "🔁 回顾"], space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"] };
 function appSubjName(kid, id) {
@@ -3153,7 +3179,7 @@ function timePanel(kid) {
   const foot = `<tr style="border-top:2px solid var(--line)"><td style="padding:4px 6px;font-weight:700">${zh ? "合计" : "Total"}</td>${days.map(d => `<td style="text-align:center;font-weight:700;padding:4px 5px">${hm(tot(d))}</td>`).join("")}<td style="text-align:center;font-weight:800">${hm(days.reduce((s, d) => s + tot(d), 0))}</td></tr>`;
   return `<div class="goals"><h4>⏱️ ${zh ? "每天各科学习时间" : "Time by subject, per day"}</h4>
     ${apps.length ? `<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13.5px;width:100%"><tr>${th}</tr>${rows}${foot}</table></div>
-    <div class="meta" style="margin-top:4px">${zh ? "只计算真正在做的时间：操作间隔 2 分钟以内，或一道题想了 3 分钟以内再作答；同时开两个窗口只算一次。12/23 起用这个算法。" : "Counts time he was working: touches up to 2 minutes apart, or up to 3 minutes of thinking on a problem he then answers. Two windows open at once count once. Counted this way since 12/23."}${FC_KIDS.includes(kid) ? (zh ? " 击剑课的时间由家长添加。" : " Fencing class time is what a parent added.") : ""}</div>` : `<div class="meta">${zh ? "还没有记录。" : "No time recorded yet."}</div>`}${idlePanel(kid)}</div>`;
+    <div class="meta" style="margin-top:4px">${zh ? "只计算真正在做的时间：操作间隔 2 分钟以内，或一道题想了 3 分钟以内再作答；同时开两个窗口只算一次。离开页面或切到别的窗口就停表（12/30 起）。12/23 起用这个算法。" : "Counts time he was working: touches up to 2 minutes apart, or up to 3 minutes of thinking on a problem he then answers. Two windows open at once count once. The clock stops when he leaves the page or opens another window (since 12/30). Counted this way since 12/23."}${FC_KIDS.includes(kid) ? (zh ? " 击剑课的时间由家长添加。" : " Fencing class time is what a parent added.") : ""}</div>` : `<div class="meta">${zh ? "还没有记录。" : "No time recorded yet."}</div>`}${idlePanel(kid)}</div>`;
 }
 /* ---- 🔀 Game mix (Bobby 2026-11-21): don't spend all the time on one game. Once he has played 15+ min today,
    no single game may take more than 65% of today's game time; it rests until he plays his other games a bit. Kids only, not previews. ---- */
@@ -3247,6 +3273,7 @@ function playCoach(kid, fs) {
   const ov = document.createElement("div");
   ov.style.cssText = "position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:rgba(16,0,43,.92);color:#fff;text-align:center;padding:20px;font-family:inherit";
   fs.style.position = fs.style.position || "fixed"; fs.appendChild(ov);
+  ov.className = "coachov"; const inTimed = () => { try { return (fs.querySelector("iframe").contentWindow.fhTimed || 0) > Date.now(); } catch (e) { return false; } }; // ⏱️ a break waits until a timed set or test is over
   const warn = document.createElement("div");
   warn.style.cssText = "position:absolute;left:50%;top:56px;transform:translateX(-50%);z-index:4;display:none;background:#ffd166;color:#3b2400;font-weight:800;padding:8px 16px;border-radius:14px;box-shadow:0 6px 20px #0006";
   warn.textContent = zh ? "⏳ 还有1分钟就休息啦，先做完这一题！" : "⏳ Break in 1 minute — finish what you're doing!"; fs.appendChild(warn);
@@ -3259,13 +3286,13 @@ function playCoach(kid, fs) {
     times.forEach((sec, i) => callT.push(setTimeout(() => { coachChime(); if (L.call) setTimeout(() => gmSay(CALLS[i % CALLS.length]), 700); }, sec * 1000)));
     if (L.call) { coachWakeOn(); callT.push(setTimeout(coachWakeOff, 190000)); } else coachWakeOff(); };
   const showBreak = () => {
-    warn.style.display = "none"; ov.style.display = "flex"; const total = L.rest * 60000; let lastMove = -1; coachWakeOn();
+    warn.style.display = "none"; ov.style.display = "flex"; ov.classList.add("on"); const total = L.rest * 60000; let lastMove = -1; coachWakeOn();
     const draw = () => { const left = Math.max(0, st.breakUntil - Date.now()), sec = Math.ceil(left / 1000), mv = Math.floor((total - left) / 60000) % 8;
       if (left > 0) { if (mv !== lastMove || !ov.innerHTML) { lastMove = mv; }
         ov.innerHTML = `<div style="max-width:420px"><div style="font-size:64px">🧘</div><h2 style="margin:6px 0">${zh ? "休息时间！" : "Break time!"}</h2><div style="font-size:60px;font-weight:800;color:#ffd166">${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}</div><p style="font-size:22px;margin:10px 0"><b>${COACH_MOVES[zh ? "zh" : "en"][(mv + fhNow().getDate()) % 8]}</b></p><p style="opacity:.85">${zh ? `你已经玩了${L.play}分钟。让眼睛和身体休息一下，游戏会等你。` : `You played for ${L.play} minutes. Rest your eyes and move your body — your game will wait for you.`}</p></div>`; }
       else { clearInterval(bt); bt = null; st.sec = 0; st.breakUntil = 0; saveSt(); startCall();
         ov.innerHTML = `<div><div style="font-size:64px">✅</div><h2>${zh ? "休息好了！" : "Recharged!"}</h2><button style="font:inherit;font-weight:800;font-size:22px;padding:12px 26px;border:none;border-radius:16px;background:#ffd166;color:#3b2400;cursor:pointer">${zh ? "回到游戏 ▶" : "Back to the game ▶"}</button></div>`;
-        ov.querySelector("button").onclick = () => { stopCall(); ov.style.display = "none"; }; } };
+        ov.querySelector("button").onclick = () => { stopCall(); ov.style.display = "none"; ov.classList.remove("on"); }; } };
     draw(); clearInterval(bt); bt = setInterval(draw, 1000);
   };
   if (st.breakUntil > Date.now()) showBreak();
@@ -3273,6 +3300,7 @@ function playCoach(kid, fs) {
     if (document.hidden || ov.style.display === "flex") return;
     /* Bobby 2026-11-25: idle time doesn't count — only seconds with a touch/tap/key in the last 90 s; 5+ idle minutes count as a break. */
     const idleMs = Date.now() - IDLE.last; if (idleMs >= L.rest * 60000) { if (st.sec) { st.sec = 0; saveSt(); } return; } if (idleMs >= 90000) return;
+    if (st.sec >= L.play * 60 - 61 && inTimed()) return;
     st.sec++; st.last = Date.now();
     if (st.sec === L.play * 60 - 60) { warn.style.display = "block"; setTimeout(() => { warn.style.display = "none"; }, 8000); }
     if (st.sec >= L.play * 60) { st.breakUntil = Date.now() + L.rest * 60000; saveSt(); showBreak(); }
