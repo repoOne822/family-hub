@@ -122,6 +122,13 @@ Bobby, Dec 29 ("Build all three", for Eric and Ellis): on Dec 29 both boys passe
   Parents see on page, lost, total, missed and added on Kids at a glance ("AMC time and lost time"). To switch it off, set `ADD = 0`.
 - **Points:** nothing changed. The 20 points for AMC still need 45 minutes, so a short finished day can miss them.
 
+## Rules added after the Dec 29, 2026 audit (Bobby: "All three"; `tests/stay.mjs`, `tests/physwait.mjs`)
+
+- **A new problem after a mistake counts only if he stays on the page** (both boys, `stay` in `shared/fixit.js`, `STAY` in `amc/index.html`). Another tab, app or window for 2 s or more (the clock's own 2 s; trips straight from one to the next are one trip), copying, or closing or reloading the page: that problem is set aside and he gets another of the same kind. At most 3 for a mistake, missed and set aside together, and 1 each once 6 were used up in a list. Then the mistake stays open (`open: 1`), he goes on, and the idea comes back in a later set. A problem set aside is saved in `miss` (or as `twin` if it was the last one) with `void`: `left`, `copy` or `closed`. A clean right answer has `ok`, `at`, no `void` and no `h`, `w` or `c` in `sg`. A side panel that is only open is noted (`p`) but doesn't count. The hub's break waits and the screen stays awake meanwhile. Practice tests (`mock/`) and watched checks are unchanged.
+- **Eric's choices in Physics open after 10 s on screen** (`phWait` in `physics/app.js`): Endless, Practice, Challenge, checkpoint, unit test, quick quiz. Not typed worksheets, not the second try, not Realm of Forces.
+- **Ellis: Factors on Dec 30 and 31 too, from step 1** (`baAgain`, once, at 5 AM on Dec 30), and his later topics two days later (`BA_DAYS`).
+- A new version reaches open pages only when `app.js?v=` in `index.html` changes; change the `?v=` of the app frame in `app.js` with it.
+
 ## Double days (`tests/double.mjs`)
 - `TWICE` in `shared/day.js` lists the dates on which a boy has two rounds of work (Bobby, Dec 27 2026: "Double Ellis's work for today"). Only Ellis, only Dec 27, 2026. To add a day, add its date there and a second topic in `PL_ROUND2` (`amc/index.html`).
 - After round 1 (contest set, topic, review, fixes) round 2 opens with new problems; grammar and reading offer a second round when the first is done. The AMC goal and the Piste Duel lock are twice as long.

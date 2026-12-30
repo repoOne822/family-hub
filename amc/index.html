@@ -184,7 +184,7 @@ button{font:inherit;cursor:pointer}
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
 <script src="../mock/data.js?v=20261228st1"></script>
-<script src="../shared/fixit.js?v=20261229fx1"></script>
+<script src="../shared/fixit.js?v=20261230st1"></script>
 <script>
 (() => {
 const KID = ((new URLSearchParams(location.search).get("k")) || "eric").toLowerCase().replace(/[^a-z]/g, "") || "eric";
@@ -250,13 +250,13 @@ const awardFor = ev => {
 const SIGNS = (() => { const iv = [], hits = []; let from = 0, kind = "", wide = 0, outer = 0, dpr = 0, had = false; const top = (() => { try { return window.top.document ? window.top : window; } catch (e) { return window; } })();
   const squeezed = () => { try { const i = top.innerWidth, o = top.outerWidth, d = top.devicePixelRatio; if (o !== outer || d !== dpr) { outer = o; dpr = d; wide = i; return false; } if (i > wide) wide = i; return wide - i >= 200; } catch (e) { return false; } };
   const now = () => { if (document.hidden) return "h"; const p = squeezed(); try { if (top.document.hasFocus()) had = true; else if (had) return "w"; /* a browser that never says it has focus isn't "away" */ } catch (e) { return ""; } return p ? "p" : ""; };
-  const tick = () => { const k = now(), t = Date.now(); if (k === kind) return k; if (kind && t - from >= 2000) { iv.push([kind, from, t]); if (iv.length > 300) iv.shift(); } kind = k; from = t; return k; };
+  let trip = []; /* one time away, also when it goes from another window to out of sight: 2 s or more in all counts, like the hub's clock */ const gone = k => k === "h" || k === "w", put = z => { iv.push(z); if (iv.length > 300) iv.shift(); }; const tick = () => { const k = now(), t = Date.now(); if (k === kind) return k; if (gone(kind)) { trip.push([kind, from, t]); if (!gone(k)) { if (t - trip[0][1] >= 2000) trip.forEach(put); trip = []; } } else if (kind && t - from >= 2000) put([kind, from, t]); kind = k; from = t; return k; };
   const hit = k => { hits.push([k, Date.now()]); if (hits.length > 300) hits.shift(); };
   if (!new URLSearchParams(location.search).get("p")) { setInterval(tick, 500); addEventListener("visibilitychange", tick); addEventListener("copy", () => hit("c")); addEventListener("cut", () => hit("c")); addEventListener("contextmenu", () => hit("r")); }
   // end: the clock ran out while he was away, so that trip has no length yet and is taken as a break
-  const take = (a, b, end) => { tick(); const o = {}, all = kind ? iv.concat([[kind, from, Date.now()]]) : iv, away = all.filter(z => z[0] !== "p"), long = new Set(); // long = trips of 10 min or more, windows one after the other joined
+  const take = (a, b, end) => { tick(); const o = {}, n0 = Date.now(), live = kind ? trip.concat([[kind, from, n0]]) : [], all = live.length && n0 - live[0][1] >= 2000 ? iv.concat(live) : iv, away = all.filter(z => z[0] !== "p"), long = new Set(); // long = trips of 10 min or more, windows one after the other joined
     for (let i = 0; i < away.length;) { let j = i; while (j + 1 < away.length && away[j + 1][1] - away[j][2] <= 2000) j++; if (away[j][2] - away[i][1] >= 600000 || (end && (kind === "h" || kind === "w") && j === away.length - 1)) for (let q = i; q <= j; q++) long.add(away[q]); i = j + 1; }
-    for (const z of all) { const [k, x, y] = z; const d = Math.min(y, b) - Math.max(x, a); if (y - x >= 2000 && d >= 500) { o[k] = (o[k] || 0) + Math.round(d / 1000); if (k !== "p") o.b = (o.b || 0) + (long.has(z) ? Math.round(d / 1000) : 0); } } // b: how much of h and w was long trips, so a lunch isn't lost time (shared/amcday.js)
+    for (const z of all) { const [k, x, y] = z; const d = Math.min(y, b) - Math.max(x, a); if (d >= 500) { o[k] = (o[k] || 0) + Math.round(d / 1000); if (k !== "p") o.b = (o.b || 0) + (long.has(z) ? Math.round(d / 1000) : 0); } } // b: how much of h and w was long trips, so a lunch isn't lost time (shared/amcday.js)
     for (const [k, x] of hits) if (x > a && x <= b) o[k] = (o[k] || 0) + 1; return Object.keys(o).length ? o : null; };
   return { take, away: () => { const k = tick(); return k === "h" || k === "w"; }, off: (a, b) => { const g = take(a, b) || {}; return (g.h || 0) + (g.w || 0); } }; })();
 const track = ev => { if (ev.q && "ok" in ev && !ev.sg && !["sprint", "daily", "weekly"].includes(ev.m) && !PARENT) { const g = SIGNS.take(ev.t0 || ev.ts - (ev.total || ev.s || 0) * 1000, ev.ts); if (g) ev.sg = g; } delete ev.t0; P.events.push(ev); if (P.events.length > 1500) P.events = P.events.slice(-1500); awardFor(ev); };
@@ -509,7 +509,7 @@ function calendar() {
 }
 
 function home() {
-  if (dayOver()) { today = fhDay(); thisWeek = weekNow(); }
+  if (dayOver()) { today = fhDay(); thisWeek = weekNow(); baAgain(); }
   if (takeNewVersion()) return;
   RND = roundNow(); // ✌️ on a double day, round 2 opens once round 1 (set, topic, review, fixes) is done
   if (!PARENT && P.fixq && !P.fixq.done) return fixPending(); // 🔧 a test's misses get fixed before anything else
@@ -1306,8 +1306,9 @@ const ctWeek = () => Math.max(0, Math.floor((new Date(today + "T12:00:00") - new
 const ctLevels = () => { const w = ctWeek(); return [Math.min(5, 3 + w), Math.min(5, 4 + w)]; };
 const ctUnlock = (i, s = P.sprint[dk()]) => s && s.base ? 20000 : s && s.hard && s.items[i] ? ({ 3: 20000, 4: 30000 })[s.items[i].lv] || 45000 : KID === "ellis" && i >= 5 ? 45000 : 20000; // sets from before Dec 27 keep the old rule
 const CT_AGAIN = 5; // new problems of the same kind after his fixes, at most this many a day
-const MUST = KID === "ellis" && !PARENT ? { tries: 3, budget: 6, last: today >= CT_TO } : null; // 🔒 Bobby 2026-12-29 ("All three"): Ellis's mistake closes only when he gets a new problem of the same kind right (shared/fixit.js)
-const ctGot = f => f.open ? false : f.twin && f.twin.you != null ? !!f.twin.ok : !!f.found; // has he got the idea of a problem he missed?
+const MUST = KID === "ellis" && !PARENT ? { tries: 3, budget: 6, get last() { return today >= CT_TO; } } : null; // 🔒 Bobby 2026-12-29 ("All three"): Ellis's mistake closes only when he gets a new problem of the same kind right (shared/fixit.js)
+const STAY = PARENT ? null : { take: SIGNS.take, away: SIGNS.away, get last() { return today >= CT_TO; } }; // 👀 Bobby 2026-12-29 ("All three"), both boys: the new problem after a mistake counts only if he stays on the page (shared/fixit.js: stay)
+const ctGot = f => f.open || (f.twin || {}).void ? false : f.twin && f.twin.you != null ? !!f.twin.ok : !!f.found; // has he got the idea of a problem he missed?
 const ctDue = () => { const due = []; Object.keys(P.sprint).filter(d => d < dk()).sort().forEach(d => { const s = P.sprint[d]; (s.items || []).forEach((p, i) => { if (!p.tid) return; const f = (s.fix || {})[String(i)], k = due.indexOf(p.tid);
   if (f && f.done && !ctGot(f)) { if (k < 0) due.push(p.tid); } else if (k >= 0 && ((f && f.done) || (s.done && s.ans[i] === p.a))) due.splice(k, 1); }); }); return due; };
 const ctPast = () => { const n = {}; Object.values(P.sprint).forEach(s => { (s.items || []).forEach(p => { if (p.tid) n[p.tid] = (n[p.tid] || 0) + 1; }); }); return n; };
@@ -1344,7 +1345,9 @@ function ctBuildOld() { // only if the contest kinds can't fill a set
   }
   return items;
 }
-const ctTwins = s => Object.values(s.fix || {}).flatMap(f => (f.miss || []).concat(f.twin || [])).filter(t => t && t.you != null), ctOpen = s => Object.values(s.fix || {}).filter(f => f.open).length; // open = not closed yet (Ellis)
+const ctTwins = s => Object.values(s.fix || {}).flatMap(f => (f.miss || []).concat(f.twin || [])).filter(t => t && t.you != null), ctOpen = s => Object.values(s.fix || {}).filter(f => f.open).length, // open = not closed yet
+  ctVoid = s => Object.values(s.fix || {}).flatMap(f => (f.miss || []).concat(f.twin || [])).filter(t => t && t.void).length, // new problems that didn't count: he left the page, copied or closed it
+  ctVoidTxt = s => ctVoid(s) ? `; ${ctVoid(s)} new problem${ctVoid(s) === 1 ? "" : "s"} didn't count (page left, closed or copied)` : "";
 const ctBand = (s, p) => baTid(p.tid) ? `step ${p.lv} of 5: ${(GYM.basics.BY[p.tid] || {}).name || ""}` : s.hard ? ({ 3: "like #8–12", 4: "like #13–18", 5: "like #19–25" })[p.lv] || "" : `L${p.lv}`; // where the problem would sit in a real AMC 8
 const ctMMSS = ms => { ms = Math.max(0, ms); const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const ctFixItems = s => s.items.map((p, i) => ({ p, i })).filter(({ p, i }) => s.ans[i] != null ? s.ans[i] !== p.a : (s.view[i] || 0) >= ctUnlock(i, s))
@@ -1377,7 +1380,7 @@ function sprintScreen() {
     if (!s.fixDone && fx.length) {
       setCtx({ screen: "fix mistakes", test: true });
       app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1><span class="pill">${s.score} / ${s.of}</span></div><p class="sub">You got ${s.score} of ${s.of} in ${ctMMSS(s.used)}. Work out each miss yourself: one hint, never the answer. ${MUST ? "Then get a new problem like it right to close it. " : s.hard || s.base ? "Then use the same idea on a new problem. " : ""}AMC opens when every one is done.</p><div id="fixBox"></div>`;
-      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.hard || s.base ? it => ctTwin(s, it) : null, must: s.hard || s.base ? MUST : null, example: it => exOf(((s.lad || s.rev ? plItems(s) : s.items)[+it.key] || {}).tid || it.q, () => ctNew(s, it)), done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); stillSet(s, s.items); save(); sprintScreen(); } });
+      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, stay: STAY, again: s.hard || s.base ? it => ctTwin(s, it) : null, must: s.hard || s.base ? MUST : null, example: it => exOf(((s.lad || s.rev ? plItems(s) : s.items)[+it.key] || {}).tid || it.q, () => ctNew(s, it)), done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); stillSet(s, s.items); save(); sprintScreen(); } });
       return;
     }
     app.innerHTML = `<div class="top"><h1>🏁 Contest set done</h1><span class="pill">${s.score} / ${s.of}</span></div><div class="card"><p>Time: ${ctMMSS(s.used)} of ${CT_MIN}:00${s.reason === "time" ? " (time ran out)" : ""}.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.${ctTwins(s).length ? ` New problems with the same idea: ${ctTwins(s).filter(t => t.ok).length} of ${ctTwins(s).length} right.` : ""}${ctOpen(s) ? ` ${ctOpen(s)} still open${today >= CT_TO ? "" : `: ${ctOpen(s) === 1 ? "that idea comes" : "those ideas come"} back another day`}.` : ""}` : " Every one right! 🎉"}</p>
@@ -1451,7 +1454,7 @@ function fqNew(it) { // a new problem like one he missed in an exam or a checkpo
 function fixPending() {
   const f = P.fixq; setCtx({ screen: "fix mistakes", test: true }); window.scrollTo(0, 0);
   app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1></div><p class="sub">${esc(f.label)}: work out each miss yourself. ${MUST ? "A mistake closes when you get a new problem like it right." : "One hint, never the answer."} Your lessons open when every one is done.</p><div id="fixBox"></div>`;
-  const all = f.items.concat(f.back || []); window.FixIt.run(document.getElementById("fixBox"), all, f.store, { save, real: KID === "eric", again: MUST ? it => asTwin(fqNew(it)) : null, must: MUST, example: it => exOf(it.k || it.q, () => fqNew(it)), signs: MUST ? SIGNS.take : null, done: () => { f.done = true; f.doneAt = Date.now(); P.fixLog = (P.fixLog || []).concat([{ kind: f.kind, label: f.label, d: f.d, items: f.items.map(x => ({ q: qKey(x.q), you: x.you })), store: f.store }]).slice(-30);
+  const all = f.items.concat(f.back || []); window.FixIt.run(document.getElementById("fixBox"), all, f.store, { save, real: KID === "eric", again: MUST ? it => asTwin(fqNew(it)) : null, must: MUST, example: it => exOf(it.k || it.q, () => fqNew(it)), signs: MUST ? SIGNS.take : null, stay: MUST ? STAY : null, done: () => { f.done = true; f.doneAt = Date.now(); P.fixLog = (P.fixLog || []).concat([{ kind: f.kind, label: f.label, d: f.d, items: f.items.map(x => ({ q: qKey(x.q), you: x.you })), store: f.store }]).slice(-30);
     if (MUST) stillAdd(all.filter(x => (f.store[x.key] || {}).open));
     P.fixq = null; save(); home(); } });
 }
@@ -1462,7 +1465,7 @@ function contestFocusHtml() {
 function contestParentHtml() {
   const days = Object.keys(P.sprint || {}).sort().slice(-14).reverse(); if (!days.length) return `<p class="sub">No contest sets yet.</p>`;
   return `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Score</th><th align="left">Time</th><th align="left">Screen away</th><th align="left">Fixes</th></tr>${days.map(d => { const s = P.sprint[d], fx = s.done ? ctFixItems(s) : [], fv = Object.values(s.fix || {});
-    return `<tr><td>${dLabel(d)}</td><td>${s.done ? `${s.score}/${s.of}` : "in progress"}</td><td>${s.done ? ctMMSS(s.used) : "—"}</td><td>${ctMMSS(s.away || 0)}</td><td>${s.done ? (fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found${ctTwins(s).length ? `; same idea on a new problem ${ctTwins(s).filter(t => t.ok).length}/${ctTwins(s).length}` : ""}${ctOpen(s) ? `; ${ctOpen(s)} left open that day` : ""}` : "none needed") : ""}</td></tr>`; }).join("")}</table>
+    return `<tr><td>${dLabel(d)}</td><td>${s.done ? `${s.score}/${s.of}` : "in progress"}</td><td>${s.done ? ctMMSS(s.used) : "—"}</td><td>${ctMMSS(s.away || 0)}</td><td>${s.done ? (fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found${ctTwins(s).length ? `; same idea on a new problem ${ctTwins(s).filter(t => t.ok).length}/${ctTwins(s).length}` : ""}${ctVoidTxt(s)}${ctOpen(s) ? `; ${ctOpen(s)} left open that day` : ""}` : "none needed") : ""}</td></tr>`; }).join("")}</table>
     ${(() => { const s = P.sprint[days[0]]; return s && s.done ? `<details><summary>${dLabel(days[0])}: every problem, his answer, the key and his fix</summary>${s.items.map((p, i) => { const f = (s.fix || {})[String(i)]; return `<div style="border-top:1px dashed #ccc;padding:6px 0"><b>${i + 1}.</b> ${esc(p.q)}<br><span class="sub">${esc(topicName(p.topic))} · ${ctBand(s, p)}${p.back ? " · idea back from an earlier set" : ""} · ${Math.round((s.view[i] || 0) / 1000)} s${s.capped[i] ? " · moved on at 3 min" : ""} · his: ${s.ans[i] == null ? "blank" : LET[s.ans[i]]} · key: ${LET[p.a]}${f ? ` · fix: ${esc(f.reason || "")}${f.done ? (f.found ? " → found it: “" + esc(f.note || "") + "”" : " → not found") : ""}` : ""}${f && f.twin ? `<br>💡 ${esc(f.twin.idea)}` : ""}${f ? (f.miss || []).concat(f.twin || []).filter(t => t.you != null).map(t => `<br>New problem, same idea: ${esc(t.q)} · his: ${LET[t.you]} · key: ${LET[t.a]} · ${t.s || 0} s ${t.ok ? "✓" : "✗"}`).join("") + (f.open || (f.done && f.twin && f.twin.ok === false) ? " (comes back in a later set)" : "") : ""}</span></div>`; }).join("")}</details>` : ""; })()}${stillOn().length ? `<p class="sub">🔧 Still open from exams and checkpoints: ${stillOn().length}. They come back with the fixes of his next tests and close when he gets a new problem like it right.</p>` : ""}`;
 }
 
@@ -1490,10 +1493,17 @@ const BA_DAYS = {
   eric: { "2026-12-28": ["factors"], "2026-12-29": ["factors"], "2026-12-30": ["counting"], "2026-12-31": ["counting"], "2027-01-01": ["triangles"], "2027-01-02": ["triangles"], "2027-01-03": ["parity"],
     "2027-01-05": ["parity"], "2027-01-06": ["volumes"], "2027-01-07": ["volumes"], "2027-01-08": ["circles"], "2027-01-09": ["circles"], "2027-01-10": ["ratios"],
     "2027-01-12": ["sequences"], "2027-01-13": ["factors"], "2027-01-14": ["counting"], "2027-01-15": ["triangles"], "2027-01-16": ["parity"], "2027-01-17": ["polygons"], "2027-01-19": ["@w0"], "2027-01-20": ["@w1"], "2027-01-21": ["@mix"] },
-  ellis: { "2026-12-28": ["factors"], "2026-12-29": ["factors"], "2026-12-30": ["counting"], "2026-12-31": ["counting"], "2027-01-01": ["ratios"], "2027-01-02": ["ratios"], "2027-01-03": ["equations"],
-    "2027-01-05": ["triangles"], "2027-01-06": ["triangles"], "2027-01-07": ["parity"], "2027-01-08": ["parity"], "2027-01-09": ["volumes"], "2027-01-10": ["volumes"],
-    "2027-01-12": ["sequences"], "2027-01-13": ["stats"], "2027-01-14": ["probability"], "2027-01-15": ["polygons"], "2027-01-16": ["factors"], "2027-01-17": ["counting"], "2027-01-19": ["@w0"], "2027-01-20": ["@w1"], "2027-01-21": ["@mix"] } };
+  // Bobby 2026-12-29 ("All three"; that day he got 3 of 12 on Factors, 1 of 6 on step 1): two more days on Factors before Counting, and every later topic two days later.
+  // The second turn of Factors (Jan 16) and Counting (Jan 17) made room; both still come back on Jan 19 and 20 (@w0, @w1). Nothing else is dropped.
+  ellis: { "2026-12-28": ["factors"], "2026-12-29": ["factors"], "2026-12-30": ["factors"], "2026-12-31": ["factors"], "2027-01-01": ["counting"], "2027-01-02": ["counting"], "2027-01-03": ["ratios"],
+    "2027-01-05": ["ratios"], "2027-01-06": ["equations"], "2027-01-07": ["triangles"], "2027-01-08": ["triangles"], "2027-01-09": ["parity"], "2027-01-10": ["parity"],
+    "2027-01-12": ["volumes"], "2027-01-13": ["volumes"], "2027-01-14": ["sequences"], "2027-01-15": ["stats"], "2027-01-16": ["probability"], "2027-01-17": ["polygons"], "2027-01-19": ["@w0"], "2027-01-20": ["@w1"], "2027-01-21": ["@mix"] } };
 P.base = P.base || {};
+// 🧱 Ellis starts Factors again from step 1 on Dec 30 (the page had taken him down to 1 on Dec 29, but at most one saved step a day goes back, so 2 was saved). Once:
+// "at" is that morning at 5 AM, so whatever he does after it, on either device, is newer and stays.
+const BA_AGAIN = ({ ellis: { factors: Date.parse("2026-12-30T13:00:00Z") } })[KID] || {};
+function baAgain() { if (!PARENT) Object.keys(BA_AGAIN).forEach(id => { const o = P.base[id]; if (Date.now() >= BA_AGAIN[id] && (!o || (o.at || 0) < BA_AGAIN[id])) P.base[id] = { ...(o || {}), st: 1, run: 0, last: [], at: BA_AGAIN[id] }; }); }
+baAgain();
 function baOn(d = today) { return !!B5 && CT_KIDS.includes(KID) && d >= BA_FROM && d <= CT_TO; }
 function baTid(tid) { return !!(B5 && B5.BY[tid]); }
 function baHas(id) { return !!B5 && B5.TOPICS.includes(id) && !BA.open.includes(id); }
@@ -1623,6 +1633,7 @@ let plTimer = null;
 function planScreen() {
   const day = plDay(); if (!day) return home();
   save(); let s = P.plan[dk()]; if (s && baOn() && !s.base && !s.read && !s.rev && baHas(day.topics[0])) s = null; // 🧱 opened before this version and not begun: today's topic starts from the basics
+  if (s && s.base && s.lad && !s.lad.items.length && !s.ladDone && !s.rev && !dayOver() && day.topics.length && s.topics.join() !== day.topics.join()) s = null; // 📅 today's topic changed and no problem was made yet: the new topic
   if (dayOver() && !(s && (s.read || s.rev))) return home(); // 🌅 not begun yet and it is a new day: today's plan instead
   if (!s) { s = P.plan[dk()] = { kind: day.kind, topics: day.topics, start: Date.now(), ladDone: !day.topics.length, revDone: false, fix: {}, fixDone: false };
     if (baOn() && (!day.topics.length || baHas(day.topics[0]))) { s.base = 1; if (day.topics.length) { const id = day.topics[0], lv = Math.max(1, baStep(id) - (P.base[id] ? 1 : 0)); s.read = Date.now(); s.lad = { items: [], lv, streak: 0, top: lv }; } } // 🧱 one step back to warm up on a topic he has worked on before
@@ -1643,7 +1654,7 @@ function planScreen() {
   if (!s.fixDone && fx.length) {
     setCtx({ screen: "fix mistakes", test: true });
     app.innerHTML = `${head}<h2>🔧 Fix your mistakes</h2><p class="sub">Work out each miss from today's plan yourself: ${MUST ? "a mistake closes when you get a new problem like it right." : "one hint, never the answer."} AMC opens when every one is done.</p><div id="fixBox"></div>`;
-    window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.base ? it => ctTwin(s, it) : null, must: s.base ? MUST : null, example: it => exOf(((s.lad || s.rev ? plItems(s) : s.items)[+it.key] || {}).tid || it.q, () => ctNew(s, it)), done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); stillSet(s, plItems(s)); save(); planScreen(); } });
+    window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, stay: STAY, again: s.base ? it => ctTwin(s, it) : null, must: s.base ? MUST : null, example: it => exOf(((s.lad || s.rev ? plItems(s) : s.items)[+it.key] || {}).tid || it.q, () => ctNew(s, it)), done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); stillSet(s, plItems(s)); save(); planScreen(); } });
     return;
   }
   if (!s.fixDone) { s.fixDone = true; save(); }
@@ -1705,7 +1716,7 @@ function planParentHtml() {
   const next = Object.keys(PLT()).filter(d => d >= today).slice(0, 3).map(d => { const x = plDay(d); return `${d}: ${x ? (x.kind === "mix" ? "mixed review" : x.topics.map(t => esc(topicName(t))).join(" + ")) : ""}`; }).join(" · ");
   const rows = days.map(d => { const s = P.plan[d], L = s.lad || { items: [] }, R = s.rev || { items: [] }, fx = plFixItems(s), fv = Object.values(s.fix || {});
     const avg = a => a.length ? Math.round(a.reduce((x, p) => x + (p.view || 0), 0) / a.length / 1000) + " s" : "—";
-    return `<tr><td>${dLabel(d)}</td><td>${s.kind === "trip" ? "trip day" : s.kind === "mix" ? "mixed" : s.topics.map(t => esc(topicName(t))).join(" + ")}</td><td>${L.items.length ? `${L.items.filter(p => p.you === p.a).length}/${L.items.length} · top ${s.base ? "step " : "L"}${L.top} · ${avg(L.items)}` : "—"}</td><td>${R.items.length ? `${R.items.filter(p => p.you === p.a).length}/${R.items.length}` : "—"}</td><td>${fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found${ctTwins(s).length ? `; same idea on a new problem ${ctTwins(s).filter(t => t.ok).length}/${ctTwins(s).length}` : ""}${ctOpen(s) ? `; ${ctOpen(s)} left open that day` : ""}` : s.revDone ? "none needed" : ""}</td></tr>`; }).join("");
+    return `<tr><td>${dLabel(d)}</td><td>${s.kind === "trip" ? "trip day" : s.kind === "mix" ? "mixed" : s.topics.map(t => esc(topicName(t))).join(" + ")}</td><td>${L.items.length ? `${L.items.filter(p => p.you === p.a).length}/${L.items.length} · top ${s.base ? "step " : "L"}${L.top} · ${avg(L.items)}` : "—"}</td><td>${R.items.length ? `${R.items.filter(p => p.you === p.a).length}/${R.items.length}` : "—"}</td><td>${fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found${ctTwins(s).length ? `; same idea on a new problem ${ctTwins(s).filter(t => t.ok).length}/${ctTwins(s).length}` : ""}${ctVoidTxt(s)}${ctOpen(s) ? `; ${ctOpen(s)} left open that day` : ""}` : s.revDone ? "none needed" : ""}</td></tr>`; }).join("");
   return `<p class="sub">Next: ${next || "contest day"}. Test days (Jan 4, 11, 18) have no plan; Jan 22 is the contest set only.</p>${rows ? `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Topic</th><th align="left">Climb (right · top level · avg time)</th><th align="left">Review</th><th align="left">Fixes</th></tr>${rows}</table>` : `<p class="sub">No plan days yet. The first is Dec 24.</p>`}`;
 }
 
