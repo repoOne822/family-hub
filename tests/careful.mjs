@@ -37,6 +37,7 @@ const DAY = "2026-12-30", OLD = "2026-12-29", ev = (i, o) => ({ ts: 1e6 + i * 10
 // ---------- in the AMC app ----------
 const IDS = ["factors", "parity", "bases", "sequences", "ratios", "equations", "venn", "triangles", "polygons", "circles", "volumes", "stats", "counting", "probability"];
 const done = d => ({ sprint: { [d]: { start: 1, items: [], ans: {}, view: {}, done: true, fixDone: true, score: 0, of: 0, used: 0 } }, plan: { [d]: { kind: "topic", topics: [], base: 1, ladDone: true, revDone: true, fixDone: true, lad: { items: [], top: 3 }, rev: { items: [] }, fix: {} } },
+  base: { factors: { st: 3, at: 1 } }, /* three kinds in the gym: on step 1 there is one, and three misses pause it */
   cp: Object.fromEntries(IDS.map(id => [id, { passed: "2026-12-10", score: 8, of: 10, tries: [] }])), lessons: Object.fromEntries(IDS.map(id => [id, { read: 3 }])), scratch: Object.fromEntries(IDS.map(id => [id, true])), method: { sumdiff: { done: "2026-12-25", tries: [] }, primes: { done: DAY, tries: [] } } });
 async function open(kid, P, { d = DAY, first = { grammar: true, reading: true }, q = "" } = {}) {
   const errors = [], went = [], vc = new VirtualConsole(); vc.on("jsdomError", e => { if (!/Could not load|not implemented|Failed to fetch|speechSynthesis|AudioContext|navigation/i.test(String(e.message))) errors.push(String(e.message)); });

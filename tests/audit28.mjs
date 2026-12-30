@@ -3,6 +3,7 @@
 //    problems (or one each, once 6 were missed in a list) it stays open, he can go on, and the idea comes back. No answer is ever shown.
 // 2. Every topic ("Slow all his topics"): a step opens after 4 right in his last 5; 3 misses in his last 5 go one step back. In the gym too. 3. A short lesson on prime numbers.
 // Eric's page is as before.
+import "../shared/amcday.js"; // the hub's merge asks it
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
