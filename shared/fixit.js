@@ -14,6 +14,13 @@
 //      problem, so it is no answer key). After `tries` missed new problems, or one each once `budget` were missed in this list, the mistake stays OPEN (open: 1): he can
 //      go on, so his hub never locks for good, and the app brings the idea back another day. An item with back: 1 is such an idea: it starts at the new problem.
 //      Saved: miss = the new problems he missed before the last one, exq = the examples he was shown, open = 1 while it is not closed.
+// stay: { take(from, to), away(), last } (both boys, Bobby 2026-12-29 "All three", the Dec 29 audit: on 6 of Eric's 7 right new problems the page had been hidden and the problem copied): the new
+//      problem counts only if he stays on the page until he answers. Another tab, app or window for 2 s or more (the same 2 s as the hub's clock; typing in a side panel counts too), copying from
+//      the page, or closing or reloading it: he gets another new problem of the same kind instead, with a plain line saying why. No answer is taken from the one he left.
+//      Never a loop: a problem he left counts toward the same limits as a missed one (must above, or 3 for a mistake and 1 each once 6 were used up in this list). After that the mistake stays
+//      OPEN, he goes on, and the idea comes back another day. last: nothing comes back after the last day of the plan.
+//      Saved: the problem he left goes to miss with void: "left" | "copy" | "closed" (no you, no ok); if it was the last one allowed, it stays as twin, also with void. sg as always.
+//      A problem shown under this rule has at (when it was first shown) and pg (which page load showed it). A right answer with at and no void was done without leaving.
 // real: true (Eric, Bobby 2026-12-28 "All four"): the sentence in step 3 needs real words, checked by realWords() below, the same rule as his wins.
 // and store is a plain object kept in the app's save ({ [key]: { reason, tries, tried: [], found, note, done } }). With real: nbad = how often a sentence came back, nlast = the last one that did.
 (function () {
@@ -33,12 +40,19 @@
     // at least 5 words, 4 of them different, 2 everyday words (a quarter of a long one), and at most one in five that can't be a word (typos are fine)
     return n + Math.floor(cjk.length / 2) >= 5 && seen.size + cjk.length >= 4 && (known.size >= 2 || cjk.length >= 4) && known.size * 4 >= Math.min(n, 24) - cjk.length && bad * 5 <= n;
   }
+  const PAGE = Math.random().toString(36).slice(2, 8); // this page load: a new problem shown by an earlier one was left when that page closed
   const realMsg = zh => zh ? "用真正的词写一句话：下次你会怎么做？拼错没关系，乱打的字母不行。" : "Write it in real words: what will you do differently next time? Typos are fine, random letters aren't.";
   function run(el, items, store, o) {
-    o = o || {}; const zh = !!o.zh, L = (en, z) => zh ? z : en, WAIT = o.wait == null ? (window.__FIXWAIT != null ? window.__FIXWAIT : 30000) : o.wait, save = o.save || (() => {}), done = o.done || (() => {}), again = o.again || (() => null), must = o.must || null, example = o.example || (() => null);
+    o = o || {}; const zh = !!o.zh, L = (en, z) => zh ? z : en, WAIT = o.wait == null ? (window.__FIXWAIT != null ? window.__FIXWAIT : 30000) : o.wait, save = o.save || (() => {}), done = o.done || (() => {}), again = o.again || (() => null), must = o.must || null, example = o.example || (() => null), stay = o.stay || null, LIM = must || { tries: 3, budget: 6, last: stay && stay.last };
     let timer = null;
-    const missed = () => Object.values(store).reduce((n, x) => n + ((x && x.miss) || []).length + (x && x.twin && x.twin.ok === false ? 1 : 0), 0); // new problems missed in this list
-    const more = st => !!must && (st.miss || []).length + 1 < must.tries && missed() < must.budget; // may he try another new one after this miss?
+    const missed = () => Object.values(store).reduce((n, x) => n + ((x && x.miss) || []).length + (x && x.twin && (x.twin.ok === false || x.twin.void) ? 1 : 0), 0); // new problems missed or left in this list
+    const room = st => (st.miss || []).length + 1 < LIM.tries && missed() < LIM.budget, more = st => !!must && room(st); // may he try another new one after this one? (more: after a miss, Ellis only)
+    // 👀 did he leave this new problem? sg = what the page noticed (seconds away, in a window, beside an open side panel, copies)
+    const leftIt = (t, sg) => !stay || !sg ? "" : sg.c ? "copy" : sg.h || sg.w ? "left" : ""; // a side panel that is only open (p) is noted, not counted: it can be a reading list he never touched
+    const leave = (st, it, why, sg) => { const t = st.twin; t.void = why; if (t.pg === PAGE && t.at) t.s = Math.round((Date.now() - t.at) / 1000); if (sg) t.sg = sg; clearInterval(timer); // he gets another one, or the mistake stays open
+      if (room(st)) { st.twin = null; const n = again(it); if (n) { (st.miss = st.miss || []).push(t); st.twin = n; } else st.twin = t; } save(); next(); };
+    const WHY = { copy: ["The problem was copied, so that one doesn't count.", "题目被复制了，所以那道不算。"], left: ["The page was left before the answer, so that one doesn't count.", "回答之前离开了页面，所以那道不算。"], closed: ["The page was closed or reloaded before the answer, so that one doesn't count.", "回答之前页面关闭或重新加载了，所以那道不算。"] };
+    const back = () => LIM.last ? L("Go over it with Mom or Dad.", "和爸爸妈妈一起看一看。") : L("The idea comes back another day with new numbers.", "以后会用新的数字再出现。");
     const show = (st, it) => { const x = must && example(it); if (x && x.steps && x.steps.length) { st.ex = x; (st.exq = st.exq || []).push(x.q); } };
     const left = () => items.filter(it => !(store[it.key] && store[it.key].done));
     function next() {
@@ -58,7 +72,7 @@
         el.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { st.reason = b.dataset.r; st.reasonAt = Date.now(); save(); next(); });
         return;
       }
-      const finish = () => { if (o.again && !st.learn) { st.learn = 1; st.twin = again(it) || null; if (st.twin) { save(); return next(); } } if (must && !(st.twin && st.twin.ok)) st.open = 1; st.done = true; st.doneAt = Date.now(); save(); next(); };
+      const finish = () => { if (o.again && !st.learn) { st.learn = 1; st.twin = again(it) || null; if (st.twin) { save(); return next(); } } if ((must && !(st.twin && st.twin.ok)) || (st.twin && st.twin.void)) st.open = 1; st.done = true; st.doneAt = Date.now(); save(); next(); };
       if (st.ex) { // 📖 one like it, solved all the way through, before the next try
         const x = st.ex, t0 = Date.now(), need = Math.round(WAIT * 2 / 3);
         el.innerHTML = `${cnt}<p><b>${L("Not yet. First, watch one like it get solved. It's a different problem, so look at HOW it's done.", "还不对。先看一道同类题怎么解。题目不同，注意看方法。")}</b></p><p class="q" style="white-space:pre-line">${esc(x.q)}</p><ol class="fixex">${x.steps.map(y => `<li>${esc(y)}</li>`).join("")}</ol>${x.trap ? `<div class="fixhint">⚠️ ${esc(x.trap)}</div>` : ""}
@@ -70,17 +84,22 @@
       if (st.learn && st.twin) { // 💡 the big idea, then a new problem of the same kind
         const t = st.twin, opt = open => `<div class="fixch">${t.c.map((c, j) => `<button class="fixopt" data-j="${j}" ${open ? "" : "disabled"}><b>${LET[j]}</b> <span>${esc(c)}</span></button>`).join("")}</div>`,
           top = `${cnt}<div class="fixhint fixidea">💡 <b>${L("The big idea", "关键想法")}:</b> ${esc(t.idea)}</div>`;
+        if (stay && !t.void && t.you == null && t.at && t.pg !== PAGE) return leave(st, it, "closed"); // shown on an earlier page load and never answered
+        if (t.void && t.you == null) { // the last one allowed, and he left it too
+          el.innerHTML = `${top}<div class="fixno">${L(WHY[t.void] ? WHY[t.void][0] : "", WHY[t.void] ? WHY[t.void][1] : "")} ${L("This mistake stays open for now.", "这道错题先留着。")} ${back()}</div><button class="btn go" id="fixNext">${L("Next →", "下一题 →")}</button></div>`;
+          el.querySelector("#fixNext").onclick = finish; return; }
         if (t.you != null) {
           const go = !t.ok && more(st);
           if (must) el.innerHTML = `${top}<div class="${t.ok ? "fixok" : "fixno"}">${t.ok ? L("✅ Yes! You used the idea on a new problem, so this mistake is closed.", "✅ 对了！你把这个想法用在了新题上，这道错题改完了。") : go ? L("Not yet. Next: watch one like it get solved, then try another new one.", "还不对。接下来先看一道同类题怎么解，再试一道新的。") : must.last ? L("Not yet, so this one stays open. That's OK. Go over it with Mom or Dad.", "还不对，这道先留着，没关系。和爸爸妈妈一起看一看。") : L("Not yet, so this one stays open. That's OK. The idea comes back another day with new numbers, and it closes when you get one right.", "还不对，这道先留着，没关系。以后会用新的数字再出现，做对一道就算改完。")}</div><button class="btn go" id="fixNext">${L("Next →", "下一题 →")}</button></div>`;
           else el.innerHTML = `${top}<div class="${t.ok ? "fixok" : "fixno"}">${t.ok ? L("✅ Yes! You used the idea on a new problem.", "✅ 对了！你把这个想法用在了新题上。") : L("Not yet. Read the big idea once more. It will come back in another contest set, with new numbers.", "还不对。再读一遍关键想法。以后的比赛练习里会再出现，数字不同。")}</div><button class="btn go" id="fixNext">${L("Next →", "下一题 →")}</button></div>`;
           el.querySelector("#fixNext").onclick = go ? () => { (st.miss = st.miss || []).push(st.twin); st.twin = null; show(st, it); save(); next(); } : finish; return;
         }
-        const t0 = Date.now();
-        el.innerHTML = `${top}<p><b>${(st.miss || []).length ? L("Your turn again: a new one, same idea.", "再来一次：新题，同样的想法。") : t.near ? L("Now try a new one from the same topic.", "现在试一道同一专题的新题。") : L("Now use it on a new one: same idea, different numbers.", "现在用在一道新题上：同样的想法，不同的数字。")}${must ? ` ${L("Get it right and this mistake is closed.", "做对了，这道错题就改完了。")}` : ""}</b></p><p class="q" style="white-space:pre-line">${esc(t.q)}</p>
+        const t0 = Date.now(), prev = (st.miss || [])[(st.miss || []).length - 1], gone = prev && prev.void && WHY[prev.void]; if (stay && !t.at) { t.at = t0; t.pg = PAGE; save(); }
+        el.innerHTML = `${top}${gone ? `<div class="fixwait" id="fixGone">↪️ ${L(gone[0], gone[1])} ${L("Here is a new one with the same idea.", "这是一道同样想法的新题。")}</div>` : ""}<p><b>${(st.miss || []).length ? L("Your turn again: a new one, same idea.", "再来一次：新题，同样的想法。") : t.near ? L("Now try a new one from the same topic.", "现在试一道同一专题的新题。") : L("Now use it on a new one: same idea, different numbers.", "现在用在一道新题上：同样的想法，不同的数字。")}${must ? ` ${L("Get it right and this mistake is closed.", "做对了，这道错题就改完了。")}` : ""}</b>${stay ? ` ${L("Stay on this page until you answer. If you leave it or copy the problem, you get a different one.", "回答之前请留在这个页面。离开或复制题目会换一道新题。")}` : ""}</p><p class="q" style="white-space:pre-line">${esc(t.q)}</p>
           <div class="fixwait" id="fixWait">✏️ ${L("Work it out on paper. The choices open in", "先在纸上算。选项")} <b>${Math.ceil(WAIT / 1000)}</b> ${L("s", "秒后打开")}</div>${opt(false)}</div>`;
-        timer = setInterval(() => { const ms = WAIT - (Date.now() - t0), w = el.querySelector("#fixWait"); if (ms <= 0) { clearInterval(timer); if (w) w.remove(); el.querySelectorAll(".fixopt").forEach(b => { b.disabled = false; }); } else if (w) w.querySelector("b").textContent = Math.ceil(ms / 1000); }, 250);
-        el.querySelectorAll(".fixopt").forEach(b => b.onclick = () => { if (Date.now() - t0 < WAIT || t.you != null) return; t.you = +b.dataset.j; t.ok = t.you === t.a; t.s = Math.round((Date.now() - t0) / 1000); if (o.signs) { const g = o.signs(t0, Date.now()); if (g) t.sg = g; } save(); next(); });
+        const look = () => { if (!stay || stay.away()) return false; const sg = stay.take(t.at, Date.now()), why = leftIt(t, sg); if (!why) return false; leave(st, it, why, sg); return true; }; // once he is back
+        timer = setInterval(() => { if (!el.isConnected || !el.querySelector(".fixidea")) return clearInterval(timer); if (t.you != null || look()) return; const ms = WAIT - (Date.now() - t0), w = el.querySelector("#fixWait"); if (ms <= 0) { if (!stay) clearInterval(timer); if (w) { w.remove(); el.querySelectorAll(".fixopt").forEach(b => { b.disabled = false; }); } } else if (w) w.querySelector("b").textContent = Math.ceil(ms / 1000); }, 250);
+        el.querySelectorAll(".fixopt").forEach(b => b.onclick = () => { if (Date.now() - t0 < WAIT || t.you != null || t.void || look()) return; t.you = +b.dataset.j; t.ok = t.you === t.a; t.s = Math.round((Date.now() - t0) / 1000); if (o.signs) { const g = o.signs(t0, Date.now()); if (g) t.sg = g; } save(); next(); });
         return;
       }
       if (st.found && !st.learn) {
