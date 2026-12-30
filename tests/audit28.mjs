@@ -56,7 +56,7 @@ const run = async (o, items, store, want, max = 400) => { const log = []; for (l
   const log = await run(o, items, fix, stage => stage === "new" && ++n === 2), f = fix()["0"], kinds = log.map(l => l[0]).join(" ");
   ok(kinds === "old example old example new result example new result", `order: ${kinds}`);
   ok(f.done && f.found === false && f.miss.length === 1 && f.twin.ok && !f.open, "two wrong picks don't close it; the new problem he gets right does");
-  const ex = log.filter(l => l[0] === "example"); ok(f.exq.length === 3 && f.exq.every(q => q !== items[0].q && q !== f.twin.q && q !== f.miss[0].q) && new Set(f.exq).size === 3, "each worked example is another problem, never his own or one he is asked");
+  const ex = log.filter(l => l[0] === "example"); ok(f.exq.length === 3 && f.exq.every(q => q !== items[0].q && q !== f.twin.q && q !== f.miss[0].q) && new Set(f.exq).size === 2, "each worked example is another problem, never his own or one he is asked, and a day uses up at most 2 of a kind");
   ok(f.exq.concat(f.twin.q, f.miss[0].q).every(q => o.w.__amcSeen.qSeen(q)), "all of them count as met, so none comes back"); ok(ex.every(l => !l[1].includes(items[0].steps[2])) && log.every(l => !l[1].includes(items[0].steps[2])), "his own problem's solution is never shown");
   o.w.close(); }
 

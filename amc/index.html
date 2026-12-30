@@ -1295,6 +1295,8 @@ function ctNew(s, it) { // a problem of the same kind that he has never met
   for (let i = 0; i < 30; i++) { const c = X.make(p.tid); if (!c) return null; if (X === GYM.contest ? qSeen(c.q) : baSeen(c.q)) continue; if (X === GYM.contest) qMark(c.q); else baMark(c.q); return c; }
   return null; }
 const asTwin = c => c && { q: c.q, c: c.c, a: c.a, idea: c.idea }, asEx = c => c && { q: c.q, steps: c.steps, trap: c.trap };
+const EXS = {}; // 📖 at most 2 worked examples of a kind a day, then he reads those again: a few kinds have fewer than 100 new problems left, and he needs them to answer
+function exOf(key, make) { const m = EXS[key] && EXS[key].d === today ? EXS[key] : (EXS[key] = { d: today, l: [], n: 0 }); if (m.l.length < 2) { const c = asEx(make()); if (c) { m.l.push(c); return { ...c }; } } return m.l.length ? { ...m.l[m.n++ % m.l.length] } : null; }
 function ctTwin(s, it) { // 💡 same idea, new numbers
   if (!MUST && Object.values(s.fix || {}).filter(f => f.twin).length >= CT_AGAIN) return null; return asTwin(ctNew(s, it)); }
 function ctBuild() {
@@ -1354,7 +1356,7 @@ function sprintScreen() {
     if (!s.fixDone && fx.length) {
       setCtx({ screen: "fix mistakes", test: true });
       app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1><span class="pill">${s.score} / ${s.of}</span></div><p class="sub">You got ${s.score} of ${s.of} in ${ctMMSS(s.used)}. Work out each miss yourself: one hint, never the answer. ${MUST ? "Then get a new problem like it right to close it. " : s.hard || s.base ? "Then use the same idea on a new problem. " : ""}AMC opens when every one is done.</p><div id="fixBox"></div>`;
-      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.hard || s.base ? it => ctTwin(s, it) : null, must: s.hard || s.base ? MUST : null, example: it => asEx(ctNew(s, it)), done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); sprintScreen(); } });
+      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.hard || s.base ? it => ctTwin(s, it) : null, must: s.hard || s.base ? MUST : null, example: it => exOf(((s.lad || s.rev ? plItems(s) : s.items)[+it.key] || {}).tid || it.q, () => ctNew(s, it)), done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); sprintScreen(); } });
       return;
     }
     app.innerHTML = `<div class="top"><h1>🏁 Contest set done</h1><span class="pill">${s.score} / ${s.of}</span></div><div class="card"><p>Time: ${ctMMSS(s.used)} of ${CT_MIN}:00${s.reason === "time" ? " (time ran out)" : ""}.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.${ctTwins(s).length ? ` New problems with the same idea: ${ctTwins(s).filter(t => t.ok).length} of ${ctTwins(s).length} right.` : ""}${ctOpen(s) ? ` ${ctOpen(s)} still open: ${ctOpen(s) === 1 ? "that idea comes" : "those ideas come"} back another day.` : ""}` : " Every one right! 🎉"}</p>
@@ -1418,7 +1420,7 @@ function fqNew(it) { // a new problem like one he missed in an exam or a checkpo
 function fixPending() {
   const f = P.fixq; setCtx({ screen: "fix mistakes", test: true }); window.scrollTo(0, 0);
   app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1></div><p class="sub">${esc(f.label)}: work out each miss yourself. ${MUST ? "A mistake closes when you get a new problem like it right." : "One hint, never the answer."} Your lessons open when every one is done.</p><div id="fixBox"></div>`;
-  window.FixIt.run(document.getElementById("fixBox"), f.items, f.store, { save, real: KID === "eric", again: MUST ? it => asTwin(fqNew(it)) : null, must: MUST, example: it => asEx(fqNew(it)), signs: MUST ? SIGNS.take : null, done: () => { f.done = true; f.doneAt = Date.now(); P.fixLog = (P.fixLog || []).concat([{ kind: f.kind, label: f.label, d: f.d, items: f.items.map(x => ({ q: qKey(x.q), you: x.you })), store: f.store }]).slice(-30);
+  window.FixIt.run(document.getElementById("fixBox"), f.items, f.store, { save, real: KID === "eric", again: MUST ? it => asTwin(fqNew(it)) : null, must: MUST, example: it => exOf(it.k || it.q, () => fqNew(it)), signs: MUST ? SIGNS.take : null, done: () => { f.done = true; f.doneAt = Date.now(); P.fixLog = (P.fixLog || []).concat([{ kind: f.kind, label: f.label, d: f.d, items: f.items.map(x => ({ q: qKey(x.q), you: x.you })), store: f.store }]).slice(-30);
     if (MUST) P.still = P.still.concat(f.items.filter(x => (f.store[x.key] || {}).open).map(x => ({ q: x.q, t: x.t, k: x.k, d: f.d, n: (x.n || 0) + 1 }))).slice(-40);
     P.fixq = null; save(); home(); } });
 }
@@ -1609,7 +1611,7 @@ function planScreen() {
   if (!s.fixDone && fx.length) {
     setCtx({ screen: "fix mistakes", test: true });
     app.innerHTML = `${head}<h2>🔧 Fix your mistakes</h2><p class="sub">Work out each miss from today's plan yourself: ${MUST ? "a mistake closes when you get a new problem like it right." : "one hint, never the answer."} AMC opens when every one is done.</p><div id="fixBox"></div>`;
-    window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.base ? it => ctTwin(s, it) : null, must: s.base ? MUST : null, example: it => asEx(ctNew(s, it)), done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); planScreen(); } });
+    window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.base ? it => ctTwin(s, it) : null, must: s.base ? MUST : null, example: it => exOf(((s.lad || s.rev ? plItems(s) : s.items)[+it.key] || {}).tid || it.q, () => ctNew(s, it)), done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); planScreen(); } });
     return;
   }
   if (!s.fixDone) { s.fixDone = true; save(); }
