@@ -56,6 +56,8 @@ jobs:
         run: node tests/all7.mjs
       - name: Eric's thinking time (exams and checkpoints too), and Ellis tries before a hint
         run: node tests/tryfirst.mjs
+      - name: Eric's 10 seconds in Physics (every part with choices)
+        run: node tests/physwait.mjs
       - name: Jonah's story star and streak
         run: node tests/story.mjs
       - name: Honest grading (reading answers fit the question, journal thinking is real)

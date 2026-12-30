@@ -45,6 +45,16 @@ const mix = q => { const o = shuffle(q.c.map((c, j) => [c, j])); return Object.a
 const idxNow = () => Math.max(0, LES.findIndex(l => l.id === P.classNow));
 const covered = () => LES.slice(0, idxNow() + 1);
 const confetti = () => { for (let i = 0; i < 24; i++) { const d = document.createElement("div"); d.className = "conf"; d.textContent = ["⭐", "🎉", "✨", "🧲", "⚡"][i % 5]; d.style.left = Math.random() * 100 + "vw"; d.style.animationDelay = Math.random() * .5 + "s"; document.body.appendChild(d); setTimeout(() => d.remove(), 2400); } };
+// ⏳ Bobby 2026-12-29 ("All three", the Dec 29 audit: 34 of 57 Endless answers in under 10 s, 10 of them right): Eric's answer choices open after 10 s on screen,
+// as in his AMC practice (amc/index.html: PR_WAIT), in every part of Physics with choices: Endless, Practice, Challenge, checkpoint, unit test and quick quiz.
+// Time with the page hidden doesn't count. The second try after a hint has no new wait. Worksheets are typed, so they have none. Realm of Forces is another app.
+const PH_WAIT = 10;
+const phWait = () => KID !== "eric" || PARENT ? 0 : PH_WAIT * 1000 * (window.__PRWAIT != null ? window.__PRWAIT : 1); // tests set 0
+const waitHtml = ms => ms ? `<div class="fb hint" data-wait>✏️ Read it and work it out first. The choices open in <b>${Math.ceil(ms / 1000)}</b> s</div>` : "";
+function openAfter(box, ms, onOpen, onLeft) { // the choices are drawn shut; this opens them after ms on screen
+  let left = ms, last = Date.now(); const w = box.querySelector("[data-wait]");
+  const iv = setInterval(() => { if (!w || !w.isConnected) return clearInterval(iv); const now = Date.now(), dt = Math.min(1000, now - last); last = now; if (!document.hidden) left -= dt; if (onLeft) onLeft(Math.max(0, left));
+    if (left <= 0) { clearInterval(iv); w.remove(); onOpen(); box.querySelectorAll("[data-c]").forEach(b => b.disabled = false); } else { const b = w.querySelector("b"); if (b) b.textContent = Math.ceil(left / 1000); } }, 250); }
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 // ---- weekly rhythm: light while AMC 8 is on (2 short sessions + an optional quiz) ----
@@ -237,13 +247,14 @@ function endless(i) {
     if (PHY_GEN.setSeen) PHY_GEN.setSeen(AS);
     return AD.next(l.id, (lvl, item) => PHY_GEN.make(l.id, lvl, item), q => q.q) || mix(own[Math.floor(Math.random() * own.length)]); };
   const draw = () => {
-    const q = nextQ(); let tries = 0; const t0 = Date.now(); n++; if (q.angle) { AS[q.angle] = (AS[q.angle] || 0) + 1; save(); }
-    box.innerHTML = `<div class="card"><div class="sub">♾️ Problem ${n} · <b>Level ${AD.level(l.id)}/5 ${LVN[AD.level(l.id)]}</b> · ⭐ ${stars}${q.angle ? ` · <b>${AN[q.angle] || q.angle}</b>` : ""}${q._review ? " · 🔁 one you missed earlier" : ""}</div><div class="q" style="margin-top:6px">${esc(q.q)}</div>
-      <div class="ch">${q.c.map((c, j) => `<button data-c="${j}"><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div><div id="fb"></div>
+    const q = nextQ(), waitMs = phWait(); let tries = 0, open = !waitMs; const t0 = Date.now(); n++; if (q.angle) { AS[q.angle] = (AS[q.angle] || 0) + 1; save(); }
+    box.innerHTML = `<div class="card"><div class="sub">♾️ Problem ${n} · <b>Level ${AD.level(l.id)}/5 ${LVN[AD.level(l.id)]}</b> · ⭐ ${stars}${q.angle ? ` · <b>${AN[q.angle] || q.angle}</b>` : ""}${q._review ? " · 🔁 one you missed earlier" : ""}</div><div class="q" style="margin-top:6px">${esc(q.q)}</div>${waitHtml(waitMs)}
+      <div class="ch">${q.c.map((c, j) => `<button data-c="${j}"${open ? "" : " disabled"}><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div><div id="fb"></div>
       <div class="row"><button class="btn" id="stopE">🏁 Stop</button></div>${coverage()}</div>`;
+    if (!open) openAfter(box, waitMs, () => { open = true; });
     $("#stopE").onclick = () => lesson(i, 4, "endless");
     box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
-      const j = +b.dataset.c, fb = $("#fb"); tries++; const secs = Math.round((Date.now() - t0) / 1000);
+      if (!open) return; const j = +b.dataset.c, fb = $("#fb"); tries++; const secs = Math.round((Date.now() - t0) / 1000);
       const done = (ok, first) => { track({ t: l.id, m: "endless", ok: first, first, secs, q: q.q });
         const mv = AD.record(l.id, ok, { firstTry: first, slow: secs > 180, key: q.q, mkey: q.tid || null, item: q.tid ? { tid: q.tid } : null }); return mv; };
       if (j === q.a) {
@@ -332,16 +343,17 @@ function examples(i, k) {
 // ---- practice / challenge: one question at a time, a hint after a miss, the answer after two misses ----
 function practice(i, mode) {
   const l = LES[i], qs = (mode === "challenge" ? l.ch : shuffle(l.pr)).map(mix), box = $("#play");
-  let k = 0, score = 0, tries = 0, t0 = Date.now();
+  let k = 0, score = 0, tries = 0, t0 = Date.now(), open = true;
   const draw = () => {
     if (k >= qs.length) return finish();
-    const q = qs[k]; tries = 0; t0 = Date.now();
-    box.innerHTML = `<div class="card"><div class="prog"><i style="width:${Math.round(k / qs.length * 100)}%"></i></div><div class="sub" style="margin-top:8px">Question ${k + 1} of ${qs.length} · ⭐ ${score}</div><div class="q" style="margin-top:6px">${esc(q.q)}</div>
-      <div class="ch">${q.c.map((c, j) => `<button data-c="${j}"><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div><div id="fb"></div></div>`;
+    const q = qs[k], waitMs = phWait(); tries = 0; t0 = Date.now(); open = !waitMs;
+    box.innerHTML = `<div class="card"><div class="prog"><i style="width:${Math.round(k / qs.length * 100)}%"></i></div><div class="sub" style="margin-top:8px">Question ${k + 1} of ${qs.length} · ⭐ ${score}</div><div class="q" style="margin-top:6px">${esc(q.q)}</div>${waitHtml(waitMs)}
+      <div class="ch">${q.c.map((c, j) => `<button data-c="${j}"${open ? "" : " disabled"}><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div><div id="fb"></div></div>`;
+    if (!open) openAfter(box, waitMs, () => { open = true; });
     box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => pick(+b.dataset.c, b));
   };
   const pick = (j, b) => {
-    const q = qs[k], fb = $("#fb"); tries++;
+    if (!open) return; const q = qs[k], fb = $("#fb"); tries++;
     if (j === q.a) {
       if (tries === 1) score++;
       track({ t: l.id, m: mode, ok: tries === 1, first: tries === 1, secs: Math.round((Date.now() - t0) / 1000), q: q.q });
@@ -379,18 +391,19 @@ function practice(i, mode) {
 
 // ---- timed test (unit test or quick quiz): all questions, jump around, submit, then review ----
 function testRun(o) {
-  const qs = o.qs, ans = Array(qs.length).fill(null), box = o.box; let cur = 0, left = o.secs, t0 = Date.now(), over = false;
+  const qs = o.qs, ans = Array(qs.length).fill(null), box = o.box, shut = Array(qs.length).fill(phWait()); /* ms on screen before each question's choices open; skipping ahead and coming back keeps what he has waited */ let cur = 0, left = o.secs, t0 = Date.now(), over = false;
   const iv = setInterval(() => { if (!box.isConnected) return clearInterval(iv); if (document.visibilityState === "visible") left--; const tm = $("#tmr"); if (tm) { tm.textContent = "⏱ " + fmt(Math.max(0, left)); tm.classList.toggle("warn", left < 60); } if (left <= 0) submit(); }, 1000);
   const draw = () => {
-    const q = qs[cur];
+    const q = qs[cur], at = cur;
     box.innerHTML = `<div class="card"><div class="q" style="display:flex;gap:8px;align-items:center">${esc(o.title)}<span class="spacer"></span><span class="pill timer" id="tmr">⏱ ${fmt(left)}</span></div>
       <p class="sub">No hints. Calculator OK. Skip and come back any time; a blank is always wrong, so guess at the end.</p>
       <div class="dots">${qs.map((_, j) => `<button data-j="${j}" class="${ans[j] != null ? "ans" : ""} ${j === cur ? "cur" : ""}">${j + 1}</button>`).join("")}</div>
-      <div class="q" style="margin-top:14px">${cur + 1}. ${esc(q.q)}</div>
-      <div class="ch">${q.c.map((c, j) => `<button data-c="${j}" class="${ans[cur] === j ? "pick" : ""}"><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div>
+      <div class="q" style="margin-top:14px">${cur + 1}. ${esc(q.q)}</div>${waitHtml(shut[cur])}
+      <div class="ch">${q.c.map((c, j) => `<button data-c="${j}" class="${ans[cur] === j ? "pick" : ""}"${shut[cur] ? " disabled" : ""}><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div>
       <div class="row"><button class="btn" id="prev"${cur ? "" : " disabled"}>← Back</button><span class="spacer"></span>${cur < qs.length - 1 ? `<button class="btn alt" id="fwd">Next →</button>` : ""}<button class="btn go" id="sub">Hand it in</button></div></div>`;
+    if (shut[at]) openAfter(box, shut[at], () => { shut[at] = 0; }, ms => { shut[at] = ms; });
     box.querySelectorAll("[data-j]").forEach(b => b.onclick = () => { cur = +b.dataset.j; draw(); });
-    box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { ans[cur] = +b.dataset.c; if (cur < qs.length - 1) cur++; draw(); });
+    box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { if (shut[cur]) return; ans[cur] = +b.dataset.c; if (cur < qs.length - 1) cur++; draw(); });
     $("#prev").onclick = () => { cur--; draw(); };
     if ($("#fwd")) $("#fwd").onclick = () => { cur++; draw(); };
     $("#sub").onclick = () => { const blank = ans.filter(a => a == null).length; if (blank && !confirm(`${blank} question${blank > 1 ? "s are" : " is"} blank. Hand it in anyway?`)) return; submit(); };
