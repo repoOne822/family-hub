@@ -2679,9 +2679,10 @@ function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with 
   ev.sort((x, y) => (x.ts || 0) - (y.ts || 0));
   const ss = {}; for (const x of b.sessions || []) if (x && x.id != null) ss[x.id] = x;
   for (const x of a.sessions || []) { if (!x || x.id == null) continue; const o = ss[x.id]; if (!o || (x.active || 0) >= (o.active || 0)) ss[x.id] = x; } // this copy wins ties (it keeps counting its own session)
-  const prog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length + Object.values(x.fix || {}).filter(f => f.done).length, sp = Object.assign({}, a.sprint || {});
+  const used = x => Math.min(0.9, Object.values(x.fix || {}).reduce((n, f) => n + ((f && f.miss) || []).length, 0) / 100); // 👀 otherwise equal: the copy with more new problems used up (missed, or set aside because he left)
+  const prog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length + Object.values(x.fix || {}).filter(f => f.done).length + used(x), sp = Object.assign({}, a.sprint || {});
   for (const d of Object.keys(b.sprint || {})) if (prog(b.sprint[d]) > prog(sp[d])) sp[d] = b.sprint[d]; // 🏁 contest sets and 🚫 seen problems from both copies
-  const pprog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).filter(p => p.you != null).length + Object.values(x.fix || {}).filter(f => f.done).length, pl = Object.assign({}, a.plan || {});
+  const pprog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).filter(p => p.you != null).length + Object.values(x.fix || {}).filter(f => f.done).length + used(x), pl = Object.assign({}, a.plan || {});
   for (const d of Object.keys(b.plan || {})) if (pprog(b.plan[d]) > pprog(pl[d])) pl[d] = b.plan[d]; // 📅 Ellis's daily plan from both copies
   const cprog = x => !x ? -1 : (x.passed ? 1e6 : 0) + (x.tries || []).length, cps = {}; // 🏁 checkpoints, round 1 and round 2: a pass on either device stays a pass
   const wk = AMCDAY.merge({ stops: Object.fromEntries(Object.entries(a.stops || {}).map(([d, l]) => [d, l.map(s => ({ ...s }))])), prac: { ...(a.prac || {}) } }, b); // 🐢 paper stops and finished AMC days
@@ -2753,7 +2754,7 @@ async function openApp0(cfg, url, kid) {
   window.addEventListener("storage", onStore);
   window.fhSaveNow = async () => { clearTimeout(timer); await push(); }; // 🏁 a checkpoint is paid only from a saved pass, so save first
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261230fp1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${cfg.sealed && sealedPick ? "&t=" + encodeURIComponent(sealedPick) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261230st1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${cfg.sealed && sealedPick ? "&t=" + encodeURIComponent(sealedPick) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);

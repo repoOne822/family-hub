@@ -52,11 +52,12 @@
     const leave = (st, it, why, sg) => { const t = st.twin; t.void = why; if (t.pg === PAGE && t.at) t.s = Math.round((Date.now() - t.at) / 1000); if (sg) t.sg = sg; clearInterval(timer); // he gets another one, or the mistake stays open
       if (room(st)) { st.twin = null; const n = again(it); if (n) { (st.miss = st.miss || []).push(t); st.twin = n; } else st.twin = t; } save(); next(); };
     const WHY = { copy: ["The problem was copied, so that one doesn't count.", "题目被复制了，所以那道不算。"], left: ["The page was left before the answer, so that one doesn't count.", "回答之前离开了页面，所以那道不算。"], closed: ["The page was closed or reloaded before the answer, so that one doesn't count.", "回答之前页面关闭或重新加载了，所以那道不算。"] };
+    let lock = null, lockT = 0; const awake = on => { try { clearTimeout(lockT); if (!on) { if (lock) lock.release().catch(() => {}); lock = null; } else { lockT = setTimeout(() => awake(false), 6e5); if (!lock && navigator.wakeLock) { lock = "asking"; navigator.wakeLock.request("screen").then(l => { if (lock === "asking") lock = l; else l.release().catch(() => {}); }, () => { lock = null; }); } } } catch (e) { lock = null; } }; // 💡 the screen stays on while he works it out on paper (10 minutes at most): a screen that goes to sleep looks the same as leaving
     const back = () => LIM.last ? L("Go over it with Mom or Dad.", "和爸爸妈妈一起看一看。") : L("The idea comes back another day with new numbers.", "以后会用新的数字再出现。");
     const show = (st, it) => { const x = must && example(it); if (x && x.steps && x.steps.length) { st.ex = x; (st.exq = st.exq || []).push(x.q); } };
     const left = () => items.filter(it => !(store[it.key] && store[it.key].done));
     function next() {
-      clearInterval(timer);
+      clearInterval(timer); if (stay) awake(false);
       const todo = left();
       if (!todo.length) return done();
       const it = todo[0], st = store[it.key] = store[it.key] || { tries: 0, tried: it.you >= 0 ? [it.you] : [] };
@@ -94,12 +95,12 @@
           else el.innerHTML = `${top}<div class="${t.ok ? "fixok" : "fixno"}">${t.ok ? L("✅ Yes! You used the idea on a new problem.", "✅ 对了！你把这个想法用在了新题上。") : L("Not yet. Read the big idea once more. It will come back in another contest set, with new numbers.", "还不对。再读一遍关键想法。以后的比赛练习里会再出现，数字不同。")}</div><button class="btn go" id="fixNext">${L("Next →", "下一题 →")}</button></div>`;
           el.querySelector("#fixNext").onclick = go ? () => { (st.miss = st.miss || []).push(st.twin); st.twin = null; show(st, it); save(); next(); } : finish; return;
         }
-        const t0 = Date.now(), prev = (st.miss || [])[(st.miss || []).length - 1], gone = prev && prev.void && WHY[prev.void]; if (stay && !t.at) { t.at = t0; t.pg = PAGE; save(); }
+        const t0 = Date.now(), prev = (st.miss || [])[(st.miss || []).length - 1], gone = prev && prev.void && WHY[prev.void]; /* it starts when he can see it */ const begin = () => { if (stay && !t.at && !stay.away()) { t.at = Date.now(); t.pg = PAGE; save(); } }; begin();
         el.innerHTML = `${top}${gone ? `<div class="fixwait" id="fixGone">↪️ ${L(gone[0], gone[1])} ${L("Here is a new one with the same idea.", "这是一道同样想法的新题。")}</div>` : ""}<p><b>${(st.miss || []).length ? L("Your turn again: a new one, same idea.", "再来一次：新题，同样的想法。") : t.near ? L("Now try a new one from the same topic.", "现在试一道同一专题的新题。") : L("Now use it on a new one: same idea, different numbers.", "现在用在一道新题上：同样的想法，不同的数字。")}${must ? ` ${L("Get it right and this mistake is closed.", "做对了，这道错题就改完了。")}` : ""}</b>${stay ? ` ${L("Stay on this page until you answer. If you leave it or copy the problem, you get a different one.", "回答之前请留在这个页面。离开或复制题目会换一道新题。")}` : ""}</p><p class="q" style="white-space:pre-line">${esc(t.q)}</p>
-          <div class="fixwait" id="fixWait">✏️ ${L("Work it out on paper. The choices open in", "先在纸上算。选项")} <b>${Math.ceil(WAIT / 1000)}</b> ${L("s", "秒后打开")}</div>${opt(false)}</div>`;
-        const look = () => { if (!stay || stay.away()) return false; const sg = stay.take(t.at, Date.now()), why = leftIt(t, sg); if (!why) return false; leave(st, it, why, sg); return true; }; // once he is back
-        timer = setInterval(() => { if (!el.isConnected || !el.querySelector(".fixidea")) return clearInterval(timer); if (t.you != null || look()) return; const ms = WAIT - (Date.now() - t0), w = el.querySelector("#fixWait"); if (ms <= 0) { if (!stay) clearInterval(timer); if (w) { w.remove(); el.querySelectorAll(".fixopt").forEach(b => { b.disabled = false; }); } } else if (w) w.querySelector("b").textContent = Math.ceil(ms / 1000); }, 250);
-        el.querySelectorAll(".fixopt").forEach(b => b.onclick = () => { if (Date.now() - t0 < WAIT || t.you != null || t.void || look()) return; t.you = +b.dataset.j; t.ok = t.you === t.a; t.s = Math.round((Date.now() - t0) / 1000); if (o.signs) { const g = o.signs(t0, Date.now()); if (g) t.sg = g; } save(); next(); });
+          <div class="fixwait" id="fixWait">✏️ ${L("Work it out on paper. The choices open in", "先在纸上算。选项")} <b>${Math.ceil(WAIT / 1000)}</b> ${L("s", "秒后打开")}</div>${opt(false)}</div>`; if (stay) awake(true);
+        const look = tap => { if (!stay || !t.at || (stay.away() && !tap)) return false; const sg = stay.take(t.at, Date.now()), why = leftIt(t, sg); if (!why) return false; leave(st, it, why, sg); return true; }; // once he is back
+        timer = setInterval(() => { if (!el.isConnected || !el.querySelector(".fixidea")) { awake(false); return clearInterval(timer); } begin(); if (stay) window.fhTimed = Date.now() + 3000; /* no break cover in the middle of it */ if (t.you != null || look()) return; const ms = WAIT - (Date.now() - t0), w = el.querySelector("#fixWait"); if (ms <= 0) { if (!stay) clearInterval(timer); if (w) { w.remove(); el.querySelectorAll(".fixopt").forEach(b => { b.disabled = false; }); } } else if (w) w.querySelector("b").textContent = Math.ceil(ms / 1000); }, 250);
+        el.querySelectorAll(".fixopt").forEach(b => b.onclick = () => { if (Date.now() - t0 < WAIT || t.you != null || t.void || look(1)) return; t.you = +b.dataset.j; t.ok = t.you === t.a; t.s = Math.round((Date.now() - t0) / 1000); if (o.signs) { const g = o.signs(t0, Date.now()); if (g) t.sg = g; } save(); next(); });
         return;
       }
       if (st.found && !st.learn) {
