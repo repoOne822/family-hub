@@ -170,7 +170,7 @@ button{font:inherit;cursor:pointer}
 <body>
 <div class="wrap" id="app"></div>
 <script src="../shared/day.js?v=20261227db1"></script>
-<script src="../shared/amcday.js?v=20261229cw1"></script>
+<script src="../shared/amcday.js?v=20261230cw1"></script>
 <script src="../shared/qkeys.js?v=20261224d5"></script>
 <script src="lessons.js?v=20261120b"></script>
 <script src="scratch.js?v=20261121b"></script>
@@ -180,11 +180,11 @@ button{font:inherit;cursor:pointer}
 <script src="gym3.js?v=20261224r2a"></script>
 <script src="gym4.js?v=20261227hd1"></script>
 <script src="gym5.js?v=20261228ba2"></script>
-<script src="../shared/adapt.js?v=20261224d5"></script>
+<script src="../shared/adapt.js?v=20261229sl1"></script>
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
 <script src="../mock/data.js?v=20261228st1"></script>
-<script src="../shared/fixit.js?v=20261228af1"></script>
+<script src="../shared/fixit.js?v=20261229fx1"></script>
 <script>
 (() => {
 const KID = ((new URLSearchParams(location.search).get("k")) || "eric").toLowerCase().replace(/[^a-z]/g, "") || "eric";
@@ -303,7 +303,7 @@ const coachBadge = id => { if (typeof baStepBadge === "function") { const b = ba
 // 🎯 Adaptive practice (2026-11-21): each chapter has a level 1–5 that moves while he practices (shared/adapt.js).
 // Up after 3 first-try correct in a row, down after 2 misses in the last 4; no recent repeats; missed problems come back.
 const AKID = new URLSearchParams(location.search).get("k") || "amc";
-const AD = window.ADAPT ? ADAPT.create(`${AKID}_amc_adapt`, { start: id => { const t = TUNE[id]; return t && t.d ? [2, 3, 4][Math.min(3, Math.max(1, t.d)) - 1] : 2; } }) : null;
+const AD = window.ADAPT ? ADAPT.create(`${AKID}_amc_adapt`, { slow: AKID === "ellis", start: id => { const t = TUNE[id]; return t && t.d ? [2, 3, 4][Math.min(3, Math.max(1, t.d)) - 1] : 2; } }) : null;
 const LVNAME = ["", "Warm-up", "Building", "Solid", "Strong", "Challenge"];
 const adRecord = (p, correct, firstTry, secs) => { if (!AD || !p) return null; const id = p.topic || (p.from && p.from.id); if (!id) return null;
   return AD.record(id, correct, { firstTry, slow: secs > 240, key: p.q, mkey: p.tid || null, item: p.tid ? { tid: p.tid } : null }); };
@@ -359,6 +359,7 @@ const mergeP = (a, b) => { if (!b || typeof b !== "object") return a; const seen
   if (b.plan) { a.plan = a.plan || {}; for (const d of Object.keys(b.plan)) if (pprog(b.plan[d]) > pprog(a.plan[d])) a.plan[d] = b.plan[d]; }
   const cprog = x => !x ? -1 : (x.passed ? 1e6 : 0) + (x.tries || []).length; // 🏁 checkpoints (round 1 and round 2): a pass on either device stays a pass
   for (const f of ["cp", "cp2"]) if (b[f]) { a[f] = a[f] || {}; for (const id of Object.keys(b[f])) if (cprog(b[f][id]) > cprog(a[f][id])) a[f][id] = b[f][id]; }
+  if (b.still) { a.still = a.still || {}; for (const k of Object.keys(b.still)) if ((b.still[k].at || 0) > ((a.still[k] || {}).at || 0)) a.still[k] = b.still[k]; } // 🔒 mistakes still open from his tests: the newest change wins
   if (b.method) { a.method = a.method || {}; for (const id of Object.keys(b.method)) if (mprog(b.method[id]) > mprog(a.method[id])) a.method[id] = b.method[id]; } // ➕➖ method lessons
   AMCDAY.merge(a, b); // 🐢 paper stops and the finish of each AMC day
   return a; };
@@ -799,7 +800,7 @@ function checkpoint(i, r2) {
     c.best = Math.max(c.best || 0, score);
     if (pass) { c.passed = today; c.score = score; c.of = list.length; delete c.failAt; if (!PARENT) { const rr = r2 ? "r2:" : "", rl = r2 ? "round 2 " : "", rz = r2 ? "第二轮" : ""; hubAward(`cp:${rr}${l.id}`, CPC.pts, `AMC ${rl}checkpoint passed: ${l.title}`, `AMC ${rz}关卡通过：${l.zh}`); if (score === list.length) hubAward(`cp10:${rr}${l.id}`, CPC.bonus, `AMC ${rl}checkpoint perfect: ${l.title}`, `AMC ${rz}关卡满分：${l.zh}`); } confetti(); }
     else c.failAt = Date.now();
-    fixQueue("checkpoint", `${nm}: ${l.title}`, list.map((p, n) => ({ num: n + 1, q: p.q, c: p.c, a: p.a, you: ans[n].left ? -1 : ans[n].j, steps: p.steps }))); // 🔧
+    fixQueue("checkpoint", `${nm}: ${l.title}`, list.map((p, n) => ({ num: n + 1, q: p.q, c: p.c, a: p.a, you: ans[n].left ? -1 : ans[n].j, steps: p.steps, t: l.id, k: p.tid }))); // 🔧
     save();
     app.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:60px">${pass ? "🏁" : "🌱"}</div><h2>${score}/${list.length}${pass ? " · Checkpoint passed!" : ""}</h2>
       <p>${pass ? `+${CPC.pts} points${score === list.length ? ` +${CPC.bonus} perfect bonus` : ""}. ${ni >= 0 ? `${r2 ? "Round 2 · " : ""}Lesson ${LES[ni].n}: ${esc(LES[ni].title)} is now open.` : r2 ? "That was the last round 2 checkpoint!" : "That was the last chapter in your plan!"}` : `You need ${CPC.pass}/${list.length}${CPC.deep && !deepOk ? " and at least one 🔥 deep problem" : ""}. ${PARENT ? "Read every solution below, practice" : "Fix your mistakes first, then practice"} in the ♾️ gym, and try again in ${CPC.cool >= 60 ? CPC.cool / 60 + " hour" : CPC.cool + " minutes"} with new problems.`}</p>${pass && quick ? `<p class="sub" id="cpQuick">⏱️ You took about ${Math.round(med)} seconds a problem. That's very fast, so these points wait until Mom or Dad checks this one.</p>` : ""}</div>
@@ -959,6 +960,7 @@ function openAfter(box, ms, onOpen, onLeft) { // the choices are drawn disabled;
   const iv = setInterval(() => { if (!w || !w.isConnected) return clearInterval(iv); const now = Date.now(), dt = Math.min(1000, now - last); last = now; if (!document.hidden) left -= dt; if (onLeft) onLeft(Math.max(0, left));
     if (left <= 0) { clearInterval(iv); w.remove(); onOpen(); box.querySelectorAll("[data-j]").forEach(b => b.disabled = false); } else { const b = w.querySelector("b"); if (b) b.textContent = Math.ceil(left / 1000); } }, 250); }
 const waitHtml = ms => ms ? `<div class="fb hint" data-wait>✏️ Read it and work it out first. The choices open in <b>${Math.ceil(ms / 1000)}</b> s</div>` : "";
+const stepMsg = (mv, p) => mv && mv.up ? `<div class="fb ok" style="margin-top:6px">⬆️ <b>Next step!</b> ${esc(p.from.title)}, step ${mv.up.step} of 5: ${esc(mv.up.name)}. ${esc(mv.up.idea)}</div>` : mv && mv.down ? `<div class="fb hint" style="margin-top:6px">⬇️ <b>Let's make it solid:</b> ${esc(p.from.title)}, back to step ${mv.down.step} of 5: ${esc(mv.down.name)}. ${esc(mv.down.idea)}</div>` : "";
 // shared practice runner: lesson practice (i >= 0) or mixed review (i = -1)
 function practice(list, i, mode) {
   setCtx({ screen: "practice:" + (mode || ""), lesson: LES[i] && LES[i].id, lessonTitle: LES[i] && LES[i].title });
@@ -1001,13 +1003,13 @@ function practice(list, i, mode) {
       if (j === p.a) {
         b.classList.add("right"); box.querySelectorAll("[data-j]").forEach(x => x.disabled = true);
         const star = tries === 1 && !rep; if (star) right++; log(tries === 1, true); workStamp(); const mv = rep ? null : p.bstep ? baGymMark(p, star) : baQuiet(p) ? null : adRecord(p, true, star, firstSecs); const paused = tries > 1 && pauseAfterMiss(p);
-        $("#fb").innerHTML = `${rep ? `<div class="fb hint">🔁 You already solved this one in the last few days, so it's practice only: no points or stars. New problems earn points: try the ♾️ Practice gym.</div>` : ""}<div class="fb ok">${star ? "⭐ First try! " : "✅ Got it! "}${esc(p.why)}</div>${tries > 1 ? missNote(p.q) : ""}${paused ? pauseHtml() : ""}${mv && mv.up ? `<div class="fb ok" style="margin-top:6px">⬆️ <b>Next step!</b> ${esc(p.from.title)}, step ${mv.up.step} of 5: ${esc(mv.up.name)}. ${esc(mv.up.idea)}</div>` : ""}${mv && mv.moved > 0 ? `<div class="fb ok" style="margin-top:6px">⬆️ <b>Level up!</b> ${esc(p.from.title)} is now Level ${mv.lv}/5 (${LVNAME[mv.lv]}). Harder problems are coming.</div>` : ""}${workLine()}${solution()}`;
+        $("#fb").innerHTML = `${rep ? `<div class="fb hint">🔁 You already solved this one in the last few days, so it's practice only: no points or stars. New problems earn points: try the ♾️ Practice gym.</div>` : ""}<div class="fb ok">${star ? "⭐ First try! " : "✅ Got it! "}${esc(p.why)}</div>${tries > 1 ? missNote(p.q) : ""}${paused ? pauseHtml() : ""}${stepMsg(mv, p)}${mv && mv.moved > 0 ? `<div class="fb ok" style="margin-top:6px">⬆️ <b>Level up!</b> ${esc(p.from.title)} is now Level ${mv.lv}/5 (${LVNAME[mv.lv]}). Harder problems are coming.</div>` : ""}${workLine()}${solution()}`;
         $("#nx").style.display = ""; $("#hint").style.display = "none"; if (paused) holdNext();
       } else {
         b.classList.add("wrong"); b.disabled = true;
         if (tries >= 2) { log(false); workStamp(); const mv = rep ? null : p.bstep ? baGymMark(p, false) : baQuiet(p) ? null : adRecord(p, false, false, firstSecs); const paused = pauseAfterMiss(p);
           box.querySelectorAll("[data-j]").forEach(x => x.disabled = true); box.querySelector(`[data-j="${p.a}"]`).classList.add("right");
-          $("#fb").innerHTML = `<div class="fb no">The answer is <b>${LET[p.a]}</b>. Read the steps below, then write this one in your error log. 📒${AD ? " A fresh version of this one will come back soon." : ""}</div>${missNote(p.q)}${paused ? pauseHtml() : ""}${mv && mv.moved < 0 ? `<div class="fb hint" style="margin-top:6px">⬇️ Let's build it up: ${esc(p.from.title)} goes to Level ${mv.lv}/5 for a bit.</div>` : ""}${workLine()}${solution()}`;
+          $("#fb").innerHTML = `<div class="fb no">The answer is <b>${LET[p.a]}</b>. Read the steps below, then write this one in your error log. 📒${AD ? " A fresh version of this one will come back soon." : ""}</div>${missNote(p.q)}${paused ? pauseHtml() : ""}${stepMsg(mv, p)}${mv && mv.moved < 0 ? `<div class="fb hint" style="margin-top:6px">⬇️ Let's build it up: ${esc(p.from.title)} goes to Level ${mv.lv}/5 for a bit.</div>` : ""}${workLine()}${solution()}`;
           $("#nx").style.display = ""; $("#hint").style.display = "none"; if (paused) holdNext();
         } else $("#fb").innerHTML = `<div class="fb no">Not quite. Try again! ${hintsIn ? "Read it once more and draw it. You can do this one." : hints ? "" : "Tap 💡 for a hint."}</div>${hints ? `<div class="fb hint"><b>👀 What to notice:</b> ${esc(p.steps[0])}${hints > 1 ? `<div style="margin-top:6px"><b>🧠 The plan:</b> ${esc(p.steps[1])}</div>` : ""}</div>` : ""}`;
       }
@@ -1190,7 +1192,7 @@ function exam(kind) {
     res.topics = {}; res.items.forEach(it => { const t = res.topics[it.topic] = res.topics[it.topic] || [0, 0]; t[1]++; if (it.you === it.a) t[0]++; });
     if (official) { if (kind === "daily") P.exams.daily[today] = { score: res.score, of: res.of }; else P.exams.weekly[res.week] = { score: res.score, of: res.of }; }
     P.exams.log.push(res); P.exams.log = P.exams.log.slice(-40);
-    fixQueue(kind, kind === "daily" ? "Daily exam" : "Weekly exam", res.items.map((it, j) => ({ num: j + 1, q: it.q, c: it.c, a: it.a, you: it.you, steps: it.steps }))); // 🔧
+    fixQueue(kind, kind === "daily" ? "Daily exam" : "Weekly exam", res.items.map((it, j) => ({ num: j + 1, q: it.q, c: it.c, a: it.a, you: it.you, steps: it.steps, t: it.topic, k: items[j].tid }))); // 🔧
     P.exams.log.slice(0, -10).forEach(e => (e.items || []).forEach(it => { delete it.steps; delete it.trap; delete it.c; }));
     save();
     if (res.score >= Math.ceil(res.of * 0.8)) confetti();
@@ -1297,14 +1299,20 @@ const ctWeek = () => Math.max(0, Math.floor((new Date(today + "T12:00:00") - new
 const ctLevels = () => { const w = ctWeek(); return [Math.min(5, 3 + w), Math.min(5, 4 + w)]; };
 const ctUnlock = (i, s = P.sprint[dk()]) => s && s.base ? 20000 : s && s.hard && s.items[i] ? ({ 3: 20000, 4: 30000 })[s.items[i].lv] || 45000 : KID === "ellis" && i >= 5 ? 45000 : 20000; // sets from before Dec 27 keep the old rule
 const CT_AGAIN = 5; // new problems of the same kind after his fixes, at most this many a day
-const ctGot = f => f.twin && f.twin.you != null ? !!f.twin.ok : !!f.found; // has he got the idea of a problem he missed?
+const MUST = KID === "ellis" && !PARENT ? { tries: 3, budget: 6, last: today >= CT_TO } : null; // 🔒 Bobby 2026-12-29 ("All three"): Ellis's mistake closes only when he gets a new problem of the same kind right (shared/fixit.js)
+const ctGot = f => f.open ? false : f.twin && f.twin.you != null ? !!f.twin.ok : !!f.found; // has he got the idea of a problem he missed?
 const ctDue = () => { const due = []; Object.keys(P.sprint).filter(d => d < dk()).sort().forEach(d => { const s = P.sprint[d]; (s.items || []).forEach((p, i) => { if (!p.tid) return; const f = (s.fix || {})[String(i)], k = due.indexOf(p.tid);
   if (f && f.done && !ctGot(f)) { if (k < 0) due.push(p.tid); } else if (k >= 0 && ((f && f.done) || (s.done && s.ans[i] === p.a))) due.splice(k, 1); }); }); return due; };
 const ctPast = () => { const n = {}; Object.values(P.sprint).forEach(s => { (s.items || []).forEach(p => { if (p.tid) n[p.tid] = (n[p.tid] || 0) + 1; }); }); return n; };
-function ctTwin(s, it) { // 💡 same idea, new numbers: a problem he has never met
-  const p = (s.lad || s.rev ? plItems(s) : s.items)[+it.key], X = p && baTid(p.tid) ? GYM.basics : GYM.contest, kind = X && p && X.BY[p.tid]; if (!kind || Object.values(s.fix || {}).filter(f => f.twin).length >= CT_AGAIN) return null;
-  for (let i = 0; i < 30; i++) { const c = X.make(p.tid); if (!c) return null; if (X === GYM.contest ? qSeen(c.q) : baSeen(c.q)) continue; if (X === GYM.contest) qMark(c.q); else baMark(c.q); return { q: c.q, c: c.c, a: c.a, idea: c.idea }; }
+function ctNew(s, it) { // a problem of the same kind that he has never met
+  const p = (s.lad || s.rev ? plItems(s) : s.items)[+it.key], X = p && baTid(p.tid) ? GYM.basics : GYM.contest, kind = X && p && X.BY[p.tid]; if (!kind) return MUST && p ? fqNew({ q: p.q, t: p.topic, k: p.tid }) : null;
+  for (let i = 0; i < 30; i++) { const c = X.make(p.tid); if (!c) return null; if (X === GYM.contest ? qSeen(c.q) : baSeen(c.q)) continue; if (X === GYM.contest) qMark(c.q); else baMark(c.q); return c; }
   return null; }
+const asTwin = c => c && { q: c.q, c: c.c, a: c.a, idea: c.idea, ...(c.near ? { near: 1 } : {}) }, asEx = c => c && { q: c.q, steps: c.steps, trap: c.trap };
+const EXS = {}; // 📖 at most 2 worked examples of a kind a day, then he reads those again: a few kinds have fewer than 100 new problems left, and he needs them to answer
+function exOf(key, make) { const m = EXS[key] && EXS[key].d === today ? EXS[key] : (EXS[key] = { d: today, l: [], n: 0 }); if (m.l.length < 2) { const c = asEx(make()); if (c) { m.l.push(c); return { ...c }; } } return m.l.length ? { ...m.l[m.n++ % m.l.length] } : null; }
+function ctTwin(s, it) { // 💡 same idea, new numbers
+  if (!MUST && Object.values(s.fix || {}).filter(f => f.twin).length >= CT_AGAIN) return null; return asTwin(ctNew(s, it)); }
 function ctBuild() {
   save();
   if (baOn()) return baBuild(); // a shorter set at worst, never a contest-level one
@@ -1329,7 +1337,7 @@ function ctBuildOld() { // only if the contest kinds can't fill a set
   }
   return items;
 }
-const ctTwins = s => Object.values(s.fix || {}).map(f => f.twin).filter(t => t && t.you != null);
+const ctTwins = s => Object.values(s.fix || {}).flatMap(f => (f.miss || []).concat(f.twin || [])).filter(t => t && t.you != null), ctOpen = s => Object.values(s.fix || {}).filter(f => f.open).length; // open = not closed yet (Ellis)
 const ctBand = (s, p) => baTid(p.tid) ? `step ${p.lv} of 5: ${(GYM.basics.BY[p.tid] || {}).name || ""}` : s.hard ? ({ 3: "like #8–12", 4: "like #13–18", 5: "like #19–25" })[p.lv] || "" : `L${p.lv}`; // where the problem would sit in a real AMC 8
 const ctMMSS = ms => { ms = Math.max(0, ms); const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const ctFixItems = s => s.items.map((p, i) => ({ p, i })).filter(({ p, i }) => s.ans[i] != null ? s.ans[i] !== p.a : (s.view[i] || 0) >= ctUnlock(i, s))
@@ -1361,11 +1369,11 @@ function sprintScreen() {
     const fx = ctFixItems(s);
     if (!s.fixDone && fx.length) {
       setCtx({ screen: "fix mistakes", test: true });
-      app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1><span class="pill">${s.score} / ${s.of}</span></div><p class="sub">You got ${s.score} of ${s.of} in ${ctMMSS(s.used)}. Work out each miss yourself: one hint, never the answer. ${s.hard || s.base ? "Then use the same idea on a new problem. " : ""}AMC opens when every one is done.</p><div id="fixBox"></div>`;
-      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.hard || s.base ? it => ctTwin(s, it) : null, done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); sprintScreen(); } });
+      app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1><span class="pill">${s.score} / ${s.of}</span></div><p class="sub">You got ${s.score} of ${s.of} in ${ctMMSS(s.used)}. Work out each miss yourself: one hint, never the answer. ${MUST ? "Then get a new problem like it right to close it. " : s.hard || s.base ? "Then use the same idea on a new problem. " : ""}AMC opens when every one is done.</p><div id="fixBox"></div>`;
+      window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.hard || s.base ? it => ctTwin(s, it) : null, must: s.hard || s.base ? MUST : null, example: it => exOf(((s.lad || s.rev ? plItems(s) : s.items)[+it.key] || {}).tid || it.q, () => ctNew(s, it)), done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); stillSet(s, s.items); save(); sprintScreen(); } });
       return;
     }
-    app.innerHTML = `<div class="top"><h1>🏁 Contest set done</h1><span class="pill">${s.score} / ${s.of}</span></div><div class="card"><p>Time: ${ctMMSS(s.used)} of ${CT_MIN}:00${s.reason === "time" ? " (time ran out)" : ""}.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.${ctTwins(s).length ? ` New problems with the same idea: ${ctTwins(s).filter(t => t.ok).length} of ${ctTwins(s).length} right.` : ""}` : " Every one right! 🎉"}</p>
+    app.innerHTML = `<div class="top"><h1>🏁 Contest set done</h1><span class="pill">${s.score} / ${s.of}</span></div><div class="card"><p>Time: ${ctMMSS(s.used)} of ${CT_MIN}:00${s.reason === "time" ? " (time ran out)" : ""}.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.${ctTwins(s).length ? ` New problems with the same idea: ${ctTwins(s).filter(t => t.ok).length} of ${ctTwins(s).length} right.` : ""}${ctOpen(s) ? ` ${ctOpen(s)} still open${today >= CT_TO ? "" : `: ${ctOpen(s) === 1 ? "that idea comes" : "those ideas come"} back another day`}.` : ""}` : " Every one right! 🎉"}</p>
       <div class="row">${s.items.map((p, i) => `<span class="pill" style="background:${s.ans[i] == null ? "#eee" : s.ans[i] === p.a ? "#c9f7dc" : "#ffd3d3"}">${i + 1} ${s.ans[i] == null ? "—" : s.ans[i] === p.a ? "✓" : "✗"}</span>`).join(" ")}</div>
       <button class="btn go" id="ctHome">Go to my AMC lessons →</button></div>`;
     dayAward(); $("#ctHome").onclick = home; return;
@@ -1405,13 +1413,40 @@ function sprintScreen() {
   draw();
 }
 // 🔧 fix-your-mistakes for exams and checkpoints: one pending list at a time; AMC home waits until it's done
-function fixQueue(kind, label, list) { // list: [{ q, c, a, you, steps }]
-  if (PARENT) return; const items = list.map((p, i) => ({ key: String(i), num: p.num || i + 1, q: p.q, c: p.c, you: p.you == null ? -1 : p.you, a: p.a, hint: (p.steps || [])[0] || "" })).filter(x => x.you !== x.a && x.c && x.c.length);
-  if (!items.length) return; P.fixq = { kind, label, d: today, items, store: {}, done: false }; save(); }
+// 🔒 Ellis (MUST): each item also keeps its topic (t) and kind (k), so the same kind can be made again. What stays open goes to P.still, and up to 3 of the
+// oldest come back with the next test's fixes (never on top of a long list).
+// P.still = { key: { q, t, k, d, n, at, gone } }: gone = taken back into a list or closed. Two copies are merged by the newest change (mergeP here, mergeAmcP in app.js).
+P.still = P.still || {};
+const stillOn = () => Object.values(P.still).filter(x => !x.gone).sort((a, b) => a.at - b.at);
+const stillAdd = L => { L.forEach(x => { const k = qh(x.q), o = P.still[k] || {}; P.still[k] = { q: x.q, t: x.t, k: x.k, d: today, n: (o.n || 0) + 1, at: Math.max(Date.now(), (o.at || 0) + 1) }; }); const all = Object.entries(P.still); if (all.length > 80) P.still = Object.fromEntries(all.sort((a, b) => (a[1].gone || 0) - (b[1].gone || 0) || b[1].at - a[1].at).slice(0, 60)); };
+const stillSet = (s, items) => { if (MUST) stillAdd(items.filter((p, i) => ((s.fix || {})[String(i)] || {}).open && !(baTid(p.tid) && baHas(p.topic))).map(p => ({ q: p.q, t: p.topic, k: p.tid }))); }; // a daily set or topic: basics steps come back through baDue, contest-level ones (a topic a watched check opened) through this list
+function fixQueue(kind, label, list) { // list: [{ q, c, a, you, steps, t, k }]
+  if (PARENT) return; const items = list.map((p, i) => ({ key: String(i), num: p.num || i + 1, q: p.q, c: p.c, you: p.you == null ? -1 : p.you, a: p.a, hint: (p.steps || [])[0] || "", ...(MUST ? { t: p.t, k: p.k } : {}) })).filter(x => x.you !== x.a && x.c && x.c.length);
+  if (!items.length) return; const back = MUST && items.length <= 10 ? stillOn().slice(0, 3).map((x, i) => { x.gone = 1; x.at = Math.max(Date.now(), x.at + 1); return { key: `b${i}`, num: 0, q: x.q, c: [], you: -1, a: -2, hint: "", t: x.t, k: x.k, back: 1 }; }) : [];
+  P.fixq = { kind, label, d: today, items, ...(back.length ? { back } : {}), store: {}, done: false }; save(); } // back is kept apart: a page still on the old code can't show such an item, so it doesn't see it
+const fqWords = q => new Set(String(q).replace(/\b[A-Z]{3,}\b/g, " ").toLowerCase().replace(/[^a-z ]+/g, " ").split(/\s+/).filter(x => x.length > 1));
+const fqLike = (a, b) => { const x = fqWords(a), y = fqWords(b), n = [...x].filter(w => y.has(w)).length; return n / Math.max(1, x.size + y.size - n) >= 0.6; }; // the same wording, whatever the numbers
+function fqWord(it, l) { // a checkpoint's word or "why does it work" question: another word or move of the same chapter, asked the same way
+  const W = /^What does "/.test(it.q) ? 1 : /^Which word means:/.test(it.q) ? 2 : 0, M = /^Power move: "/.test(it.q) ? 1 : /^Which power move does/.test(it.q) ? 2 : 0; if (!W && !M) return null;
+  for (const x of shuffle((W ? l.words : l.moves).slice())) { const rest = shuffle(LES.flatMap(y => W ? y.words : y.moves).filter(y => W ? y[2] !== x[2] && y[0] !== x[0] : y.why !== x.why && y.m !== x.m)), f = W ? (W === 1 ? y => y[2] : y => y[0]) : M === 1 ? y => y.why : y => y.m, c = [f(x)]; for (const y of rest) if (c.length < 5 && !c.includes(f(y))) c.push(f(y));
+    const q = W === 1 ? `What does "${x[0]}" mean?` : W ? `Which word means: ${x[2]}?` : M === 1 ? `Power move: "${x.m}"\nWhy does it work?` : `Which power move does this reason explain?\n"${x.why}"`; if (c.length < 5 || qSeen(q)) continue; const ch = shuffle(c.slice()); qMark(q);
+    return { q, c: ch, a: ch.indexOf(c[0]), steps: W ? [`${x[0]}: ${x[2]}`, `Example: ${x[3]}`] : [`${x.m}: ${x.why}`], trap: "", idea: W ? "Say what the word means in your own words before you look at the choices." : "Ask yourself what the move does to the numbers, and why that is allowed." }; }
+  return null; }
+function fqNew(it) { // a new problem like one he missed in an exam or a checkpoint: the same kind; if none can be made, the same topic at his step
+  const done = c => ({ ...c, idea: c.idea || ((GYM.contest || { BY: {} }).BY[c.tid] || {}).idea || (c.steps || [])[0] || "" }), ok = c => c && c.q && c.c && c.c.length === 5 && c.a >= 0 && (c.steps || []).length;
+  if (baTid(it.k)) { for (let i = 0; i < 40; i++) { const c = B5.make(it.k); if (!c) break; if (baSeen(c.q)) continue; baMark(c.q); return c; } return null; }
+  let id = it.t; if (!id) for (const e of (P.exams.log || []).slice().reverse()) { const x = (e.items || []).find(y => y.q === it.q); if (x) { id = x.topic; break; } } // lists from before Dec 29
+  if (!id || lessonOf(id) < 0) return null; const wd = fqWord(it, LES[lessonOf(id)]); if (wd) return wd;
+  for (let i = 0; i < 300; i++) { let c = null; try { c = GYM.makeAt(id, 1 + i % 5, it.k ? { tid: it.k } : null); } catch (e) {} if (!ok(c) || !(it.k ? c.tid === it.k : fqLike(c.q, it.q)) || qSeen(c.q)) continue; qMark(c.q); return done(c); }
+  if (baHas(id)) { const c = baNew(id, null, null, false, true); return c && { ...c, near: 1 }; }
+  for (let i = 0; i < 60; i++) { let c = null; try { c = GYM.makeAt(id, 1 + i % 3); } catch (e) {} if (!ok(c) || qSeen(c.q)) continue; qMark(c.q); return { ...done(c), near: 1 }; }
+  return null; }
 function fixPending() {
   const f = P.fixq; setCtx({ screen: "fix mistakes", test: true }); window.scrollTo(0, 0);
-  app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1></div><p class="sub">${esc(f.label)}: work out each miss yourself. One hint, never the answer. Your lessons open when every one is done.</p><div id="fixBox"></div>`;
-  window.FixIt.run(document.getElementById("fixBox"), f.items, f.store, { save, real: KID === "eric", done: () => { f.done = true; f.doneAt = Date.now(); P.fixLog = (P.fixLog || []).concat([{ kind: f.kind, label: f.label, d: f.d, items: f.items.map(x => ({ q: qKey(x.q), you: x.you })), store: f.store }]).slice(-30); P.fixq = null; save(); home(); } });
+  app.innerHTML = `<div class="top"><h1>🔧 Fix your mistakes</h1></div><p class="sub">${esc(f.label)}: work out each miss yourself. ${MUST ? "A mistake closes when you get a new problem like it right." : "One hint, never the answer."} Your lessons open when every one is done.</p><div id="fixBox"></div>`;
+  const all = f.items.concat(f.back || []); window.FixIt.run(document.getElementById("fixBox"), all, f.store, { save, real: KID === "eric", again: MUST ? it => asTwin(fqNew(it)) : null, must: MUST, example: it => exOf(it.k || it.q, () => fqNew(it)), signs: MUST ? SIGNS.take : null, done: () => { f.done = true; f.doneAt = Date.now(); P.fixLog = (P.fixLog || []).concat([{ kind: f.kind, label: f.label, d: f.d, items: f.items.map(x => ({ q: qKey(x.q), you: x.you })), store: f.store }]).slice(-30);
+    if (MUST) stillAdd(all.filter(x => (f.store[x.key] || {}).open));
+    P.fixq = null; save(); home(); } });
 }
 function contestFocusHtml() {
   if (!ctOn()) return ""; const w = ctWeak();
@@ -1420,8 +1455,8 @@ function contestFocusHtml() {
 function contestParentHtml() {
   const days = Object.keys(P.sprint || {}).sort().slice(-14).reverse(); if (!days.length) return `<p class="sub">No contest sets yet.</p>`;
   return `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Score</th><th align="left">Time</th><th align="left">Screen away</th><th align="left">Fixes</th></tr>${days.map(d => { const s = P.sprint[d], fx = s.done ? ctFixItems(s) : [], fv = Object.values(s.fix || {});
-    return `<tr><td>${dLabel(d)}</td><td>${s.done ? `${s.score}/${s.of}` : "in progress"}</td><td>${s.done ? ctMMSS(s.used) : "—"}</td><td>${ctMMSS(s.away || 0)}</td><td>${s.done ? (fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found${ctTwins(s).length ? `; same idea on a new problem ${ctTwins(s).filter(t => t.ok).length}/${ctTwins(s).length}` : ""}` : "none needed") : ""}</td></tr>`; }).join("")}</table>
-    ${(() => { const s = P.sprint[days[0]]; return s && s.done ? `<details><summary>${dLabel(days[0])}: every problem, his answer, the key and his fix</summary>${s.items.map((p, i) => { const f = (s.fix || {})[String(i)]; return `<div style="border-top:1px dashed #ccc;padding:6px 0"><b>${i + 1}.</b> ${esc(p.q)}<br><span class="sub">${esc(topicName(p.topic))} · ${ctBand(s, p)}${p.back ? " · idea back from an earlier set" : ""} · ${Math.round((s.view[i] || 0) / 1000)} s${s.capped[i] ? " · moved on at 3 min" : ""} · his: ${s.ans[i] == null ? "blank" : LET[s.ans[i]]} · key: ${LET[p.a]}${f ? ` · fix: ${esc(f.reason || "")}${f.done ? (f.found ? " → found it: “" + esc(f.note || "") + "”" : " → not found") : ""}` : ""}${f && f.twin && f.twin.you != null ? `<br>💡 ${esc(f.twin.idea)}<br>New problem, same idea: ${esc(f.twin.q)} · his: ${LET[f.twin.you]} · key: ${LET[f.twin.a]} · ${f.twin.s || 0} s ${f.twin.ok ? "✓" : "✗ (comes back in a later set)"}` : ""}</span></div>`; }).join("")}</details>` : ""; })()}`;
+    return `<tr><td>${dLabel(d)}</td><td>${s.done ? `${s.score}/${s.of}` : "in progress"}</td><td>${s.done ? ctMMSS(s.used) : "—"}</td><td>${ctMMSS(s.away || 0)}</td><td>${s.done ? (fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found${ctTwins(s).length ? `; same idea on a new problem ${ctTwins(s).filter(t => t.ok).length}/${ctTwins(s).length}` : ""}${ctOpen(s) ? `; ${ctOpen(s)} left open that day` : ""}` : "none needed") : ""}</td></tr>`; }).join("")}</table>
+    ${(() => { const s = P.sprint[days[0]]; return s && s.done ? `<details><summary>${dLabel(days[0])}: every problem, his answer, the key and his fix</summary>${s.items.map((p, i) => { const f = (s.fix || {})[String(i)]; return `<div style="border-top:1px dashed #ccc;padding:6px 0"><b>${i + 1}.</b> ${esc(p.q)}<br><span class="sub">${esc(topicName(p.topic))} · ${ctBand(s, p)}${p.back ? " · idea back from an earlier set" : ""} · ${Math.round((s.view[i] || 0) / 1000)} s${s.capped[i] ? " · moved on at 3 min" : ""} · his: ${s.ans[i] == null ? "blank" : LET[s.ans[i]]} · key: ${LET[p.a]}${f ? ` · fix: ${esc(f.reason || "")}${f.done ? (f.found ? " → found it: “" + esc(f.note || "") + "”" : " → not found") : ""}` : ""}${f && f.twin ? `<br>💡 ${esc(f.twin.idea)}` : ""}${f ? (f.miss || []).concat(f.twin || []).filter(t => t.you != null).map(t => `<br>New problem, same idea: ${esc(t.q)} · his: ${LET[t.you]} · key: ${LET[t.a]} · ${t.s || 0} s ${t.ok ? "✓" : "✗"}`).join("") + (f.open || (f.done && f.twin && f.twin.ok === false) ? " (comes back in a later set)" : "") : ""}</span></div>`; }).join("")}</details>` : ""; })()}${stillOn().length ? `<p class="sub">🔧 Still open from exams and checkpoints: ${stillOn().length}. They come back with the fixes of his next tests and close when he gets a new problem like it right.</p>` : ""}`;
 }
 
 // ===================== 🧱 Basics first (Bobby 2026-12-27: "adjust the learning based on what they did wrong, and you know what they really know") =====================
@@ -1430,6 +1465,7 @@ function contestParentHtml() {
 //   2. The daily set, the topic of the day, its review, the gym, the mixed review and the daily exam use amc/gym5.js: 12 topics, 5 small steps each, from the
 //      plain idea to problems like 1-8 of a real AMC 8. Each new step is taught first (idea, method, a worked example that is never asked).
 //   3. Three right in a row opens the next step; two misses in a row teach the step again with a new example, and two more go one step down.
+//      Ellis (baSlow, Dec 29): 4 right in his last 5 to go up, 3 misses in his last 5 to go down, in the gym too.
 //      Homework can climb these 5 steps, nothing more. Contest-level problems in a topic stay closed until a watched check shows he has it (4 of 5):
 //      then the hub adds the topic to BA.open. (Round 2 checkpoints and the Jan 4/11/18 tests are as they were; so are all points.)
 //   4. Every miss still goes to fix-your-mistakes, then the same idea with new numbers (ctTwin). Never the answer, never the same problem twice (qSeen).
@@ -1455,7 +1491,7 @@ function baOn(d = today) { return !!B5 && CT_KIDS.includes(KID) && d >= BA_FROM 
 function baTid(tid) { return !!(B5 && B5.BY[tid]); }
 function baHas(id) { return !!B5 && B5.TOPICS.includes(id) && !BA.open.includes(id); }
 function baStep(id) { return Math.max(1, Math.min(5, (P.base[id] || {}).st || BA.start[id] || 1)); }
-function baSet(id, st, top) { const o = P.base[id] || {}; P.base[id] = { ...o, st: Math.max(1, Math.min(5, st)), at: Date.now(), ...(top ? { top: today } : {}) }; }
+function baSet(id, st, top) { const o = P.base[id] || {}; P.base[id] = { ...o, st: Math.max(1, Math.min(5, st)), ...(o.last ? { last: [] } : {}), at: Date.now(), ...(top ? { top: today } : {}) }; }
 function baPlanDays() { const old = PL_TOPICS_BY[KID] || {}, days = {}; Object.keys(old).filter(d => d < BA_FROM).forEach(d => { days[d] = old[d]; }); return Object.assign(days, BA_DAYS[KID] || {}); }
 function baStepBadge(id) { return baOn() && baHas(id) ? `<span class="wk" style="background:#7c4dff;right:auto;left:10px">🧱 Step ${baStep(id)} of 5</span>` : ""; }
 const baQuiet = p => baOn() && !BA.open.includes(p.topic || (p.from && p.from.id)); // easy basics must not raise the old gym level (checkpoints use it)
@@ -1490,9 +1526,21 @@ function baTeach(s, head) { // 📖 one step: the idea, the method, and an examp
   app.innerHTML = `${head}${st.msg ? `<div class="fb ${st.msg.startsWith("⬆") ? "ok" : "hint"}">${esc(st.msg)}</div>` : ""}<div class="card"><div class="sub">${l.emoji} ${esc(l.title)} · step ${st.lv} of 5</div><div class="q">${esc(k.name)}</div><p style="font-size:20px">💡 ${esc(k.idea)}</p><ol>${k.how.map(h => `<li>${esc(h)}</li>`).join("")}</ol></div>
     <div class="card">${st.ex.q ? `<div class="sub">Watch one get solved</div><p class="q" style="white-space:pre-line">${esc(st.ex.q)}</p><div class="sol">${st.ex.steps.map((x, n) => `<div class="step s${n}"><span class="lb">${LABELS[n]}</span><div>${esc(x)}</div></div>`).join("")}<div class="trap">⚠️ <b>Trap:</b> ${esc(st.ex.trap)}</div></div>` : ""}
       <div class="row"><button class="btn go" id="baGo" disabled>My turn →</button> <span class="sub" id="baW"></span></div></div>`;
-  const t0 = Date.now(), need = Math.ceil(20 * plScale()), tick = () => { const b = $("#baGo"); if (!b) return clearInterval(iv); const left = need - Math.floor((Date.now() - t0) / 1000); b.disabled = left > 0; $("#baW").textContent = left > 0 ? `Read it for ${left} more seconds.` : "Then 3 right in a row opens the next step."; if (left <= 0) clearInterval(iv); }, iv = setInterval(tick, 500); tick();
+  const t0 = Date.now(), need = Math.ceil(20 * plScale()), tick = () => { const b = $("#baGo"); if (!b) return clearInterval(iv); const left = need - Math.floor((Date.now() - t0) / 1000); b.disabled = left > 0; $("#baW").textContent = left > 0 ? `Read it for ${left} more seconds.` : baSlow() ? "Then 4 right out of 5 opens the next step." : "Then 3 right in a row opens the next step."; if (left <= 0) clearInterval(iv); }, iv = setInterval(tick, 500); tick();
   $("#baGo").onclick = () => { if (dayOver() && !st.items.length) return home(); st.taught = st.lv; st.msg = ""; st.ex = null; save(); planScreen(); }; }
+// 🐢 Bobby 2026-12-29 ("All three"): Ellis climbs more slowly. On Dec 28 three in a row took him to "Prime or not", where he got 1 of 10. For him
+// a step opens after 4 right in his last 5, and 3 misses in his last 5 go one step back, in the topic of the day and in the gym. Points are as they were.
+// "Slow all his topics" (Bobby, the same evening): every topic, and the contest levels of a topic a watched check has opened too (shared/adapt.js: slow).
+const baSlow = () => KID === "ellis", last5 = (a, ok) => { const w = (a || []).concat(ok ? 1 : 0).slice(-5), y = w.filter(Boolean).length; return { w, up: w.length === 5 && y >= 4, down: w.length - y >= 3 }; };
+function baClimbSlow(s, p, ok) {
+  const st = s.lad, id = s.topics[0], k = B5.BY[p.tid] || {}; st.streak = ok ? (st.streak || 0) + 1 : 0; st.miss = ok ? 0 : (st.miss || 0) + 1;
+  st.msg = ok ? "✓ Right." : `✗ Not this time. It goes on your fix list. Remember: ${k.idea || ""}`; if (p.topic !== id) return; // a stand-in from another topic doesn't move him
+  const r = last5(st.last, ok); st.last = r.w; const fresh = () => { st.last = []; st.streak = 0; st.miss = 0; };
+  if (r.up) { fresh(); if (st.lv < 5) { st.lv++; st.top = Math.max(st.top, st.lv); if (st.lv > baStep(id)) baSet(id, st.lv); st.msg = ok ? `⬆️ 4 right out of 5! On to step ${st.lv}.` : `✗ Not that one: it goes on your fix list. But 4 of your last 5 were right, so on to step ${st.lv}.`; } else if (!st.over) { st.over = 1; baSet(id, 5, true); st.msg = "⬆️ That's all 5 steps of this topic. Now they come mixed."; } }
+  else if (r.down) { fresh(); st.over = 0; st.taught = 0; if (st.lv > 1) { st.lv--; if (!st.down && st.lv < baStep(id)) { st.down = 1; baSet(id, baStep(id) - 1); } /* at most one saved step back a day */ st.msg = "Let's go back one step and make it solid."; } else st.msg = "Let's look at this step once more, with a new example."; }
+  else if (st.miss >= 2) { st.miss = 0; st.taught = 0; st.msg = "Let's look at this step once more, with a new example."; } }
 function baClimb(s, p, ok) { // after each problem of the day's topic
+  if (baSlow()) return baClimbSlow(s, p, ok);
   const st = s.lad, id = s.topics[0], k = B5.BY[p.tid] || {};
   if (ok) { st.streak++; st.miss = 0; st.msg = "✓ Right.";
     if (st.streak >= 3) { st.streak = 0; st.again = 0; if (st.lv < 5) { st.lv++; st.top = Math.max(st.top, st.lv); if (st.lv > baStep(id)) baSet(id, st.lv); st.msg = `⬆️ 3 in a row! On to step ${st.lv}.`; } else { st.over = 1; baSet(id, 5, true); st.msg = "⬆️ That's all 5 steps of this topic. Now they come mixed."; } } }
@@ -1504,7 +1552,9 @@ function baGym(l) { // ♾️ the gym: the steps he has reached in this chapter.
   for (const lv of [1, 2, 3]) for (let t = 0; t < 30; t++) { let c = null; try { c = GYM.makeAt(l.id, lv); } catch (e) {} if (!c || !c.q || !c.c || c.c.length < 4 || qSeen(c.q)) continue; if (pausedKind(c.q)) { paused = true; continue; } qMark(c.q); save(); return { p: { ...c, glv: lv } }; }
   return { p: null, paused }; }
 function baGymMark(p, first) { // 4 first-try rights in a row on his newest step open the next one
-  const id = p.topic, o = P.base[id] || {}; if (p.lv !== baStep(id)) return null; const run = first ? (o.run || 0) + 1 : 0; P.base[id] = { ...o, st: baStep(id), run, at: o.at || 1 }; // "at" is when the step last CHANGED: the merge of two devices goes by it
+  const id = p.topic, o = P.base[id] || {}; if (p.lv !== baStep(id)) return null;
+  if (baSlow()) { const r = last5(o.last, first), up = r.up && p.lv < 5, down = r.down && p.lv > 1; P.base[id] = { ...o, st: baStep(id), run: 0, last: up || down ? [] : r.w, at: o.at || 1 }; if (!up && !down) return null; baSet(id, p.lv + (up ? 1 : -1)); return { [up ? "up" : "down"]: B5.at(id, p.lv + (up ? 1 : -1)) }; }
+  const run = first ? (o.run || 0) + 1 : 0; P.base[id] = { ...o, st: baStep(id), run, at: o.at || 1 }; // "at" is when the step last CHANGED: the merge of two devices goes by it
   if (run < 4 || p.lv >= 5) return null; P.base[id].run = 0; baSet(id, p.lv + 1); return { up: B5.at(id, p.lv + 1) }; }
 function baExam(id, level, used) { const st = baStep(id), p = baNew(id, level === "easy" ? Math.max(1, st - 1) : st); if (!p) return null; used.add(p.q); return { ...p, from: LES[lessonOf(id)], topic: id, level }; }
 
@@ -1574,7 +1624,7 @@ function planScreen() {
   const head = `<div class="top"><h1>🎯 Today's contest training${rName()}</h1><span class="pill">${Math.max(0, Math.ceil((new Date("2027-01-23T12:00:00") - new Date(today + "T12:00:00")) / 864e5))} days to the AMC 8</span></div>`;
   if (!s.ladDone && !s.read) {
     const ideas = s.topics.map(id => { const l = LES[lessonOf(id)]; return `<div class="card"><div class="q">${l.emoji} ${esc(l.title)}</div><ol>${(l.moves || []).map(m => `<li><b>${esc(m.m)}</b><br><span class="sub">${esc(m.why)}</span></li>`).join("")}</ol></div>`; }).join("");
-    app.innerHTML = `${head}<p class="sub">Topic of the day: ${s.topics.map(t => esc(topicName(t))).join(" + ")}. Read the key ideas, then ${PL_N} problems that get harder. Get 3 right in a row to move up a level. Level 5 is real AMC level.</p>${ideas}
+    app.innerHTML = `${head}<p class="sub">Topic of the day: ${s.topics.map(t => esc(topicName(t))).join(" + ")}. Read the key ideas, then ${PL_N} problems that get harder. ${baSlow() && baOn() ? "Get 4 right out of 5" : "Get 3 right in a row"} to move up a level. Level 5 is real AMC level.</p>${ideas}
       <div class="card"><button class="btn go" id="plRead" disabled>I've read them: start the ${PL_N} problems</button> <span class="sub" id="plReadW">Read for 30 seconds first.</span></div>`;
     const t0 = Date.now(), iv = setInterval(() => { const b = $("#plRead"); if (!b) return clearInterval(iv); const left = Math.ceil(30 * plScale()) - Math.floor((Date.now() - t0) / 1000); if (left <= 0) { b.disabled = false; $("#plReadW").textContent = ""; clearInterval(iv); } else $("#plReadW").textContent = `Read for ${left} more seconds.`; }, 500);
     $("#plRead").onclick = () => { if (dayOver()) return home(); s.read = Date.now(); s.lad = { items: [], lv: 3, streak: 0, top: 3 }; save(); planScreen(); };
@@ -1585,15 +1635,15 @@ function planScreen() {
   const fx = plFixItems(s);
   if (!s.fixDone && fx.length) {
     setCtx({ screen: "fix mistakes", test: true });
-    app.innerHTML = `${head}<h2>🔧 Fix your mistakes</h2><p class="sub">Work out each miss from today's plan yourself: one hint, never the answer. AMC opens when every one is done.</p><div id="fixBox"></div>`;
-    window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.base ? it => ctTwin(s, it) : null, done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); save(); planScreen(); } });
+    app.innerHTML = `${head}<h2>🔧 Fix your mistakes</h2><p class="sub">Work out each miss from today's plan yourself: ${MUST ? "a mistake closes when you get a new problem like it right." : "one hint, never the answer."} AMC opens when every one is done.</p><div id="fixBox"></div>`;
+    window.FixIt.run(document.getElementById("fixBox"), fx, s.fix, { save, real: KID === "eric", signs: SIGNS.take, again: s.base ? it => ctTwin(s, it) : null, must: s.base ? MUST : null, example: it => exOf(((s.lad || s.rev ? plItems(s) : s.items)[+it.key] || {}).tid || it.q, () => ctNew(s, it)), done: () => { s.fixDone = true; s.fixDoneAt = Date.now(); stillSet(s, plItems(s)); save(); planScreen(); } });
     return;
   }
   if (!s.fixDone) { s.fixDone = true; save(); }
   if (!s.doneAt) { s.doneAt = Date.now(); save(); }
   dayAward();
   const L = s.lad || { items: [] }, R = s.rev || { items: [] };
-  app.innerHTML = `${head}<div class="card"><p class="q">${dbl() && RND === 1 ? "Round 1 of 2 done 🎉 Next: a new contest set and a new topic." : "Plan done for today 🎉"} ${amcDayDone() ? "+10 ⭐ for finishing the whole day" : ""}</p><p class="sub">${esc(DAY_LINE)}</p>${workOn() ? `<p id="workNext"><b>${workNextLine()}</b></p>` : ""}<p>${L.items.length ? `Topic of the day: ${L.items.filter(p => p.you === p.a).length} of ${L.items.length} right, up to ${s.base ? "step" : "level"} ${L.top}. ` : ""}Review: ${R.items.filter(p => p.you === p.a).length} of ${R.items.length} right.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.` : ""}</p>
+  app.innerHTML = `${head}<div class="card"><p class="q">${dbl() && RND === 1 ? "Round 1 of 2 done 🎉 Next: a new contest set and a new topic." : "Plan done for today 🎉"} ${amcDayDone() ? "+10 ⭐ for finishing the whole day" : ""}</p><p class="sub">${esc(DAY_LINE)}</p>${workOn() ? `<p id="workNext"><b>${workNextLine()}</b></p>` : ""}<p>${L.items.length ? `Topic of the day: ${L.items.filter(p => p.you === p.a).length} of ${L.items.length} right, up to ${s.base ? "step" : "level"} ${L.top}. ` : ""}Review: ${R.items.filter(p => p.you === p.a).length} of ${R.items.length} right.${fx.length ? ` You fixed ${Object.values(s.fix || {}).filter(f => f.found).length} of ${fx.length} misses yourself.${ctOpen(s) ? ` ${ctOpen(s)} still open${today >= CT_TO ? "" : `: ${ctOpen(s) === 1 ? "that idea comes" : "those ideas come"} back another day`}.` : ""}` : ""}</p>
     <button class="btn go" id="plHome">${dbl() && RND === 1 ? "Go to round 2 →" : "Go to my AMC lessons →"}</button></div>`;
   $("#plHome").onclick = home;
 }
@@ -1620,6 +1670,8 @@ function plRun(s, part, head) {
       if (p.view < wait || p.you != null) return; p.you = +b.dataset.j; p.at = Date.now(); const ok = p.you === p.a;
       track({ ts: Date.now(), d: today, m: "plan", ...rTag(), t: p.topic, lv: p.lv, s: Math.round(p.view / 1000), total: Math.round(p.view / 1000), ok, tr: 1, h: 0, q: qKey(p.q), ...(s.base ? { k: p.tid, t0: p.t0 } : {}) });
       if (part === "lad" && s.base) baClimb(s, p, ok);
+      else if (part === "lad" && baSlow() && baOn()) { const r = last5(st.last, ok), up = r.up && st.lv < 5, down = r.down && st.lv > 3; st.streak = ok ? st.streak + 1 : 0; st.last = r.w; st.msg = ok ? "✓ Right." : "✗ Not this time. It goes on your fix list for later."; // contest levels 3 to 5
+        if (up || down) { st.lv += up ? 1 : -1; st.top = Math.max(st.top, st.lv); st.last = []; st.streak = 0; st.msg = up ? (ok ? `⬆️ 4 right out of 5! Up to level ${st.lv}.` : `✗ Not that one: it goes on your fix list. But 4 of your last 5 were right, so up to level ${st.lv}.`) : `✗ Not this time. It goes on your fix list. Let's make level ${st.lv} solid first.`; } }
       else if (part === "lad") { if (ok) { st.streak++; if (st.streak >= 3 && st.lv < 5) { st.lv++; st.streak = 0; st.top = Math.max(st.top, st.lv); st.msg = `⬆️ 3 in a row! Up to level ${st.lv}.`; } else st.msg = "✓ Right."; } else { st.streak = 0; st.msg = "✗ Not this time. It goes on your fix list for later."; } }
       else st.msg = ok ? "✓ Right." : "✗ Not this time. It goes on your fix list for later.";
       clearInterval(plTimer); save(); plRun(s, part, head);
@@ -1646,7 +1698,7 @@ function planParentHtml() {
   const next = Object.keys(PLT()).filter(d => d >= today).slice(0, 3).map(d => { const x = plDay(d); return `${d}: ${x ? (x.kind === "mix" ? "mixed review" : x.topics.map(t => esc(topicName(t))).join(" + ")) : ""}`; }).join(" · ");
   const rows = days.map(d => { const s = P.plan[d], L = s.lad || { items: [] }, R = s.rev || { items: [] }, fx = plFixItems(s), fv = Object.values(s.fix || {});
     const avg = a => a.length ? Math.round(a.reduce((x, p) => x + (p.view || 0), 0) / a.length / 1000) + " s" : "—";
-    return `<tr><td>${dLabel(d)}</td><td>${s.kind === "trip" ? "trip day" : s.kind === "mix" ? "mixed" : s.topics.map(t => esc(topicName(t))).join(" + ")}</td><td>${L.items.length ? `${L.items.filter(p => p.you === p.a).length}/${L.items.length} · top ${s.base ? "step " : "L"}${L.top} · ${avg(L.items)}` : "—"}</td><td>${R.items.length ? `${R.items.filter(p => p.you === p.a).length}/${R.items.length}` : "—"}</td><td>${fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found` : s.revDone ? "none needed" : ""}</td></tr>`; }).join("");
+    return `<tr><td>${dLabel(d)}</td><td>${s.kind === "trip" ? "trip day" : s.kind === "mix" ? "mixed" : s.topics.map(t => esc(topicName(t))).join(" + ")}</td><td>${L.items.length ? `${L.items.filter(p => p.you === p.a).length}/${L.items.length} · top ${s.base ? "step " : "L"}${L.top} · ${avg(L.items)}` : "—"}</td><td>${R.items.length ? `${R.items.filter(p => p.you === p.a).length}/${R.items.length}` : "—"}</td><td>${fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found${ctTwins(s).length ? `; same idea on a new problem ${ctTwins(s).filter(t => t.ok).length}/${ctTwins(s).length}` : ""}${ctOpen(s) ? `; ${ctOpen(s)} left open that day` : ""}` : s.revDone ? "none needed" : ""}</td></tr>`; }).join("");
   return `<p class="sub">Next: ${next || "contest day"}. Test days (Jan 4, 11, 18) have no plan; Jan 22 is the contest set only.</p>${rows ? `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Topic</th><th align="left">Climb (right · top level · avg time)</th><th align="left">Review</th><th align="left">Fixes</th></tr>${rows}</table>` : `<p class="sub">No plan days yet. The first is Dec 24.</p>`}`;
 }
 
@@ -1766,7 +1818,25 @@ const METHODS = {
       { k: "story", make: (s, d) => { const [x, y] = MNAMES[Math.floor(Math.random() * MNAMES.length)]; return { q: `${x} and ${y} have ${2 * s + d} stickers together. ${x} has ${d} more than ${y}. How many stickers does ${x} have?`, a: s + d, w: [s, s + d / 2, 2 * s, 2 * s + d - d / 2],
         h: "The total is the stickers they have together. Who has the extra piece, and whose number does the question ask for?" }; } },
       { k: "rectangle", make: (s, d) => ({ q: `A rectangle is ${d} cm longer than it is wide. Its perimeter is ${2 * (2 * s + d)} cm. How long is the rectangle, in cm?`, a: s + d, w: [s, s + d / 2, 2 * s + d, 2 * s + 2 * d],
-        h: "Going all the way around is two lengths and two widths. So what do ONE length and ONE width add to? That is your total." }) }] } };
+        h: "Going all the way around is two lengths and two widths. So what do ONE length and ONE width add to? That is your total." }) }] },
+  // 🧱 Bobby 2026-12-29 ("All three"): on Dec 28 Ellis got 1 of 10 on "how many of these are prime"
+  primes: { kids: ["ellis"], from: "2026-12-30", lesson: "factors", emoji: "🧱", name: "Prime numbers", title: "How to find out if a number is prime",
+    idea: ["A prime number has exactly two factors: 1 and itself. 7 is prime, because only 1 × 7 makes 7. The number 1 is not prime: it has just one factor.",
+      "Many odd numbers look prime and aren't. 51 looks prime, but 3 × 17 = 51. So you don't guess. You test it with 2, 3, 5 and 7."],
+    pic: "2 divides it   if it is even\n3 divides it   if its digits add up to a multiple of 3\n5 divides it   if it ends in 0 or 5\n7 divides it   if you divide and nothing is left over",
+    steps: ["Is it even, or does it end in 5 or 0? Then 2 or 5 divides it, so it isn't prime (only 2 and 5 themselves are).", "Add its digits. If you get a multiple of 3, then 3 divides it. Not prime (only 3 itself is).", "Divide it by 7. If nothing is left over, 7 divides it. Not prime (only 7 itself is).", "Did 2, 3, 5 and 7 all fail? Then any number from 2 to 120 is prime."],
+    oops: "Odd doesn't mean prime. 9, 15, 21 and 27 are all odd, and not one of them is prime.", fin: "For any number from 8 to 120: test 2, 3, 5 and 7. If none of them divides it, it is prime.",
+    ex: [{ q: "Is 87 prime?",
+        steps: ["87 is odd and doesn't end in 5 or 0, so 2 and 5 don't divide it.", "Add the digits: 8 + 7 = 15. 15 is a multiple of 3, so 3 divides 87.", "Check: 3 × 29 = 87. It has more factors than 1 and itself, so 87 is NOT prime."] },
+      { q: "How many of these three numbers are prime: 53, 77, 89?",
+        steps: ["53: it's odd and doesn't end in 5. 5 + 3 = 8, so not 3. 53 ÷ 7 leaves 4 over. Nothing divides it, so 53 is prime.", "77: 7 + 7 = 14, so not 3. But 7 × 11 = 77. Not prime.", "89: it's odd and doesn't end in 5. 8 + 9 = 17, so not 3. 89 ÷ 7 leaves 5 over. Prime.", "Count the ones that passed every test: 53 and 89. That makes 2."] }],
+    turn: [ // these make their own five choices (c), the right one first
+      { k: "which one divides it", make: () => { const p = pickOf([3, 7]), n = p * pickOf(p === 3 ? [13, 19, 23, 31, 37] : [13, 17]); return { q: `${n} looks prime, but it isn't. Which of these numbers divides it?`, c: [p, ...[2, 3, 5, 7, 11].filter(x => x !== p)],
+        h: "Try them in order. Is it even? Does it end in 5 or 0? Add the digits for 3. For 7 and 11, divide and see if anything is left over." }; } },
+      { k: "find the prime", make: () => { const c = [pickOf([31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97]), ...shuffle([21, 27, 33, 39, 49, 51, 57, 63, 69, 77, 81, 87, 91, 93]).slice(0, 4)]; return { q: `Exactly one of these numbers is prime: ${shuffle(c.slice()).join(", ")}. Which one?`, c,
+        h: "Cross numbers out. First add the digits of each one to test 3. Then divide what is left by 7. The one you can't cross out is prime." }; } },
+      { k: "count the primes", make: () => { const L = shuffle([21, 23, 27, 29, 31, 33, 37, 39, 41, 43, 47, 49, 51, 53, 57, 59, 61, 63, 67, 69, 71, 73, 77, 79, 81, 83, 87, 89, 91, 93, 97]).slice(0, 4), a = L.filter(n => n % 3 && n % 7).length; return { q: `Test each of these four numbers. How many of them are prime: ${L.join(", ")}?`, c: [a, ...[0, 1, 2, 3, 4].filter(x => x !== a)],
+        h: "Write the four numbers down. Test 3 on each one, then 7 on each one, and cross out every number that one of them divides. Count what is left." }; } }] } };
 P.method = P.method || {};
 const methodDue = () => PARENT ? null : Object.keys(METHODS).find(id => METHODS[id].kids.includes(KID) && today >= METHODS[id].from && !(P.method[id] && P.method[id].done)) || null;
 const methodFor = lid => Object.keys(METHODS).find(id => METHODS[id].lesson === lid && METHODS[id].kids.includes(KID)) || null;
@@ -1774,6 +1844,7 @@ const methodScale = () => window.__MWAIT != null ? window.__MWAIT : 1; // tests 
 function methodProblem(M, k) { // a fresh one he has never met: even differences, so every wrong choice is a whole number
   const T = M.turn[k];
   for (let n = 0; n < 200; n++) { const s = 11 + Math.floor(Math.random() * 60), d = 2 * (2 + Math.floor(Math.random() * 14)), p = T.make(s, d); if (qSeen(p.q)) continue;
+    if (p.c) { const ch = shuffle(p.c.slice()); qMark(p.q); return { k: T.k, q: p.q, c: ch.map(String), a: ch.indexOf(p.c[0]), h: p.h }; }
     const c = [p.a]; for (const x of p.w.concat([p.a + 2, p.a - 2, p.a + 4, p.a - 4, p.a + 10])) if (c.length < 5 && x > 0 && !c.includes(x)) c.push(x);
     if (c.length < 5) continue; const ch = shuffle(c.slice()); qMark(p.q); return { k: T.k, q: p.q, c: ch.map(String), a: ch.indexOf(p.a), h: p.h }; }
   return null; }
@@ -1821,7 +1892,7 @@ function methodScreen(id, again) {
   }
   function finish() {
     const ask = (R.ask || []).length; setCtx({ screen: "method lesson done", lesson: M.lesson }); if (!again) { R.done = today; R.doneAt = Date.now(); P.method[id] = R; save(); }
-    app.innerHTML = `${head("done")}<div class="card" style="text-align:center"><div style="font-size:60px">${ask ? "🌱" : "🎉"}</div><h2>${ask ? "Good work sticking with it" : "You've got the method"}</h2><p>Take off the extra, cut in half, put the extra back, check.</p><p class="sub">${ask ? "Go over the ones on your list with Mom or Dad. " : ""}These will come back in your practice with new numbers. You can reread this any time in the ${esc((LES[lessonOf(M.lesson)] || {}).title || "chapter")} lesson.</p><div class="row" style="justify-content:center"><button class="btn go" id="mDone">${again ? "← Back to the lesson" : "Go to today's work →"}</button></div></div>`;
+    app.innerHTML = `${head("done")}<div class="card" style="text-align:center"><div style="font-size:60px">${ask ? "🌱" : "🎉"}</div><h2>${ask ? "Good work sticking with it" : "You've got the method"}</h2><p>${esc(M.fin || "Take off the extra, cut in half, put the extra back, check.")}</p><p class="sub">${ask ? "Go over the ones on your list with Mom or Dad. " : ""}These will come back in your practice with new numbers. You can reread this any time in the ${esc((LES[lessonOf(M.lesson)] || {}).title || "chapter")} lesson.</p><div class="row" style="justify-content:center"><button class="btn go" id="mDone">${again ? "← Back to the lesson" : "Go to today's work →"}</button></div></div>`;
     wireBack(); if (!ask) try { confetti(); } catch (e) {}
     $("#mDone").onclick = () => again ? lesson(lessonOf(M.lesson), 0) : home();
   }
@@ -1830,7 +1901,7 @@ function methodScreen(id, again) {
 const methodParentHtml = () => Object.keys(METHODS).filter(id => METHODS[id].kids.includes(KID)).map(id => { const M = METHODS[id], r = P.method[id], t = (r && r.tries) || [];
   return `<p class="sub">${M.emoji} <b>${esc(M.name)}</b>: ${!r ? "not opened yet; it comes up the next time he opens AMC" : r.done ? `finished ${r.done}` : "started, not finished"}${t.length ? ` · ${t.filter(x => x.ok).length} right in ${t.length} tries` : ""}${(r && r.ask || []).length ? ` · go over with him: ${r.ask.map(esc).join(", ")}` : ""}</p>${t.some(x => !x.ok) ? `<details><summary class="sub">His misses</summary>${t.filter(x => !x.ok).map(x => `<div class="sub">${esc(x.q)} He picked ${esc(x.you)}.</div>`).join("")}</details>` : ""}`; }).join("");
 
-try { window.__amcT = { get P() { return P; }, save, freshSet, gymNext, cpBuild, cp2Build, R2, r2Home, r2Start, checkpoint, cp2Passed, buildExam, ctBuild, ctDue, ctTwin, ctUnlock, plMake, plDay, plRevTopics, ctLevels, mixed, mergeP, qSeen, qNear, practice, exam, takeNewVersion, LES, MYCH, METHODS, methodDue, methodScreen, methodProblem, cpMedian, kindOf, BA, baOn, baStep, baSet, baBuild, baNew, baGym, baGymMark, baExam, baDue, SIGNS, lesson, home, workOn, workDone, workTally, workGate, workBlocked, firstLeft, stopDue, paperStop, paperProblem, workStart, gymHas, pausedKind }; } catch (e) {} // test handle (tests/norepeat.mjs)
+try { window.__amcT = { get P() { return P; }, save, freshSet, gymNext, cpBuild, cp2Build, R2, r2Home, r2Start, checkpoint, cp2Passed, buildExam, ctBuild, ctDue, ctTwin, ctUnlock, plMake, plDay, plRevTopics, ctLevels, mixed, mergeP, qSeen, qNear, practice, exam, takeNewVersion, LES, MYCH, METHODS, methodDue, methodScreen, methodProblem, cpMedian, kindOf, BA, baOn, baStep, baSet, baBuild, baNew, baGym, baGymMark, baExam, baDue, baClimb, fixQueue, fixPending, fqNew, stillOn, SIGNS, lesson, home, workOn, workDone, workTally, workGate, workBlocked, firstLeft, stopDue, paperStop, paperProblem, workStart, gymHas, pausedKind }; } catch (e) {} // test handle (tests/norepeat.mjs)
 home();
 try { window.__amc = { AD, gymNext, LES, adRecord, lesson, GYM, practice }; } catch (e) {} // test/debug handle
 })();

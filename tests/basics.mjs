@@ -21,7 +21,7 @@ async function open(kid, P, day, extra = "") {
   const dom = await JSDOM.fromURL(`${base}/amc/index.html?k=${kid}${extra}`, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) { w.__FIXWAIT = 0; w.__PLWAIT = 0; w.__PRWAIT = 0; w.__awardLog = []; w.scrollTo = () => {}; w.confirm = () => true; w.document.hasFocus = () => !w.__blur; Object.defineProperty(w.document, "hidden", { configurable: true, get: () => !!w.__hide });
       const RD = w.Date, d0 = RD.now(), t0 = RD.parse(day + "T20:00:00Z"), now = () => t0 + (RD.now() - d0) + (w.__skip || 0); class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } w.Date = FD;
-      const o = JSON.parse(JSON.stringify(P || {})); if (kid === "eric" && !o.method) o.method = { sumdiff: { done: "2026-12-25", tries: [] } }; w.localStorage.setItem(`${kid}_amc_progress`, JSON.stringify(o)); } });
+      const o = JSON.parse(JSON.stringify(P || {})); if (!o.method) o.method = kid === "eric" ? { sumdiff: { done: "2026-12-25", tries: [] } } : { primes: { done: "2026-12-30", tries: [] } }; w.localStorage.setItem(`${kid}_amc_progress`, JSON.stringify(o)); } });
   await new Promise(r => dom.window.document.readyState === "complete" ? r() : dom.window.addEventListener("load", r)); await sleep(300);
   const w = dom.window; return { w, errors, S: () => JSON.parse(w.localStorage.getItem(`${kid}_amc_progress`)), txt: () => w.document.getElementById("app").textContent, T: w.__amcT };
 }
@@ -37,10 +37,10 @@ for (const kid of ["eric", "ellis"]) { // ---------- the daily set ----------
   ok(s.items.every((x, i) => T.ctUnlock(i) === 20000), `${kid}: choices open after 20 s`); ok(!errors.length, "no errors: " + errors.join(" | ")); w.close(); }
 { const { w, S, T } = await open("eric", {}, "2026-12-27"); click(w, "#ctGo"); await sleep(200); const s = S().sprint["2026-12-27"]; ok(!T.baOn() && s.hard === 1 && !s.items.some(x => isB(x.tid)), "Dec 27 is unchanged"); w.close(); }
 
-{ // ---------- topic of the day: teach, climb, teach again ----------
-  const { w, errors, S, txt, T } = await open("ellis", doneSet(D), D), pl = () => S().plan[D], cur = () => { const s = pl(), it = (s.ladDone ? s.rev : s.lad).items; return it[it.length - 1]; };
+{ // ---------- topic of the day: teach, climb, teach again (Eric: both boys climb like this, except Ellis in Factors: tests/audit28.mjs) ----------
+  const { w, errors, S, txt, T } = await open("eric", doneSet(D), D), pl = () => S().plan[D], cur = () => { const s = pl(), it = (s.ladDone ? s.rev : s.lad).items; return it[it.length - 1]; };
   const ans = async right => { const p = cur(); [...w.document.querySelectorAll("[data-j]")].find(b => (+b.dataset.j === p.a) === right).click(); await sleep(30); return p; }, go = async () => { await sleep(600); click(w, "#baGo"); await sleep(50); };
-  ok(/Factors/.test(txt()) && /step 1 of 5/.test(txt()) && /Watch one get solved/.test(txt()) && w.document.querySelectorAll("ol li").length >= 2, "Ellis starts at step 1 of factors: idea, method and a worked example first");
+  ok(/Factors/.test(txt()) && /step 1 of 5/.test(txt()) && /Watch one get solved/.test(txt()) && w.document.querySelectorAll("ol li").length >= 2, "he starts at step 1 of factors: idea, method and a worked example first");
   const ex1 = pl().lad.ex.q; ok(w.__amcSeen.qSeen(ex1), "the worked example is marked as met, so it is never asked"); await go();
   ok(/problem 1 of 12 · step 1 of 5/.test(txt()) && cur().tid === "factors:b1", "then his own problems of that step");
   for (let i = 0; i < 3; i++) await ans(true); ok(/step 2 of 5/.test(txt()) && w.document.querySelector("#baGo") && S().base.factors.st === 2, "3 right in a row: step 2, taught before it is asked"); await go();
@@ -56,7 +56,7 @@ for (const kid of ["eric", "ellis"]) { // ---------- the daily set ----------
   ok(/Plan done for today/.test(txt()) && w.__awardLog.filter(a => a.ref === "day:" + D).every(a => a.pts === 10) && w.__awardLog.length > 0, "the day is done, with the same 10 points as before");
   const ev = S().events.filter(e => e.m === "plan"); ok(ev.length === 17 && ev.every(e => isB(e.k) && !("t0" in e)), "17 answers logged, each with its step"); ok(!errors.length, "no errors: " + errors.join(" | "));
   // the next day
-  const P = S(); w.close(); const n = await open("ellis", { ...P, sprint: { ...P.sprint, ...doneSet("2026-12-29").sprint } }, "2026-12-29"); const st = P.base.factors.st;
+  const P = S(); w.close(); const n = await open("eric", { ...P, sprint: { ...P.sprint, ...doneSet("2026-12-29").sprint } }, "2026-12-29"); const st = P.base.factors.st;
   ok(n.S().plan["2026-12-29"].lad.lv === Math.max(1, st - 1), `the next day starts one step back (step ${Math.max(1, st - 1)}) to warm up`); ok(n.T.baDue().includes(miss[miss.length - 1].tid), "the idea he missed again on a new problem is due in a later set"); n.w.close(); }
 
 { // ---------- the rest of AMC ----------
