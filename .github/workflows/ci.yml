@@ -5,7 +5,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { t: [check, smoke, audit, mock, contest, daily, plan, norepeat, basics, round2, day, fencing, glance, all7, tryfirst, story, grading, audit27, audit28, time, account, careful, double, realm, physwait, "hour page", "hour rules", sealed, watched, look] } }
+    strategy: { fail-fast: false, matrix: { t: [check, smoke, audit, mock, contest, daily, plan, norepeat, basics, round2, day, fencing, glance, all7, tryfirst, story, grading, audit27, audit28, time, account, careful, stay, double, realm, physwait, "hour page", "hour rules", "hour hub", sealed, watched, look] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

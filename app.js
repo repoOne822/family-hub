@@ -94,6 +94,7 @@ async function loadAll() {
     try { const r = await sb.from("behavior_rules").select("*").eq("active", true).order("sort"); S.behavior_rules = r.data || []; } catch (e) { S.behavior_rules = []; } // 🤝 my deal
     try { const r = await sb.from("chore_cards").select("*").eq("active", true).order("sort"); S.chore_cards = r.error ? [] : r.data || []; } catch (e) { S.chore_cards = []; } // 🧽 done cards
     try { const r = await sb.from("screen_deductions").select("*").gte("date", daysAgo(14)); S.screen_deductions = r.data || []; } catch (e) { S.screen_deductions = []; } // 📵 screen time taken off
+    try { const r = await sb.from("app_saves").select("kid,app,data").eq("app", "physics"); S.physics = r.data || []; } catch (e) { S.physics = []; } // 🧲 his physics hour, also what another device did; parents have it in app_saves
     try { const r = await sb.from("app_saves").select("kid,data").eq("app", "mock"); S.mock = r.data || []; } catch (e) { S.mock = []; } // 📝 AMC 8 practice test
     await sealedLoad(); // 🔐 the practice test a parent opens
     try { const r = await sb.from("fencing_classes").select("*").gte("date", daysAgo(14)); S.fencing_classes = r.data || []; } catch (e) { S.fencing_classes = []; } // 🤺 his real classes, entered by a parent
@@ -2682,9 +2683,10 @@ function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with 
   ev.sort((x, y) => (x.ts || 0) - (y.ts || 0));
   const ss = {}; for (const x of b.sessions || []) if (x && x.id != null) ss[x.id] = x;
   for (const x of a.sessions || []) { if (!x || x.id == null) continue; const o = ss[x.id]; if (!o || (x.active || 0) >= (o.active || 0)) ss[x.id] = x; } // this copy wins ties (it keeps counting its own session)
-  const prog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length + Object.values(x.fix || {}).filter(f => f.done).length, sp = Object.assign({}, a.sprint || {});
+  const used = x => Math.min(0.9, Object.values(x.fix || {}).reduce((n, f) => n + ((f && f.miss) || []).length, 0) / 100); // 👀 otherwise equal: the copy with more new problems used up (missed, or set aside because he left)
+  const prog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.done ? 500 : 0) + Object.keys(x.ans || {}).length + Object.values(x.fix || {}).filter(f => f.done).length + used(x), sp = Object.assign({}, a.sprint || {});
   for (const d of Object.keys(b.sprint || {})) if (prog(b.sprint[d]) > prog(sp[d])) sp[d] = b.sprint[d]; // 🏁 contest sets and 🚫 seen problems from both copies
-  const pprog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).filter(p => p.you != null).length + Object.values(x.fix || {}).filter(f => f.done).length, pl = Object.assign({}, a.plan || {});
+  const pprog = x => !x ? -1 : (x.fixDone ? 1000 : 0) + (x.revDone ? 500 : 0) + (x.ladDone ? 250 : 0) + [].concat((x.lad || {}).items || [], (x.rev || {}).items || []).filter(p => p.you != null).length + Object.values(x.fix || {}).filter(f => f.done).length + used(x), pl = Object.assign({}, a.plan || {});
   for (const d of Object.keys(b.plan || {})) if (pprog(b.plan[d]) > pprog(pl[d])) pl[d] = b.plan[d]; // 📅 Ellis's daily plan from both copies
   const cprog = x => !x ? -1 : (x.passed ? 1e6 : 0) + (x.tries || []).length, cps = {}; // 🏁 checkpoints, round 1 and round 2: a pass on either device stays a pass
   const wk = AMCDAY.merge({ stops: Object.fromEntries(Object.entries(a.stops || {}).map(([d, l]) => [d, l.map(s => ({ ...s }))])), prac: { ...(a.prac || {}) } }, b); // 🐢 paper stops and finished AMC days
@@ -2699,12 +2701,17 @@ window.fhMergeAmcP = mergeAmcP;
 /* ---- 🧲 Eric's physics hour (Bobby 2026-12-29: "Eric really needs work on his physics, set 1 hour plan each day plus AMC"). The rules are in shared/physday.js, the hour itself
    in physics/hour.js. Here: his card, the line and the 7-day table for parents, and Realm of Forces waiting for it. No points. ---- */
 const PHYS_GATE = { eric: ["quest"] }; // apps that open after today's hour is done; take an app out of the list to open it without the hour
-function physSave(kid) { let a = null; try { a = JSON.parse(localStorage.getItem(`${kid}_physics_progress`) || "null"); } catch (e) {} const row = (S.app_saves || []).find(x => x.kid === kid && x.app === "physics"), b = row && row.data ? row.data[`${kid}_physics_progress`] : null; return a && b ? PHYDAY.merge(a, b) : a || b || null; }
+const physLS = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }, physRow = (data, kid) => PHYDAY.both(k => data ? data[k] : null, kid);
+// 👀 A parent's preview plays on a copy: what was on this computer before comes back when the preview closes (or next time, if the page was closed in the middle)
+const PHYS_PREV = "fh_physics_before_preview";
+function physPreviewStart(kid) { const o = {}; for (const k of [PHYDAY.progKey(kid), PHYDAY.hourKey(kid)]) { o[k] = localStorage.getItem(k); localStorage.removeItem(k); } localStorage.setItem(PHYS_PREV, JSON.stringify(o)); }
+function physPreviewEnd() { const o = physLS(PHYS_PREV); if (!o) return; for (const [k, v] of Object.entries(o)) if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); localStorage.removeItem(PHYS_PREV); }
+function physSave(kid) { if (!preview && !document.getElementById("appFs")) physPreviewEnd(); const row = (S.physics || []).concat(S.app_saves || []).find(x => x.kid === kid && x.app === "physics"), b = row ? physRow(row.data, kid) : null, a = isKid() && !preview ? PHYDAY.both(physLS, kid) : null; return a && b ? PHYDAY.merge(a, b) : a || b || null; }
 const physToday = (kid, d) => PHYDAY.tally(physSave(kid), d || today());
 async function physGateOk(cfg, kid) {
   const g = PHYS_GATE[kid]; if (!isKid() || preview || !g || !g.includes(cfg.id) || !PHYDAY.on(kid, today())) return true;
   let t = physToday(kid); if (t.done) return true;
-  try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "physics").maybeSingle(); const P = data && data.data ? data.data[`${kid}_physics_progress`] : null; if (P && PHYDAY.tally(P, today()).done) return true; } catch (e) {}
+  try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "physics").maybeSingle(); const P = data && data.data ? physRow(data.data, kid) : null; if (P) { S.physics = [{ kid, app: "physics", data: data.data }]; t = physToday(kid); if (t.done) return true; } } catch (e) {}
   const zh = lang === "zh", m = Math.min(PHYDAY.MIN, Math.floor(t.secs / 60)), ov = document.createElement("div"); ov.className = "amcgate";
   ov.innerHTML = `<div class="amcgate-box"><div style="font-size:58px">🧲</div><h2>${zh ? "先完成今天的物理一小时！" : "Physics hour first!"}</h2><p>${zh ? `今天的物理做完，这个游戏就会打开。现在 ${m} / ${PHYDAY.MIN} 分钟。` : `This game opens after today's physics hour. So far: ${m} of ${PHYDAY.MIN} minutes.`}</p>
     <div class="amcgate-row"><button class="btn primary" data-go="1">🧲 ${zh ? "去做物理" : "Open Physics"}</button><button class="btn" data-x="1">${zh ? "返回" : "Back"}</button></div></div>`;
@@ -2741,12 +2748,13 @@ async function openApp0(cfg, url, kid) {
   const bedRead = cfg.id === "reading"; // 📖 Bobby 2026-12-22 "Keep it open": Daily Reading stays open after Jonah's bedtime lock for bedtime read-aloud; it isn't play, so it skips the play budget too
   if (!bedRead && !jrGate(kid)) return; // 🌙 Jonah's bedtime + daily budget applies to every other app
   appKid = kid; const t = T(), mark = `fh_save_${kid}_${cfg.id}`, pre = typeof cfg.prefix === "function" ? cfg.prefix(kid) : cfg.prefix;
+  if (cfg.id === "physics") { physPreviewEnd(); if (preview) physPreviewStart(kid); }
   try {
     const { data } = await sb.from("app_saves").select("data,updated_at").eq("kid", kid).eq("app", cfg.id).maybeSingle();
     const localAt = localStorage.getItem(mark) || "";
     if (data && (preview || data.updated_at > localAt)) { Object.entries(data.data || {}).forEach(([k, v]) => { if (k.startsWith(pre) && !cfg.skip.includes(k) && !(cfg.skipPre || []).some(x => k.startsWith(x))) {
         if (!preview && k === `${kid}_amc_progress`) { try { const loc = JSON.parse(localStorage.getItem(k) || "null"); if (loc) v = mergeAmcP(v, loc); } catch (e) {} }
-        if (!preview && k === `${kid}_physics_progress`) { try { const loc = JSON.parse(localStorage.getItem(k) || "null"); if (loc) v = PHYDAY.merge(v, loc); } catch (e) {} } // 🧩 merge, don't replace: keeps this device's unsaved answers and seen problems
+        if (!preview && cfg.id === "physics" && [PHYDAY.progKey(kid), PHYDAY.hourKey(kid)].includes(k)) { const loc = physLS(k); if (loc && v) v = PHYDAY.merge(v, loc); } // 🧩 merge, don't replace: keeps this device's unsaved answers and seen problems
         localStorage.setItem(k, JSON.stringify(v)); } }); localStorage.setItem(mark, data.updated_at); }
   } catch (e) {}
   if (cfg.id === "quest") { // ⏳ parent-set daily limit (kids.quest_limit, minutes) always wins over the copy saved on his device
@@ -2774,8 +2782,9 @@ async function openApp0(cfg, url, kid) {
     if (cfg.id === "amc") { const key = `${kid}_amc_progress`; // 🧩 keep answers another device saved meanwhile
       try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "amc").maybeSingle(); const srv = data && data.data ? data.data[key] : null;
         if (srv && out[key]) { const m = mergeAmcP(out[key], srv), ms = JSON.stringify(m); out[key] = m; if (ms !== JSON.stringify(JSON.parse(localStorage.getItem(key) || "null"))) { try { localStorage.setItem(key, ms); } catch (e) {} } } } catch (e) {} } // 🧩 always keep the merged copy (Dec 24: the log is at its cap, so counting answers no longer shows a change)
-    if (cfg.id === "physics") { const key = `${kid}_physics_progress`; // 🧲 the same for physics: two devices or an old open page can't undo his hour
-      try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "physics").maybeSingle(); const srv = data && data.data ? data.data[key] : null; if (srv && out[key]) { out[key] = PHYDAY.merge(out[key], srv); try { localStorage.setItem(key, JSON.stringify(out[key])); } catch (e) {} } } catch (e) {} }
+    if (cfg.id === "physics" && PHYDAY.KIDS.includes(kid)) try { // 🧲 the same for physics: two devices or an old open page can't undo his hour. The other copy is fetched only when somebody else saved since
+      const at = async w => (await sb.from("app_saves").select(w).eq("kid", kid).eq("app", "physics").maybeSingle()).data, r = await at("updated_at"); if (r && Date.parse(r.updated_at) !== Date.parse(localStorage.getItem(mark) || 0)) { const x = await at("data"), srv = x && x.data;
+        if (srv) for (const key of [PHYDAY.progKey(kid), PHYDAY.hourKey(kid)]) { const now = physLS(key) || out[key], m = now && srv[key] ? PHYDAY.merge(now, srv[key]) : now || srv[key]; if (m) { out[key] = m; try { localStorage.setItem(key, JSON.stringify(m)); } catch (e) {} } } } } catch (e) {}
     const at = new Date().toISOString();
     const { error } = await sb.from("app_saves").upsert({ kid, app: cfg.id, data: out, updated_at: at });
     const st = document.querySelector("#appFs .appst"); if (st) st.textContent = error ? "⚠️ " + t.appSaveErr : "☁️ " + t.appSaved;
@@ -2790,7 +2799,7 @@ async function openApp0(cfg, url, kid) {
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
   const stopTime = appTimeTrack(kid, cfg, fs), stopJr = bedRead ? () => {} : jrTrack(kid, fs);
-  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); window.fhSaveNow = null; if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); if (!acctGone) await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (acctGone) return; if (cfg.sealed) await sealedLoad(); if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } else if (cfg.sealed && document.querySelector(".glp")) { try { viewGlance(); } catch (e) {} } if (!awardsDirty && (cfg.id === "amc" ? AMCDAY.on(kid, dayStr()) : cfg.id === "physics" && PHYDAY.on(kid, dayStr())) && isKid() && !preview && !unsavedText()) { try { kidRender(); } catch (e) {} } /* 🐢 careful practice pays nothing, but his "next" card moved on */ if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } if (window.fhStale && !unsavedText()) window.fhUpdateNow(); };
+  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); window.fhSaveNow = null; if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); if (!acctGone) await push(); } fs.remove(); if (cfg.id === "physics" && preview) physPreviewEnd(); document.body.style.overflow = ""; appOpen = null; if (acctGone) return; if (cfg.sealed) await sealedLoad(); if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } else if (cfg.sealed && document.querySelector(".glp")) { try { viewGlance(); } catch (e) {} } if (!awardsDirty && (cfg.id === "amc" ? AMCDAY.on(kid, dayStr()) : cfg.id === "physics" && PHYDAY.on(kid, dayStr())) && isKid() && !preview && !unsavedText()) { try { kidRender(); } catch (e) {} } /* 🐢 careful practice pays nothing, but his "next" card moved on */ if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } if (window.fhStale && !unsavedText()) window.fhUpdateNow(); };
   fs.querySelector(".appclose").onclick = () => { if (appOpen) appOpen(); }; // 🐞 a second tap while closing called null
 }
 /* ---- ⏱️ Time per subject (Bobby 2026-11-23; counting redone 2026-12-25 "Please be accurate about boys time on AMC and all other subjects").

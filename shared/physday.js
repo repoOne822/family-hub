@@ -8,7 +8,7 @@
 // Everything is worked out from the answer log (events with m "hour"), so two devices can't disagree. No points read or pay any of this.
 // To change a number, change it in the next lines.
 (function (g) {
-  const FROM = "2026-12-30", KIDS = ["eric"], MIN = 60, NEED = MIN * 60, CAP = 180, SLOW = 20, OPEN = 10, WARM = 5, CLIMB_TO = 40 * 60, FIXMAX = 5; // seconds, except MIN (minutes), WARM and FIXMAX (problems)
+  const FROM = "2026-12-30", KIDS = ["eric"], MIN = 60, NEED = MIN * 60, CAP = 180, SLOW = 20, OPEN = 10, WARM = 5, CLIMB_TO = 40 * 60, FIXMAX = 5, ROW = 4, ROW_S = 40; // seconds, except MIN (minutes), WARM and FIXMAX (problems)
   const PARTS = ["warm", "learn", "climb", "fix", "say", "last"];
   const on = (kid, d) => KIDS.includes(kid) && d >= FROM;
   const log = (P, d) => ((P && P.events) || []).filter(e => e && e.m === "hour" && e.d === d);
@@ -16,9 +16,12 @@
   const answer = e => "ok" in e || e.try === 2;
   const own = e => e.a != null ? +e.a || 0 : secs(e); // on this problem alone; vs also holds up to 45 s of reading the feedback of the one before
   const quick = e => answer(e) && e.ok !== true && e.got !== 1 && own(e) < SLOW;
+  // four problems in a row missed on the first try, each in under 40 s: from the fourth on they count nothing until he takes his time or gets one right (guessing slowly)
+  const rushed = (e, run) => "ok" in e && e.ok !== true && own(e) < ROW_S && run >= ROW - 1;
+  function rushing(list) { let run = 0, last = false; for (const e of list) if ("ok" in e) { last = rushed(e, run); run = e.ok !== true && own(e) < ROW_S ? run + 1 : 0; } return last; } // was his last answer one of those?
   function counted(list) { // seconds; two devices at once count once
-    let sum = 0, end = 0;
-    for (const e of list.slice().sort((a, b) => a.ts - b.ts)) { const from = e.ts - (+e.secs || 0) * 1000, free = Math.max(0, (e.ts - Math.max(end, from)) / 1000); if (!quick(e)) sum += Math.min(CAP, secs(e), free); end = Math.max(end, e.ts); }
+    let sum = 0, end = 0, run = 0;
+    for (const e of list.slice().sort((a, b) => a.ts - b.ts)) { const from = e.ts - (+e.secs || 0) * 1000, free = Math.max(0, (e.ts - Math.max(end, from)) / 1000), no = quick(e) || rushed(e, run); if ("ok" in e) run = e.ok !== true && own(e) < ROW_S ? run + 1 : 0; if (!no) sum += Math.min(CAP, secs(e), free); end = Math.max(end, e.ts); }
     return Math.round(sum); }
   const day = (P, d) => (((P && P.hour) || {}).days || {})[d] || null;
   function tally(P, d) {
@@ -38,8 +41,14 @@
     if (Array.isArray(b.quizzes) && b.quizzes.length > (a.quizzes || []).length) a.quizzes = b.quizzes;
     if (b.hour) { const H = a.hour = a.hour || {}, B = b.hour; H.days = H.days || {}; H.base = H.base || {}; H.due = H.due || {}; H.seen = H.seen || {};
       for (const d of Object.keys(B.days || {})) { const x = H.days[d], y = B.days[d]; if (!x) H.days[d] = y; else if (x !== y && ((y.doneAt && !x.doneAt) || (!!y.doneAt === !!x.doneAt && (y.rev || 0) > (x.rev || 0)))) { for (const k of Object.keys(x)) delete x[k]; Object.assign(x, y); } }
-      for (const f of ["base", "due"]) for (const k of Object.keys(B[f] || {})) if (!H[f][k] || (B[f][k].at || 0) > (H[f][k].at || 0)) H[f][k] = B[f][k];
+      for (const k of Object.keys(B.due || {})) if (!H.due[k] || (B.due[k].at || 0) > (H.due[k].at || 0)) H.due[k] = B.due[k];
+      for (const k of Object.keys(B.base || {})) { const x = H.base[k], y = B.base[k]; if (!x) H.base[k] = y; else if (x !== y) { const nw = (y.at || 0) > (x.at || 0) ? y : x, xr = x.r || 0, yr = y.r || 0, s = xr === yr ? Math.max(x.s || 0, y.s || 0) : (yr > xr ? y : x).s; Object.assign(x, { s, r: Math.max(xr, yr), days: nw.days, at: nw.at }); } } // a passed step stays passed; r counts the times an idea was started over
       for (const k of Object.keys(B.seen || {})) H.seen[k] = 1; }
     return a; }
-  g.PHYDAY = { FROM, KIDS, MIN, NEED, CAP, SLOW, OPEN, WARM, CLIMB_TO, FIXMAX, PARTS, on, log, secs, quick, counted, day, tally, merge };
+  // ---- the hour is also kept beside the Physics save, under its own name. A page opened before Dec 30 rewrites the Physics save without it and never touches this one ----
+  const hourKey = kid => `${kid}_physics_hour`, progKey = kid => `${kid}_physics_progress`;
+  const pack = P => { const ds = Object.keys((P.hour || {}).days || {}).sort().slice(-2); return { hour: P.hour, events: (P.events || []).filter(e => e && e.m === "hour" && ds.includes(e.d)) }; };
+  const join = (P, X) => X && X.hour ? merge(P || { events: [] }, X) : P; // the save with the hour put back
+  const both = (get, kid) => { const p = get(progKey(kid)), x = get(hourKey(kid)); return p || x ? join(p, x) : null; }; // get(key) → the parsed copy
+  g.PHYDAY = { hourKey, progKey, pack, join, both, rushing, ROW, ROW_S, FROM, KIDS, MIN, NEED, CAP, SLOW, OPEN, WARM, CLIMB_TO, FIXMAX, PARTS, on, log, secs, quick, counted, day, tally, merge };
 })(typeof window !== "undefined" ? window : globalThis);

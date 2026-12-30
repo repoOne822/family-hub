@@ -7,12 +7,13 @@ const PARENT = QS.get("p") === "1";
 const NAME = KID.charAt(0).toUpperCase() + KID.slice(1);
 const LES = window.PHY_LESSONS || [];
 const LS = `${KID}_physics_progress`;
-const load = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } };
+const readLS = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const load = () => { const p = readLS(LS) || {}; return window.PHYDAY ? PHYDAY.join(p, readLS(PHYDAY.hourKey(KID))) : p; };
 let P = load();
 P.lessons = P.lessons || {}; P.tests = P.tests || {}; P.quizzes = P.quizzes || []; P.events = P.events || []; P.sessions = P.sessions || [];
 P.classNow = P.classNow || "kinematics";
 // Another tab, an old open page or another device may have saved since: take what it has first, so no answer gets lost (shared/physday.js: merge)
-const save = () => { try { if (window.PHYDAY) { const o = load(); if (o && o.events) PHYDAY.merge(P, o); } localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
+const save = () => { try { if (window.PHYDAY) { const o = load(); if (o && o.events) PHYDAY.merge(P, o); } localStorage.setItem(LS, JSON.stringify(P)); if (window.PHYDAY && P.hour) localStorage.setItem(PHYDAY.hourKey(KID), JSON.stringify(PHYDAY.pack(P))); } catch (e) {} };
 const today = fhDay();
 // 🎯 Adaptive ♾️ Endless mode (2026-11-21): unit level 1–5 (shared/adapt.js), generated problems (gen.js) + the unit's own questions.
 const AD = window.ADAPT ? ADAPT.create(`${KID}_physics_adapt`, { start: id => { try { const t = JSON.parse(localStorage.getItem(`fh_tune_${KID}_physics`) || "{}")[id]; return t && t.d ? [2, 3, 4][Math.min(3, Math.max(1, t.d)) - 1] : 2; } catch (e) { return 2; } } }) : null;
@@ -30,7 +31,7 @@ const SESS = { id: Date.now(), date: today, start: new Date().toISOString(), act
 P.sessions.push(SESS); P.sessions = P.sessions.filter(x => x === SESS || x.active >= 15).slice(-300);
 setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastInput < 90000) SESS.active += 5; }, 5000);
 setInterval(() => { SESS.end = new Date().toISOString(); save(); }, 30000);
-addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { SESS.end = new Date().toISOString(); save(); } });
+addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { SESS.end = new Date().toISOString(); save(); } }); addEventListener("pagehide", () => save());
 
 const $ = s => document.querySelector(s), app = $("#app");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
