@@ -115,7 +115,11 @@ Bobby, Dec 29 ("Build all three", for Eric and Ellis): on Dec 29 both boys passe
   practice opens either way. Saved in `P.stops[day]`, not in the answer log. The hub can't see paper: a right answer there shows only that he didn't pick from choices.
 - **Grammar and reading first:** the AMC app asks `window.parent.fhFirst(kid)` before it opens practice or the daily exam. A boy who has read all his pieces (`READING_PIECES` in app.js, 16 each) isn't held back by reading; raise it with new pieces.
 - **Always open:** lessons, basics, both rounds of checkpoints, the weekly test, practice tests, watched checks.
-- **In the answer log:** `got: 1` = right on the second try; `vs` = seconds on screen, only when the page was hidden for part of the time.
+- **In the answer log:** `got: 1` = right on the second try; `vs` = seconds on the page, only when he left it for part of the time.
+- **Lost time** (Bobby, Dec 29: "If the error rate remains high and the negative behaviors remains consistent, then add the lost time to his overall time. That way I have an idea as well"). All numbers are at the top of `shared/amcday.js`:
+  lost = off the page in the middle of an AMC problem, in trips of 2 s or more; trips of 10 min or more (`sg.b`) are breaks. Two hub days in a row (from Dec 29) with over half of the first tries wrong and 10 min or more lost add
+  the second day's lost minutes to the next day, 30 at most, no carry-over. He makes them up after the 10 careful problems with any practice at a careful pace, right or wrong (up to 3 min a problem, plus up to 1 min of reading before it, `g`). `P.prac[day].add` keeps what a finished day had.
+  Parents see on page, lost, total, missed and added on Kids at a glance ("AMC time and lost time"). To switch it off, set `ADD = 0`.
 - **Points:** nothing changed. The 20 points for AMC still need 45 minutes, so a short finished day can miss them.
 
 ## Double days (`tests/double.mjs`)
