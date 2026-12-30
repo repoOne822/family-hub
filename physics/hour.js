@@ -26,7 +26,7 @@
     try { const v = sum(); return i === s.length && isFinite(v) ? v : null; } catch (e) { return null; } }
 
   function create(o) {
-    const { P, KID, PARENT, save, track, esc, phWait, waitHtml, openAfter, home, app, confetti } = o, $ = s => app.querySelector(s), $$ = s => [...app.querySelectorAll(s)];
+    const { P, KID, PARENT, save, sync, track, esc, phWait, waitHtml, openAfter, home, app, confetti } = o, $ = s => app.querySelector(s), $$ = s => [...app.querySelectorAll(s)];
     const SC = () => g.__PRWAIT != null ? g.__PRWAIT : 1; // tests shorten the reading waits too
     let dk = "", T = null, had = false; // the day this screen belongs to; the stopwatch
     const H = () => { const h = P.hour = P.hour || {}; h.days = h.days || {}; h.base = h.base || {}; h.due = h.due || {}; h.seen = h.seen || {}; return h; };
@@ -73,7 +73,7 @@
         <div class="steps">${HD.PARTS.map((p, k) => `<button disabled style="cursor:default" class="${d.doneAt || k < i ? "done" : k === i ? "on" : ""}">${k + 1} · ${PN[p]}</button>`).join("")}</div>${body}`;
       $("#hBack").onclick = () => { keep(); T = null; home(); }; }
     const on = (el, fn) => { if (!el) return; const n = (D() || {}).n, part = (D() || {}).part; el.onclick = ev => { // every tap checks that this screen is still the right one
-      if (nowDay() !== dk) return newDay(); const d = D(); if (!d || d.n !== n || d.part !== part) { save(); return screen(); } return fn(ev); }; };
+      if (nowDay() !== dk) return newDay(); sync(); /* another tab or an older page may have gone on meanwhile */ const d = D(); if (!d || d.n !== n || d.part !== part) { save(); return screen(); } return fn(ev); }; };
     function newDay() { T = null; const l = $("#hClock"); void l; app.innerHTML = `<div class="card done"><div class="big">🌅</div><div class="q">A new day has started</div><p class="sub">What you did is saved. Today's physics hour starts fresh.</p><div class="row" style="justify-content:center"><button class="btn go" id="hNew">Open today's hour →</button></div></div>`; $("#hNew").onclick = () => HD.on(KID, nowDay()) ? open() : home(); }
     const lines = (st, k) => st.slice(0, k).map((x, j) => `<div class="step s${j % 4}"><span class="lb">${["Think", "Work it out", "Answer"][j] || ""}</span><span>${esc(x)}</span></div>`).join("");
     const picBox = p => p.pic ? `<div class="vis" style="max-width:560px">${I.draw(p.pic)}</div>` : "";
@@ -126,7 +126,7 @@
       on($("#hCheck"), () => { if (d.cur !== c) return screen(); const say = m => { fb.innerHTML = `<div class="fb hint">${m}</div>`; }, v = number(A.value);
         if (p.eqs && c.eq == null) return say("First pick the equation you need."); if (v == null) return say("Type your answer as a number, like 12 or 4.5."); if (!p.noUnit && !c.unit) return say("Now pick the unit. A number without a unit isn't an answer yet.");
         const nOk = near(v, p.ans), uOk = p.noUnit || c.unit === p.unit, eOk = !p.eqs || c.eq === 0, trap = (p.traps || []).find(z => near(v, z[0]));
-        const msg = nOk && uOk ? (eOk ? "" : `But the equation you picked doesn't give this. It is ${p.eqs[0]}.`) : nOk ? `The number is right. Look at the unit. ${p.unitMsg || ""}` : trap ? trap[1] : !eOk ? "Start with the equation. The one you picked doesn't fit what you know and what you need." : "Check each step on your paper: did you copy the numbers right, and does the unit fit?";
+        const msg = nOk && uOk ? (eOk ? "" : `The equation that gives it directly is ${p.eqs[0]}.`) : nOk ? `The number is right. Look at the unit. ${p.unitMsg || ""}` : trap ? trap[1] : !eOk ? "Start with the equation. The one you picked doesn't fit what you know and what you need." : "Check each step on your paper: did you copy the numbers right, and does the unit fit?";
         answer(nOk && uOk, `${A.value.trim()} ${c.unit || ""}`.trim(), msg, p.eqs ? { eq: eOk ? 1 : 0 } : null); }); }
     const start = (id, s) => { const d = D(); if (!d.cur) { const p = make(id, s); d.cur = { p, tries: 0, bad: [] }; if (T) d.cur.fresh = 0; put(); } return d.cur; };
     const missed = (r, p) => { const d = D(); d.wrong.push({ id: p.id, s: p.s, q: qtext(p).slice(0, 400), you: String(r.you).slice(0, 80), two: r.ok ? 0 : 1, ...(p.pic ? { pic: p.pic } : {}) }); setDue(p.id, p.s); };
