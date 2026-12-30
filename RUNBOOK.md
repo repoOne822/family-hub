@@ -106,6 +106,18 @@ Bobby: "Eric said the Realm game is completed and too easy, we need to update th
 - **Points:** nothing new pays. The old checkpoints still pay 30, and 5 more for 100%, once each.
 - **Save:** everything new is in `deep` inside `eric_quest_save`; the old fields are untouched. New log entries: `k` = `x:<skill>`, `t` kind, `lv`, `l` the Physics lesson, `act`, `m` fight type, `f2`/`a2` the second try. Never remove an `ok: false` entry: the server flags it.
 
+## Careful work instead of minutes, Dec 30, 2026 to Jan 22 (`shared/amcday.js`, `tests/careful.mjs`)
+Bobby, Dec 29 ("Build all three", for Eric and Ellis): on Dec 29 both boys passed their AMC minutes while missing most practice problems.
+- **The AMC day** is the contest set, the topic (with review and fixes), then grammar and reading, then 10 careful practice problems (gym, Starter, Challenge or mixed). Then practice closes until 5 AM and the day is
+  finished: `P.prac[day].doneAt` in the AMC save. That opens Realm of Forces and Piste Duel. The 90 and 60 minutes open nothing on these days; before Dec 30 and after Jan 22 they do.
+- **Our numbers, not Bobby's:** careful = at least 20 s on screen before the first answer and right by the second try. Quick miss = not right first try in under 20 s. 20 tries at a careful pace finish the day too, whatever the score.
+- **Paper stop:** 3 quick misses in a row stop practice for one new problem with no choices; he types a number (45 s on screen before the box opens). Missed twice: the steps to copy, then one more of the same kind. After that
+  practice opens either way. Saved in `P.stops[day]`, not in the answer log. The hub can't see paper: a right answer there shows only that he didn't pick from choices.
+- **Grammar and reading first:** the AMC app asks `window.parent.fhFirst(kid)` before it opens practice or the daily exam. A boy who has read all his pieces (`READING_PIECES` in app.js, 16 each) isn't held back by reading; raise it with new pieces.
+- **Always open:** lessons, basics, both rounds of checkpoints, the weekly test, practice tests, watched checks.
+- **In the answer log:** `got: 1` = right on the second try; `vs` = seconds on screen, only when the page was hidden for part of the time.
+- **Points:** nothing changed. The 20 points for AMC still need 45 minutes, so a short finished day can miss them.
+
 ## Double days (`tests/double.mjs`)
 - `TWICE` in `shared/day.js` lists the dates on which a boy has two rounds of work (Bobby, Dec 27 2026: "Double Ellis's work for today"). Only Ellis, only Dec 27, 2026. To add a day, add its date there and a second topic in `PL_ROUND2` (`amc/index.html`).
 - After round 1 (contest set, topic, review, fixes) round 2 opens with new problems; grammar and reading offer a second round when the first is done. The AMC goal and the Piste Duel lock are twice as long.
