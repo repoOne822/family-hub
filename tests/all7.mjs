@@ -4,6 +4,7 @@
 // 3. Eric gets the sum-and-difference method once: never an answer after a miss, never a problem twice, no points, no effect on his answer log.
 // 4. Eric's free-practice choices open after 10 s; Ellis and parents are unchanged.
 import http from "node:http";
+import "../shared/amcday.js"; // the hub's merge asks it
 import fs from "node:fs";
 import path from "node:path";
 import { JSDOM, VirtualConsole } from "jsdom";

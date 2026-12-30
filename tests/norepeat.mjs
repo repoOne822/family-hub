@@ -5,6 +5,7 @@
 // Simulates many days for both boys with reloads between visits, two devices whose saves are merged, and a lost save.
 // Run: node tests/norepeat.mjs  (needs jsdom)
 import http from "node:http";
+import "../shared/amcday.js"; // the hub's merge asks it
 import fs from "node:fs";
 import path from "node:path";
 import { JSDOM, VirtualConsole } from "jsdom";

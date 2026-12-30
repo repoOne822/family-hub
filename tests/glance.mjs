@@ -15,7 +15,7 @@ const ctx = { console, Intl, URL, TextEncoder, crypto, Date: Fixed, setTimeout: 
   localStorage: { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } },
   document: { querySelector: s => s === "#view" ? view : s.startsWith("#gl") ? other(s) : any(), querySelectorAll: () => [], getElementById: () => null, addEventListener() {}, createElement: any, body: any(), documentElement: any(), hidden: false, visibilityState: "visible" } };
 ctx.window = ctx.self = ctx.globalThis = ctx; vm.createContext(ctx);
-vm.runInContext(read("shared/day.js"), ctx); vm.runInContext(read("i18n.js").replace(/^export /gm, "").replace(/^const STR/m, "var STR"), ctx);
+vm.runInContext(read("shared/day.js"), ctx); vm.runInContext(read("shared/amcday.js"), ctx); vm.runInContext(read("i18n.js").replace(/^export /gm, "").replace(/^const STR/m, "var STR"), ctx);
 vm.runInContext(`(function () { const createClient = () => ({ auth: { getSession: async () => ({ data: {} }), onAuthStateChange() {} }, from: t => window.table(t), rpc: async () => ({ data: [] }) }), Pix = { parse: () => null, svg: () => "" };\n${read("app.js").replace(/^import .*$/gm, "")}\n;window.X = { S, viewGlance, glWork, parentHome, loadAll, lang: l => { lang = l; }, GL_FULL, AMC_GATE, AMC_FOR_APP }; })()`, ctx, { filename: "app.js" });
 const { X } = ctx, S = X.S, SECRET = "my private journal words";
 const answers = (from, n, m, right) => Array.from({ length: n }, (_, i) => ({ ts: from + (i + 1) * 60e3, s: 60, ok: i < right, m, t: "logic", id: `${m}${from}${i}` }));

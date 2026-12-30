@@ -3,6 +3,7 @@
 // it again; no answer key anywhere; homework never opens contest-level problems; the focus signs are saved; nothing changes before Dec 28.
 // Run: node tests/basics.mjs (needs jsdom)
 import http from "node:http";
+import "../shared/amcday.js"; // the hub's merge asks it
 import fs from "node:fs";
 import path from "node:path";
 import { JSDOM, VirtualConsole } from "jsdom";

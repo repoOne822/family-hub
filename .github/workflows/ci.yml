@@ -74,6 +74,8 @@ jobs:
         run: node tests/watched.mjs
       - name: Realm of Forces (every new problem correct, fair bosses, old save and points kept)
         run: node tests/realm.mjs
+      - name: Careful work instead of minutes (10 careful problems, the paper stop, grammar and reading first)
+        run: node tests/careful.mjs
       - name: Screen history extension (what it sends, what it leaves out, nothing lost)
         run: node --no-warnings tests/screen.mjs
       - name: Screen history in a real browser (load it, type the code, browse)
