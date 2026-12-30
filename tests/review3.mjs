@@ -50,7 +50,7 @@ async function day(kid, P, d, n, m, allLeave) {
   P.plan = { ...(P.plan || {}), [d]: { kind: "topic", topics: ["factors"], start: 1, read: 1, base: 1, ladDone: true, revDone: true, fix: {}, lad: { items: B.map((x, i) => ({ ...x, you: i < m ? (x.a + 2) % 5 : x.a })), lv: 1, top: 1 }, rev: { items: [], topics: [] } } };
   let x = await open(kid, P, d), off = 0; const dirty = new Map(), clean = new Set(), shown = new Map(); let ev = 0;
   const S = () => x.S(), cur = () => { const s = S(), p = s.sprint[d].fixDone ? s.plan[d] : s.sprint[d]; return p; };
-  const reopen = async () => { const Z = x.S(), at = new Date(x.w.Date.now() + 500).toISOString(); ok(!x.errors.length || (console.log(x.errors), false), "no page errors") || 0; x.w.close(); x = await open(kid, Z, d, { at }); };
+  const reopen = async () => { const Z = x.S(), at = new Date(x.w.Date.now() + 500).toISOString(); ok(!x.errors.length || (console.log(x.errors), false), "no page errors") || 0; x.w.close(); x = await open(kid, Z, d, { at }); await sleep(620); };
   let hist = []; for (let i = 0; i < 900; i++) { x.w.__shift += 2600; if (S().plan[d].fixDone) break; if (x.q("#ctHome")) { x.q("#ctHome").click(); await sleep(10); continue; }
     const list = cur(), e = Object.entries(list.fix || {}).find(([k, f]) => !f.done), st = e && e[1], tw = st && st.learn && st.twin && st.twin.you == null && !st.twin.void && !st.ex ? st.twin : null; if (!tw && /cheat|caught/i.test(x.txt())) ok(false, "wording");
     if (tw) { const nth = (st.miss || []).length + 1; if (!shown.has(tw.q)) { shown.set(tw.q, 1); } if (nth > 3) ok(false, "more than 3 for a mistake");
