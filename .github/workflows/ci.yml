@@ -12,7 +12,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-        if: contains(fromJSON('["smoke","sealed","watched","look"]'), matrix.t)
+        if: contains(fromJSON('["smoke","sealed","watched","look","realm","account"]'), matrix.t)
       - run: |
           set -- ${{ matrix.t }}; if [ "$1" = look ]; then node tests/look.mjs; else node tests/$1.mjs $2; fi
       - uses: actions/upload-artifact@v4
