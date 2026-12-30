@@ -853,7 +853,7 @@ body.duelfocus main{padding-top:6px}
 <div class="toast" id="toast"></div>
 
 <script src="../shared/day.js?v=20261229ck1"></script>
-<script src="../shared/amcday.js?v=20261230lt1"></script>
+<script src="../shared/amcday.js?v=20261230lt2"></script>
 <script src="qmore.js?v=20261121ad4"></script>
 <script>
 // ---------- storage ----------
@@ -1962,7 +1962,7 @@ function pdAmcLock(){
   if(pdWork()){let t={right:0};try{t=AMCDAY.tally(JSON.parse(localStorage.getItem('ellis_amc_progress')||'null'),evoToday())}catch(e){}
     return `<div class="tier pdrest"><div style="font-size:54px">🔒</div><h2 style="margin:4px 0">AMC first, then Piste Duel!</h2>
     <p>Piste Duel opens when today's AMC is <b>finished</b>: the contest set, the topic and ${AMCDAY.NEED} careful practice problems. Grammar and reading come before the practice.</p>
-    <p><b>Careful problems so far: ${Math.min(t.right,AMCDAY.NEED)} of ${AMCDAY.NEED}</b></p>${t.add?`<p>Time off the page yesterday: ${t.add} minutes, added to today${t.base?` (${Math.floor(t.made/60)} done)`:''}.</p>`:''}
+    <p><b>Careful problems so far: ${Math.min(t.right,AMCDAY.NEED)} of ${AMCDAY.NEED}</b></p>${t.add?`<p>${t.add} minutes added for time off the page yesterday${t.base?` (${Math.floor(t.made/60)} done)`:''}.</p>`:''}
     <p class="small">There's no minutes goal, so take your time. Brain Battles, Real or Fake, Distance, Rhythm and Comics are open now.</p>
     <div class="row" style="justify-content:center"><button class="btn" id="pdToAmc">📚 Open AMC lessons</button><button class="btn ghost" data-go2="quiz">🧠 Brain Battles</button></div></div>`}
   const sec=pdAmcSec(),m=Math.floor(sec/60),pct=Math.min(100,Math.round(sec/(PD_AMC_MIN*60)*100)),left=Math.max(1,PD_AMC_MIN-m);
