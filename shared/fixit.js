@@ -9,6 +9,11 @@
 //      sentence and uses it on a new problem of the same kind with other numbers. If he misses that too, the idea comes back in a later set.
 // The right answer is never shown to him, not even after two misses. Parents see everything in their own views.
 // FixIt.run(el, items, store, { save, done, zh, wait, again }) where again(item) gives { q, c, a, idea } or null, and items = [{ key, q, c: [5 choices], you: index or -1, a: index, hint }]
+// must: { tries, budget } (Ellis, Bobby 2026-12-29 "All three"; on Dec 28 he closed 10 of 13 with two wrong picks): a mistake closes ONLY when he gets a new
+//      problem of the same kind right. After a wrong pick, example(item) gives { q, steps, trap }: ANOTHER new problem of that kind, solved step by step (never his own
+//      problem, so it is no answer key). After `tries` missed new problems, or one each once `budget` were missed in this list, the mistake stays OPEN (open: 1): he can
+//      go on, so his hub never locks for good, and the app brings the idea back another day. An item with back: 1 is such an idea: it starts at the new problem.
+//      Saved: miss = the new problems he missed before the last one, exq = the examples he was shown, open = 1 while it is not closed.
 // real: true (Eric, Bobby 2026-12-28 "All four"): the sentence in step 3 needs real words, checked by realWords() below, the same rule as his wins.
 // and store is a plain object kept in the app's save ({ [key]: { reason, tries, tried: [], found, note, done } }). With real: nbad = how often a sentence came back, nlast = the last one that did.
 (function () {
@@ -30,8 +35,11 @@
   }
   const realMsg = zh => zh ? "用真正的词写一句话：下次你会怎么做？拼错没关系，乱打的字母不行。" : "Write it in real words: what will you do differently next time? Typos are fine, random letters aren't.";
   function run(el, items, store, o) {
-    o = o || {}; const zh = !!o.zh, L = (en, z) => zh ? z : en, WAIT = o.wait == null ? (window.__FIXWAIT != null ? window.__FIXWAIT : 30000) : o.wait, save = o.save || (() => {}), done = o.done || (() => {}), again = o.again || (() => null);
+    o = o || {}; const zh = !!o.zh, L = (en, z) => zh ? z : en, WAIT = o.wait == null ? (window.__FIXWAIT != null ? window.__FIXWAIT : 30000) : o.wait, save = o.save || (() => {}), done = o.done || (() => {}), again = o.again || (() => null), must = o.must || null, example = o.example || (() => null);
     let timer = null;
+    const missed = () => Object.values(store).reduce((n, x) => n + ((x && x.miss) || []).length + (x && x.twin && x.twin.ok === false ? 1 : 0), 0); // new problems missed in this list
+    const more = st => !!must && (st.miss || []).length + 1 < must.tries && missed() < must.budget; // may he try another new one after this miss?
+    const show = (st, it) => { const x = must && example(it); if (x && x.steps && x.steps.length) { st.ex = x; (st.exq = st.exq || []).push(x.q); } };
     const left = () => items.filter(it => !(store[it.key] && store[it.key].done));
     function next() {
       clearInterval(timer);
@@ -39,7 +47,9 @@
       if (!todo.length) return done();
       const it = todo[0], st = store[it.key] = store[it.key] || { tries: 0, tried: it.you >= 0 ? [it.you] : [] };
       const n = items.indexOf(it) + 1, of = items.length;
-      const head = `<div class="card fix"><div class="sub">🔧 ${L(`Fix your mistakes: ${items.length - todo.length + 1} of ${of} (problem ${it.num || n})`, `改错：第 ${items.length - todo.length + 1} / ${of} 题（原第 ${it.num || n} 题）`)}</div>
+      const cnt = `<div class="card fix"><div class="sub">🔧 ${it.back ? L(`Fix your mistakes: ${items.length - todo.length + 1} of ${of} (an idea from an earlier test)`, `改错：第 ${items.length - todo.length + 1} / ${of} 题（以前考试里的想法）`) : L(`Fix your mistakes: ${items.length - todo.length + 1} of ${of} (problem ${it.num || n})`, `改错：第 ${items.length - todo.length + 1} / ${of} 题（原第 ${it.num || n} 题）`)}</div>`;
+      if (it.back && !st.learn) { st.learn = 1; st.reason = "back"; st.reasonAt = Date.now(); st.tried = []; }
+      const head = `${cnt}
         <p class="q" style="white-space:pre-line">${esc(it.q)}</p>`;
       const chHtml = open => `<div class="fixch">${it.c.map((c, j) => { const x = st.tried.includes(j); return `<button class="fixopt ${x ? "fixx" : ""}" data-j="${j}" ${x || !open ? "disabled" : ""}><b>${LET[j]}</b> <span>${esc(c)}</span>${x ? ` <i>✗</i>` : ""}</button>`; }).join("")}</div>`;
       if (!st.reason) {
@@ -48,16 +58,26 @@
         el.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { st.reason = b.dataset.r; st.reasonAt = Date.now(); save(); next(); });
         return;
       }
-      const finish = () => { if (o.again && !st.learn) { st.learn = 1; st.twin = again(it) || null; if (st.twin) { save(); return next(); } } st.done = true; st.doneAt = Date.now(); save(); next(); };
+      const finish = () => { if (o.again && !st.learn) { st.learn = 1; st.twin = again(it) || null; if (st.twin) { save(); return next(); } } if (must && !(st.twin && st.twin.ok)) st.open = 1; st.done = true; st.doneAt = Date.now(); save(); next(); };
+      if (st.ex) { // 📖 one like it, solved all the way through, before the next try
+        const x = st.ex, t0 = Date.now(), need = Math.round(WAIT * 2 / 3);
+        el.innerHTML = `${cnt}<p><b>${L("Not yet. First, watch one like it get solved. It's a different problem, so look at HOW it's done.", "还不对。先看一道同类题怎么解。题目不同，注意看方法。")}</b></p><p class="q" style="white-space:pre-line">${esc(x.q)}</p><ol class="fixex">${x.steps.map(y => `<li>${esc(y)}</li>`).join("")}</ol>${x.trap ? `<div class="fixhint">⚠️ ${esc(x.trap)}</div>` : ""}
+          <button class="btn go" id="fixNext" disabled>${L("My turn →", "我来试 →")}</button> <span class="sub" id="fixRead"></span></div>`;
+        const b = el.querySelector("#fixNext"), rd = el.querySelector("#fixRead"), tick = () => { const ms = need - (Date.now() - t0); b.disabled = ms > 0; rd.textContent = ms > 0 ? L(`Read it for ${Math.ceil(ms / 1000)} more seconds.`, `再读 ${Math.ceil(ms / 1000)} 秒。`) : ""; if (ms <= 0) clearInterval(timer); };
+        timer = setInterval(tick, 250); tick(); b.onclick = () => { if (Date.now() - t0 < need) return; st.ex = null; save(); next(); }; return;
+      }
+      if (must && st.learn && !st.twin) { st.twin = again(it) || null; if (!st.twin) { st.open = 1; st.done = true; st.doneAt = Date.now(); save(); return next(); } save(); } // nothing new of this kind left: it stays open, he goes on
       if (st.learn && st.twin) { // 💡 the big idea, then a new problem of the same kind
         const t = st.twin, opt = open => `<div class="fixch">${t.c.map((c, j) => `<button class="fixopt" data-j="${j}" ${open ? "" : "disabled"}><b>${LET[j]}</b> <span>${esc(c)}</span></button>`).join("")}</div>`,
-          top = `<div class="card fix"><div class="sub">🔧 ${L(`Fix your mistakes: ${items.length - todo.length + 1} of ${of} (problem ${it.num || n})`, `改错：第 ${items.length - todo.length + 1} / ${of} 题（原第 ${it.num || n} 题）`)}</div><div class="fixhint fixidea">💡 <b>${L("The big idea", "关键想法")}:</b> ${esc(t.idea)}</div>`;
+          top = `${cnt}<div class="fixhint fixidea">💡 <b>${L("The big idea", "关键想法")}:</b> ${esc(t.idea)}</div>`;
         if (t.you != null) {
-          el.innerHTML = `${top}<div class="${t.ok ? "fixok" : "fixno"}">${t.ok ? L("✅ Yes! You used the idea on a new problem.", "✅ 对了！你把这个想法用在了新题上。") : L("Not yet. Read the big idea once more. It will come back in another contest set, with new numbers.", "还不对。再读一遍关键想法。以后的比赛练习里会再出现，数字不同。")}</div><button class="btn go" id="fixNext">${L("Next →", "下一题 →")}</button></div>`;
-          el.querySelector("#fixNext").onclick = finish; return;
+          const go = !t.ok && more(st);
+          if (must) el.innerHTML = `${top}<div class="${t.ok ? "fixok" : "fixno"}">${t.ok ? L("✅ Yes! You used the idea on a new problem, so this mistake is closed.", "✅ 对了！你把这个想法用在了新题上，这道错题改完了。") : go ? L("Not yet. Next: watch one like it get solved, then try another new one.", "还不对。接下来先看一道同类题怎么解，再试一道新的。") : L("Not yet, so this one stays open. That's OK. The idea comes back another day with new numbers, and it closes when you get one right.", "还不对，这道先留着，没关系。以后会用新的数字再出现，做对一道就算改完。")}</div><button class="btn go" id="fixNext">${L("Next →", "下一题 →")}</button></div>`;
+          else el.innerHTML = `${top}<div class="${t.ok ? "fixok" : "fixno"}">${t.ok ? L("✅ Yes! You used the idea on a new problem.", "✅ 对了！你把这个想法用在了新题上。") : L("Not yet. Read the big idea once more. It will come back in another contest set, with new numbers.", "还不对。再读一遍关键想法。以后的比赛练习里会再出现，数字不同。")}</div><button class="btn go" id="fixNext">${L("Next →", "下一题 →")}</button></div>`;
+          el.querySelector("#fixNext").onclick = go ? () => { (st.miss = st.miss || []).push(st.twin); st.twin = null; show(st, it); save(); next(); } : finish; return;
         }
         const t0 = Date.now();
-        el.innerHTML = `${top}<p><b>${L("Now use it on a new one: same idea, different numbers.", "现在用在一道新题上：同样的想法，不同的数字。")}</b></p><p class="q" style="white-space:pre-line">${esc(t.q)}</p>
+        el.innerHTML = `${top}<p><b>${(st.miss || []).length ? L("Your turn again: a new one, same idea.", "再来一次：新题，同样的想法。") : L("Now use it on a new one: same idea, different numbers.", "现在用在一道新题上：同样的想法，不同的数字。")}${must ? ` ${L("Get it right and this mistake is closed.", "做对了，这道错题就改完了。")}` : ""}</b></p><p class="q" style="white-space:pre-line">${esc(t.q)}</p>
           <div class="fixwait" id="fixWait">✏️ ${L("Work it out on paper. The choices open in", "先在纸上算。选项")} <b>${Math.ceil(WAIT / 1000)}</b> ${L("s", "秒后打开")}</div>${opt(false)}</div>`;
         timer = setInterval(() => { const ms = WAIT - (Date.now() - t0), w = el.querySelector("#fixWait"); if (ms <= 0) { clearInterval(timer); if (w) w.remove(); el.querySelectorAll(".fixopt").forEach(b => { b.disabled = false; }); } else if (w) w.querySelector("b").textContent = Math.ceil(ms / 1000); }, 250);
         el.querySelectorAll(".fixopt").forEach(b => b.onclick = () => { if (Date.now() - t0 < WAIT || t.you != null) return; t.you = +b.dataset.j; t.ok = t.you === t.a; t.s = Math.round((Date.now() - t0) / 1000); if (o.signs) { const g = o.signs(t0, Date.now()); if (g) t.sg = g; } save(); next(); });
@@ -75,7 +95,8 @@
         return;
       }
       if (st.tries >= 2) {
-        el.innerHTML = `${head}<div class="fixno">📒 ${L("Not found yet. That's OK: this one goes on your list to go over with Mom or Dad. Nobody will just tell you the answer; you'll work it out together.", "还没找到，没关系：这题记到你的清单上，和爸爸妈妈一起看。没有人会直接告诉你答案，你们一起想。")}</div>
+        if (must && (st.exq || []).length) { st.found = false; return finish(); } // he has just read an example: straight to the new problem
+        el.innerHTML = `${head}<div class="fixno">📒 ${must ? L("Not found yet. That's OK. Next, try the same idea on a new problem.", "还没找到，没关系。接下来用同样的想法做一道新题。") : L("Not found yet. That's OK: this one goes on your list to go over with Mom or Dad. Nobody will just tell you the answer; you'll work it out together.", "还没找到，没关系：这题记到你的清单上，和爸爸妈妈一起看。没有人会直接告诉你答案，你们一起想。")}</div>
           <button class="btn go" id="fixNext">${L("Next →", "下一题 →")}</button></div>`;
         el.querySelector("#fixNext").onclick = () => { st.found = false; finish(); };
         return;
@@ -88,13 +109,13 @@
       timer = setInterval(() => { const ms = wait - (Date.now() - t0), w = el.querySelector("#fixWait b"); if (ms <= 0) return open(); if (w) w.textContent = Math.ceil(ms / 1000); }, 250);
       el.querySelectorAll(".fixopt").forEach(b => b.onclick = () => {
         if (Date.now() - t0 < wait) return; const j = +b.dataset.j; if (st.tried.includes(j)) return;
-        st.tried.push(j); if (j === it.a) st.found = true; else st.tries++; save(); next(); });
+        st.tried.push(j); if (j === it.a) st.found = true; else { st.tries++; if (must) show(st, it); } save(); next(); });
     }
     next();
     return { stop: () => clearInterval(timer), left: () => left().length };
   }
   const css = `.fix .fixch{display:grid;gap:8px;margin:10px 0}.fixopt{text-align:left;border:3px solid #16161d;background:#fff;border-radius:14px;padding:8px 12px;font:inherit;font-size:19px;cursor:pointer}.fixopt[disabled]{opacity:.55;cursor:default}.fixopt.fixx{text-decoration:line-through;background:#ffe4e4}.fixopt b{display:inline-block;min-width:26px}
-.fixreasons{display:grid;gap:8px}.fixhint{background:#eef6ff;border-radius:12px;padding:10px 12px;margin:8px 0}.fixwait{background:#fef3c7;border-radius:12px;padding:8px 12px;margin:8px 0}.fixok{background:#dcfce7;border-radius:12px;padding:10px 12px;font-weight:600}.fixno{background:#fff1e6;border-radius:12px;padding:10px 12px;margin:8px 0}`;
+.fixreasons{display:grid;gap:8px}.fixhint{background:#eef6ff;border-radius:12px;padding:10px 12px;margin:8px 0}.fixwait{background:#fef3c7;border-radius:12px;padding:8px 12px;margin:8px 0}.fixex li{margin:6px 0}.fixok{background:#dcfce7;border-radius:12px;padding:10px 12px;font-weight:600}.fixno{background:#fff1e6;border-radius:12px;padding:10px 12px;margin:8px 0}`;
   try { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); } catch (e) {}
   window.FixIt = { run, REASONS, realWords, realMsg };
 })();

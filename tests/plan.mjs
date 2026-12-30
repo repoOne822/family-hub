@@ -21,6 +21,7 @@ async function open(rel, seed, at) { // at: local noon of a day, e.g. "2026-12-2
         class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } w.Date = FD; }
       for (const [k, v] of Object.entries(seed || {})) w.localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
       if (/amc\/index\.html\?k=eric/.test(rel)) { const k = "eric_amc_progress", o = JSON.parse(w.localStorage.getItem(k) || "{}"); if (!o.method) { o.method = { sumdiff: { done: "2026-12-25", tries: [] } }; w.localStorage.setItem(k, JSON.stringify(o)); } } // the one-time method lesson is behind him (tests/all7.mjs checks it)
+      if (/amc\/index\.html\?k=ellis/.test(rel)) { const k = "ellis_amc_progress", o = JSON.parse(w.localStorage.getItem(k) || "{}"); if (!o.method) { o.method = { primes: { done: "2026-12-30", tries: [] } }; w.localStorage.setItem(k, JSON.stringify(o)); } } // and so is Ellis's (tests/audit28.mjs checks it)
     } });
   await new Promise(r => dom.window.document.readyState === "complete" ? r() : dom.window.addEventListener("load", r));
   await sleep(400); return { w: dom.window, errors, dom };
