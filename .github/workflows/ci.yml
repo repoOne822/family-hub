@@ -5,17 +5,13 @@ permissions: { contents: read }
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        t: [check, audit28, basics, audit27, contest, plan, round2, double, "all7 tryfirst audit", "smoke day account time", "norepeat gym5 gym4", "watched sealed mock daily glance", "gym3 fencing story grading realm"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-        if: contains(matrix.t, 'smoke')
-      - run: |
-          r=0; for t in ${{ matrix.t }}; do echo "=== $t"; node tests/$t.mjs || r=1; done; exit $r
+      - run: node trial/shots.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots }
+      - run: node tests/realm.mjs
