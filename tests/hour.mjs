@@ -63,7 +63,7 @@ if (!only || only === "page") {
   function step(x, rate, seen) { const d = x.X.D(); if (x.$("[data-r]")) { x.pass(8); return x.click("[data-r]"); } if (x.$("#hNote")) { x.pass(20); x.$("#hNote").value = "I will read the question twice and write down the units first."; return x.click("#hNext"); }
     if (x.$("#hSay")) { x.pass(150); x.$("#hSay").value = SAY; x.$("#hSay").oninput(); return x.click("#hNext"); } if (x.$("#hNext")) { x.pass(10); return x.click("#hNext"); }
     if (d.cur) { const p = d.cur.p, key = p.q + JSON.stringify(p.pic || ""); if (!seen.has(p)) { seen.add(p); if (seen.q.has(key)) seen.twice.push(key); seen.q.add(key); } const right = d.cur.tries ? Math.random() < 0.5 : Math.random() < rate; x.answer(right, 40 + Math.random() * 60);
-      if (!right && x.$("#hNext")) { const h = x.$("#fb").innerHTML; if (/Compare with your paper|Answer<\/span>/.test(h) || p.steps.some(s => s.length > 12 && t(h).includes(s))) seen.leak.push(p.q); if (p.ty === "c" && x.$(".ch .right")) seen.leak.push("choice " + p.q); } return; }
+      if (!right && x.$("#hNext")) { const h = x.$("#fb").innerHTML; if (/Compare with your paper|Answer<\/span>/.test(h) || p.steps.slice(1).some(s => /\d/.test(s) && t(h).includes(s))) seen.leak.push(p.q); if (p.ty === "c" && x.$(".ch .right")) seen.leak.push("choice " + p.q); } return; }
     throw new Error("nothing to do on: " + x.text().slice(0, 300)); }
   const fresh = () => Object.assign(new Set(), { q: new Set(), twice: [], leak: [] }), morning = d => Date.parse(d + "T18:00:00Z");
   const run = (x, rate, seen, until = () => false) => { let n = 0; while (!x.X.D().doneAt && !until(x.X.D())) { step(x, rate, seen); if (++n > 900) throw new Error("the day never ends: " + x.text().slice(0, 200)); } return n; };

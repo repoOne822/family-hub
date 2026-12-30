@@ -129,6 +129,18 @@ Bobby, Dec 29 ("Build all three", for Eric and Ellis): on Dec 29 both boys passe
 - **Ellis: Factors on Dec 30 and 31 too, from step 1** (`baAgain`, once, at 5 AM on Dec 30), and his later topics two days later (`BA_DAYS`).
 - A new version reaches open pages only when `app.js?v=` in `index.html` changes; change the `?v=` of the app frame in `app.js` with it.
 
+## Eric's physics hour, every day from Dec 30, 2026 (`shared/physday.js`, `physics/hour.js`, `physics/ideas.js`, `physics/ideas2.js`, `tests/hour.mjs`)
+Bobby, Dec 29: "Eric really needs work on his physics, set 1 hour plan each day plus AMC". Eric only, no end date. It replaces the Tue/Thu/Sat physics plan.
+- **The hour** has six parts in this order: warm-up (5, what he still missed first), the idea of the day with a worked example, problems that climb in 4 steps (until 40 counted minutes), up to 5 of his mistakes, the idea in his own words, mixed problems
+  until 60. Done = all six parts and 60 counted minutes: `P.hour.days[day].doneAt` in the Physics save.
+- **Our numbers, not Bobby's (he gave the hour):** page in front only, 3 minutes at most for one answer; a wrong answer in under 20 s adds nothing, and from the fourth first-try miss in a row in under 40 s neither does that; 3 right in a row on the first try pass a step,
+  2 misses in a row bring the step again with a new example, 2 more go one step back; an idea keeps the first place for 3 days at most. All in `shared/physday.js` and `hour.js`.
+- **22 ideas** of 4 steps, motion first, then forces, measuring and experiments, energy, waves. Every problem is made fresh; `P.hour.seen` keeps what he has had (worked examples too), so nothing comes twice. After a miss: a hint, then how to work that kind, never the answer.
+- **Fixing a mistake** closes it only with a right new problem of that kind while he stays on the page (under 10 s away, nothing copied). Otherwise it stays in `P.hour.due` and opens the next warm-up.
+- **Two copies:** `PHYDAY.merge` joins tabs, devices and old pages. The hour is also saved under its own key (`eric_physics_hour`), because a page opened before Dec 30 rewrites `eric_physics_progress` without it. The stopwatch is in `fh_physclock_eric` (not synced).
+- **Realm of Forces** waits for the hour after AMC and grammar (`PHYS_GATE` in `app.js`; take "quest" out to undo). No points, no balances, no database change. The answers are events with `m: "hour"`; second tries have `try: 2` and `got`, reading pages `rd: 1`.
+- Parents: At a glance has a 7-day table and today's line; the Physics app opened by a parent shows every idea and his explanations. A parent's preview plays on a copy that is thrown away.
+
 ## Double days (`tests/double.mjs`)
 - `TWICE` in `shared/day.js` lists the dates on which a boy has two rounds of work (Bobby, Dec 27 2026: "Double Ellis's work for today"). Only Ellis, only Dec 27, 2026. To add a day, add its date there and a second topic in `PL_ROUND2` (`amc/index.html`).
 - After round 1 (contest set, topic, review, fixes) round 2 opens with new problems; grammar and reading offer a second round when the first is done. The AMC goal and the Piste Duel lock are twice as long.
