@@ -462,13 +462,14 @@ function glanceKid(k) {
     const pl = planDay(k.id, d, n), it = [].concat(((pl || {}).lad || {}).items || []), rv = [].concat(((pl || {}).rev || {}).items || []), r = a => a.filter(x => x.you === x.a).length;
     if (pl || !mk || !MOCK_TESTS.some(t => !t.plan && fhDay(Date.parse(t.start)) === d)) todo.push([L("AMC topic and review", "AMC 专题和复习") + nth(n), !pl ? "no" : pl.fixDone ? "ok" : "part", !pl ? "" : [it.length ? L(`topic ${of(r(it), it.length)}`, `专题 ${r(it)} / ${it.length}`) : "", rv.length ? L(`review ${of(r(rv), rv.length)}`, `复习 ${r(rv)} / ${rv.length}`) : "", pl.revDone && !pl.fixDone ? L("fixing his mistakes", "正在改错") : ""].filter(Boolean).join(L(", ", "，")), 1]);
   });
+  const PH = PHYDAY.on(k.id, d) ? physToday(k.id, d) : null; if (PH) todo.push([L("Physics hour", "物理一小时"), PH.done ? "ok" : PH.started ? "part" : "no", PH.started ? L(`${Math.floor(PH.secs / 60)} of ${PHYDAY.MIN} min, ${PH.first} of ${PH.n} right first try`, `${Math.floor(PH.secs / 60)} / ${PHYDAY.MIN} 分钟，一次答对 ${PH.first} / ${PH.n}`) + (PH.title ? L(`. ${esc(PH.title)}`, `，${esc(PH.title)}`) : "") : "", 1]);
   if (W1) todo.push([L("Careful AMC practice", "认真做的 AMC 练习"), W1.done ? "ok" : W1.t.n || W1.t.stops ? "part" : "no", W1.t.n || W1.t.stops ? L(`${of(Math.min(W1.t.right, AMCDAY.NEED), AMCDAY.NEED)}, ${W1.t.first} of ${W1.t.n} right first try`, `${Math.min(W1.t.right, AMCDAY.NEED)} / ${AMCDAY.NEED}，一次答对 ${W1.t.first} / ${W1.t.n}`) + (W1.t.stops ? L(`, ${W1.t.stops} paper stop${W1.t.stops === 1 ? "" : "s"}`, `，${W1.t.stops} 次停下来在纸上做`) : "") + (W1.t.add ? L(`, ${Math.floor(W1.t.made / 60)} of ${W1.t.add} added min`, `，加的 ${W1.t.add} 分钟已完成 ${Math.floor(W1.t.made / 60)}`) : "") : "", 1]);
   if (READING_KIDS.includes(k.id)) RS.forEach(n => { const rd = readingDay(k.id, d, n), out = W1 && !rd && readingOut(k.id); if (out) return todo.push([L("Reading", "阅读"), "ok", L("no new pieces left", "没有新文章了"), 1]); todo.push([(W1 ? L("Reading", "阅读") : L("Reading (optional)", "阅读（选做）")) + nth(n), rd && rd.stage === "done" ? "ok" : rd ? "part" : "no", rd && rd.stage === "done" ? L(`${rd.first} right first try`, `一次答对 ${rd.first} 题`) : "", W1 ? 1 : 0]); });
   if (STORY[k.id]) { const s = storyRun(k.id, d); todo.push([L("Story together", "一起读故事"), s.done ? "ok" : "no", s.n ? L(`${s.n} day${s.n === 1 ? "" : "s"} in a row`, `连续 ${s.n} 天`) : L("no streak yet", "还没有连续记录"), 0]); }
   const req = todo.filter(x => x[3]), reqOk = req.filter(x => x[1] === "ok").length, word = { ok: L("Done", "完成"), part: L("Started", "进行中"), no: L("Not yet", "还没做"), bad: L("Fix needed", "要改正") };
   const studyOk = W1 ? W1.done : goal ? amcMin >= goal : minNow >= GL_MIN_JONAH;
   // ---- status
-  const st = (jState === "bad" || flags.length || (jReq && jState !== "ok" && hr >= 19) || (gReq && !gOk && hr >= 19)) ? ["warn", L("Needs a look", "需要关注")] : (!jReq || jState === "ok") && (!gReq || gOk) && studyOk ? ["good", L("Great day", "今天很好")] : ["mid", L("In progress", "进行中")];
+  const st = (jState === "bad" || flags.length || (jReq && jState !== "ok" && hr >= 19) || (gReq && !gOk && hr >= 19)) ? ["warn", L("Needs a look", "需要关注")] : (!jReq || jState === "ok") && (!gReq || gOk) && studyOk && (!PH || PH.done) ? ["good", L("Great day", "今天很好")] : ["mid", L("In progress", "进行中")];
   // ---- talk tip (one, plain)
   let tip;
   if (jState === "bad") tip = L("Sit with him for 5 minutes and fix the journal together. Praise the effort, not the mistakes.", "陪他坐 5 分钟一起改日记。夸他认真改，不要盯着错误说。");
@@ -477,6 +478,8 @@ function glanceKid(k) {
   else if (gReq && !gOk && hr >= 17) tip = L("Grammar Gym isn't done yet. It's about 10 minutes; ask him to do it before games.", "语法还没做，大约 10 分钟。请他玩游戏前先做完。");
   else if (W1 && !studyOk) tip = { set: L("Today's AMC starts with the contest set. Ask him to take his time on it.", "今天的 AMC 从比赛练习开始。请他慢慢做。"), topic: L("The contest set is done. The topic of the day comes next.", "比赛练习做完了，接下来是今天的专题。"), grammar: L("Grammar comes next, before any more AMC.", "接下来先做语法，再做 AMC 练习。"), reading: L("Reading comes next, before any more AMC.", "接下来先阅读，再做 AMC 练习。"), practice: L("Only his careful practice problems are left. Praise him for slowing down, not for the score.", "只剩认真做的练习题了。夸他慢下来，而不是夸分数。") }[W1.next];
   else if (goal && !studyOk) tip = L(`About ${goal - amcMin} more AMC minutes earn today's points.`, `再做约 ${goal - amcMin} 分钟 AMC 就能拿到今天的积分。`);
+  else if (PH && !PH.done) tip = PH.started ? L(`He's ${Math.floor(PH.secs / 60)} minutes into his physics hour. Ask him to show you one problem on paper.`, `物理一小时已经做了 ${Math.floor(PH.secs / 60)} 分钟。请他在纸上给你讲一道题。`) : L("AMC is done. His physics hour comes next.", "AMC 做完了，接下来是物理一小时。");
+  else if (PH && PH.done && (hr >= 17)) tip = L(`Ask him to explain "${esc(PH.title)}" to you in one minute, without looking.`, `请他不看屏幕，用一分钟给你讲讲“${esc(PH.title)}”。`);
   else if (pct >= 80 && pct < 100) tip = L(`Almost at his weekly star goal: only ${wkGoal - stars} to go.`, `快到本周星星目标了，只差 ${wkGoal - stars}。`);
   else if (studyOk) tip = L("He hit today's goal. Tell him one specific thing he did well.", "他完成了今天的目标。具体地夸他一件做得好的事。");
   else tip = L("Ask him what he learned today; let him teach you one thing.", "问问他今天学了什么，让他教你一件事。");
@@ -523,7 +526,7 @@ function glanceKid(k) {
   return glPlain(`<div class="card glk" data-glk="${esc(k.id)}">
     <div class="glhead"><h3>${esc(kidName(k.id))}</h3><span class="glst ${st[0]}">${st[1]}</span></div>
     ${flags.length ? `<p class="glalert">${L(`${flags.length} point item${flags.length > 1 ? "s are" : " is"} on hold for you to check.`, `有 ${flags.length} 项积分等你核查。`)} <a href="#dashboard">${L("See why", "看原因")}</a></p>` : ""}
-    ${timeSec}${goal ? lostWeek(k, L) : ""}${todoSec}${amcSec}${weekSec}
+    ${timeSec}${goal ? lostWeek(k, L) : ""}${physWeek(k, L)}${todoSec}${amcSec}${weekSec}
     <p class="gltip"><b>${L("Tonight", "今晚")}:</b> ${tip}</p>
     ${more(L("Log a behavior or chore", "记录行为或家务"), chore.length ? L(`${chore.length} chore${chore.length > 1 ? "s" : ""} passed today`, `今天 ${chore.length} 项家务通过`) : "", dealParentHtml(k, true) + choreParentHtml(k))}
     ${shParentHtml(k)}
@@ -2693,6 +2696,31 @@ function mergeAmcP(a, b) { // a = this copy, b = the other copy; returns a with 
   return Object.assign({}, a, { events: ev.slice(-1500), sessions: Object.values(ss).sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))).slice(-300), qseen: Object.assign({}, b.qseen || {}, a.qseen || {}), qk: Object.assign({}, b.qk || {}, a.qk || {}), qn: Object.assign({}, b.qn || {}, a.qn || {}), ...(a.qt || b.qt ? { qt: Object.assign({}, b.qt || {}, a.qt || {}) } : {}), dayPts: Object.assign({}, b.dayPts || {}, a.dayPts || {}), sprint: sp, plan: pl, cp: cps.cp, cp2: cps.cp2, ...(a.method || b.method ? { method: mt } : {}), ...(a.base || b.base ? { base: bs } : {}), ...(a.still || b.still ? { still: stl } : {}), ...(a.stops || b.stops ? { stops: wk.stops } : {}), ...(a.prac || b.prac ? { prac: wk.prac } : {}) });
 }
 window.fhMergeAmcP = mergeAmcP;
+/* ---- 🧲 Eric's physics hour (Bobby 2026-12-29: "Eric really needs work on his physics, set 1 hour plan each day plus AMC"). The rules are in shared/physday.js, the hour itself
+   in physics/hour.js. Here: his card, the line and the 7-day table for parents, and Realm of Forces waiting for it. No points. ---- */
+const PHYS_GATE = { eric: ["quest"] }; // apps that open after today's hour is done; take an app out of the list to open it without the hour
+function physSave(kid) { let a = null; try { a = JSON.parse(localStorage.getItem(`${kid}_physics_progress`) || "null"); } catch (e) {} const row = (S.app_saves || []).find(x => x.kid === kid && x.app === "physics"), b = row && row.data ? row.data[`${kid}_physics_progress`] : null; return a && b ? PHYDAY.merge(a, b) : a || b || null; }
+const physToday = (kid, d) => PHYDAY.tally(physSave(kid), d || today());
+async function physGateOk(cfg, kid) {
+  const g = PHYS_GATE[kid]; if (!isKid() || preview || !g || !g.includes(cfg.id) || !PHYDAY.on(kid, today())) return true;
+  let t = physToday(kid); if (t.done) return true;
+  try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "physics").maybeSingle(); const P = data && data.data ? data.data[`${kid}_physics_progress`] : null; if (P && PHYDAY.tally(P, today()).done) return true; } catch (e) {}
+  const zh = lang === "zh", m = Math.min(PHYDAY.MIN, Math.floor(t.secs / 60)), ov = document.createElement("div"); ov.className = "amcgate";
+  ov.innerHTML = `<div class="amcgate-box"><div style="font-size:58px">🧲</div><h2>${zh ? "先完成今天的物理一小时！" : "Physics hour first!"}</h2><p>${zh ? `今天的物理做完，这个游戏就会打开。现在 ${m} / ${PHYDAY.MIN} 分钟。` : `This game opens after today's physics hour. So far: ${m} of ${PHYDAY.MIN} minutes.`}</p>
+    <div class="amcgate-row"><button class="btn primary" data-go="1">🧲 ${zh ? "去做物理" : "Open Physics"}</button><button class="btn" data-x="1">${zh ? "返回" : "Back"}</button></div></div>`;
+  document.body.appendChild(ov); ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-go]").onclick = () => { ov.remove(); openApp("physics/", kid); }; return false; }
+function physCardHtml(k) {
+  if (!PHYDAY.on(k.id, today())) return ""; const zh = lang === "zh", t = physToday(k.id), m = Math.min(PHYDAY.MIN, Math.floor(t.secs / 60));
+  if (t.done) return `<div class="card" style="border:2.5px solid #16a34a;background:#f0fdf4;padding:12px 16px"><div style="display:flex;gap:12px;align-items:center"><div style="font-size:30px">🧲</div><div style="flex:1"><b>${zh ? "今天的物理一小时完成了！" : "Today's physics hour is done!"}</b><div class="meta">${zh ? `一次答对 ${t.first} / ${t.n}` : `First try: ${t.first} of ${t.n}`}</div></div><button class="btn" data-app="physics/" data-appkid="${k.id}">${zh ? "看看" : "View"}</button></div></div>`;
+  return `<div class="card" style="border:3px solid #6d4aff;background:#f3f0ff"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">🧲</div>
+    <div style="flex:1;min-width:200px"><b>${zh ? "今天必做：物理一小时" : "Required today: Physics hour"}</b><div class="meta">${t.started ? (zh ? `已完成 ${m} / ${PHYDAY.MIN} 分钟。` : `${m} of ${PHYDAY.MIN} minutes done.`) : (zh ? "AMC 之后做。热身、一个新想法、一步步变难的题、改错、用自己的话讲。准备好纸和笔。" : "After AMC. Warm-up, one idea, problems in small steps, fix your mistakes, explain it. Have paper and pencil ready.")}</div></div>
+    <button class="btn primary" data-app="physics/" data-appkid="${k.id}">${t.started ? (zh ? "继续 →" : "Keep going →") : (zh ? "开始 →" : "Start →")}</button></div></div>`; }
+function physWeek(k, L) { // for parents: each day done or not, minutes, first tries right, topic
+  const d = today(); if (!PHYDAY.on(k.id, d)) return ""; const P = physSave(k.id);
+  const rows = [...Array(7)].map((_, i) => daysAgo(i)).filter(x => PHYDAY.on(k.id, x)).map(x => { const t = PHYDAY.tally(P, x), hub = Math.round((S.app_time || []).filter(r => r.kid === k.id && r.date === x && r.app === "physics").reduce((a, r) => a + (+r.secs || 0), 0) / 60);
+    return `<tr><td>${x === d ? L("Today", "今天") : glDate(x, { month: "short", day: "numeric" })}</td><td>${t.done ? L("Done", "完成") : t.started ? L("Not finished", "没做完") : x === d ? L("Not yet", "还没做") : L("Not started", "没开始")}</td><td>${Math.floor(t.secs / 60)}</td><td>${hub}</td><td>${t.n ? L(`${t.first} of ${t.n}`, `${t.first} / ${t.n}`) : "–"}</td><td>${esc(t.title || "–")}</td></tr>`; });
+  return `<section data-phys><h4>${L("Physics hour", "物理一小时")}<span>${L(`goal ${PHYDAY.MIN} minutes a day`, `每天 ${PHYDAY.MIN} 分钟`)}</span></h4><div style="overflow-x:auto"><table class="gltab"><tr>${[L("Day", "日期"), L("Status", "状态"), L("Hour", "这一小时"), L("All physics", "全部物理"), L("Right first try", "一次答对"), L("Topic", "内容")].map(x => `<th>${x}</th>`).join("")}</tr>${rows.join("")}</table></div>
+    <p class="glnote">${L(`Hour is time that counts: the page in front, up to 3 minutes for each problem, nothing for a wrong answer in under ${PHYDAY.SLOW} seconds. Open his Physics app to see his own explanations and how far he is in each idea.`, `“这一小时”只算有效时间：页面在前面，每题最多 3 分钟；${PHYDAY.SLOW} 秒内答错不算。打开他的物理 App，可以看他自己的讲解和每个想法的进度。`)}</p></section>`; }
 let appOpening = false, appKid = null; // 👥 the boy whose app is open
 async function openApp(url, kid) {
   const cfg = APPS[url]; if (!cfg) return;
@@ -2706,6 +2734,7 @@ async function openApp0(cfg, url, kid) {
     if (!(await journalGateOk(kid))) return;
     if (!(await amcGateOk(cfg, kid))) return;
     if (!(await grammarGateOk(cfg, kid))) return;
+    if (!(await physGateOk(cfg, kid))) return;
     if (!gameMixGate(cfg, kid)) return;
     if (cfg.id === "quest" && isKid() && !preview && scrLeft(kid) <= 0) { setStatus(lang === "zh" ? "📵 今天的屏幕时间因为扣时已经用完了。补救后可以拿回一半时间。" : "📵 Today's screen time was used up by deductions. Fix the behavior to win half the time back.", true); return; }
   }
@@ -2716,7 +2745,8 @@ async function openApp0(cfg, url, kid) {
     const { data } = await sb.from("app_saves").select("data,updated_at").eq("kid", kid).eq("app", cfg.id).maybeSingle();
     const localAt = localStorage.getItem(mark) || "";
     if (data && (preview || data.updated_at > localAt)) { Object.entries(data.data || {}).forEach(([k, v]) => { if (k.startsWith(pre) && !cfg.skip.includes(k) && !(cfg.skipPre || []).some(x => k.startsWith(x))) {
-        if (!preview && k === `${kid}_amc_progress`) { try { const loc = JSON.parse(localStorage.getItem(k) || "null"); if (loc) v = mergeAmcP(v, loc); } catch (e) {} } // 🧩 merge, don't replace: keeps this device's unsaved answers and seen problems
+        if (!preview && k === `${kid}_amc_progress`) { try { const loc = JSON.parse(localStorage.getItem(k) || "null"); if (loc) v = mergeAmcP(v, loc); } catch (e) {} }
+        if (!preview && k === `${kid}_physics_progress`) { try { const loc = JSON.parse(localStorage.getItem(k) || "null"); if (loc) v = PHYDAY.merge(v, loc); } catch (e) {} } // 🧩 merge, don't replace: keeps this device's unsaved answers and seen problems
         localStorage.setItem(k, JSON.stringify(v)); } }); localStorage.setItem(mark, data.updated_at); }
   } catch (e) {}
   if (cfg.id === "quest") { // ⏳ parent-set daily limit (kids.quest_limit, minutes) always wins over the copy saved on his device
@@ -2744,6 +2774,8 @@ async function openApp0(cfg, url, kid) {
     if (cfg.id === "amc") { const key = `${kid}_amc_progress`; // 🧩 keep answers another device saved meanwhile
       try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "amc").maybeSingle(); const srv = data && data.data ? data.data[key] : null;
         if (srv && out[key]) { const m = mergeAmcP(out[key], srv), ms = JSON.stringify(m); out[key] = m; if (ms !== JSON.stringify(JSON.parse(localStorage.getItem(key) || "null"))) { try { localStorage.setItem(key, ms); } catch (e) {} } } } catch (e) {} } // 🧩 always keep the merged copy (Dec 24: the log is at its cap, so counting answers no longer shows a change)
+    if (cfg.id === "physics") { const key = `${kid}_physics_progress`; // 🧲 the same for physics: two devices or an old open page can't undo his hour
+      try { const { data } = await sb.from("app_saves").select("data").eq("kid", kid).eq("app", "physics").maybeSingle(); const srv = data && data.data ? data.data[key] : null; if (srv && out[key]) { out[key] = PHYDAY.merge(out[key], srv); try { localStorage.setItem(key, JSON.stringify(out[key])); } catch (e) {} } } catch (e) {} }
     const at = new Date().toISOString();
     const { error } = await sb.from("app_saves").upsert({ kid, app: cfg.id, data: out, updated_at: at });
     const st = document.querySelector("#appFs .appst"); if (st) st.textContent = error ? "⚠️ " + t.appSaveErr : "☁️ " + t.appSaved;
@@ -2753,12 +2785,12 @@ async function openApp0(cfg, url, kid) {
   window.addEventListener("storage", onStore);
   window.fhSaveNow = async () => { clearTimeout(timer); await push(); }; // 🏁 a checkpoint is paid only from a saved pass, so save first
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261230fp1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${cfg.sealed && sealedPick ? "&t=" + encodeURIComponent(sealedPick) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261230ph1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${cfg.sealed && sealedPick ? "&t=" + encodeURIComponent(sealedPick) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
   const stopTime = appTimeTrack(kid, cfg, fs), stopJr = bedRead ? () => {} : jrTrack(kid, fs);
-  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); window.fhSaveNow = null; if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); if (!acctGone) await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (acctGone) return; if (cfg.sealed) await sealedLoad(); if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } else if (cfg.sealed && document.querySelector(".glp")) { try { viewGlance(); } catch (e) {} } if (!awardsDirty && cfg.id === "amc" && isKid() && !preview && AMCDAY.on(kid, dayStr()) && !unsavedText()) { try { kidRender(); } catch (e) {} } /* 🐢 careful practice pays nothing, but his "next" card moved on */ if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } if (window.fhStale && !unsavedText()) window.fhUpdateNow(); };
+  appOpen = async () => { stopCoach(); stopMix(); stopTime(); stopJr(); window.removeEventListener("storage", onStore); window.fhSaveNow = null; if (preview) localStorage.removeItem(mark); if (timer) { clearTimeout(timer); if (!acctGone) await push(); } fs.remove(); document.body.style.overflow = ""; appOpen = null; if (acctGone) return; if (cfg.sealed) await sealedLoad(); if (cfg.test && isKid()) { try { kidRender(); } catch (e) {} } else if (cfg.sealed && document.querySelector(".glp")) { try { viewGlance(); } catch (e) {} } if (!awardsDirty && (cfg.id === "amc" ? AMCDAY.on(kid, dayStr()) : cfg.id === "physics" && PHYDAY.on(kid, dayStr())) && isKid() && !preview && !unsavedText()) { try { kidRender(); } catch (e) {} } /* 🐢 careful practice pays nothing, but his "next" card moved on */ if (awardsDirty && isKid() && !preview) { awardsDirty = false; try { await loadAll(); kidRender(); } catch (e) {} } if (window.fhStale && !unsavedText()) window.fhUpdateNow(); };
   fs.querySelector(".appclose").onclick = () => { if (appOpen) appOpen(); }; // 🐞 a second tap while closing called null
 }
 /* ---- ⏱️ Time per subject (Bobby 2026-11-23; counting redone 2026-12-25 "Please be accurate about boys time on AMC and all other subjects").
@@ -3726,7 +3758,7 @@ function kidPlanHtml(k) {
   S.metrics.filter(m => m.kid === k.id && m.type === "rate").forEach(m => { const r = S.readings.find(x => x.metric === m.id && x.date === d); items.push({ done: !!(r && +r.value), t: mKidLabel(m), ic: "check" }); });
   calItems(d, d, k.id).filter(x => x.kind !== "competition" || x.source !== "manual").forEach(x => items.push({ done: false, t: calTitle(x) + (x.time ? " · " + x.time : ""), ic: "calendar", ev: true }));
   const apps = S.subjects.filter(x => x.kid === k.id && x.active !== false && x.app_url);
-  if (apps.some(x => x.app_url === "physics/") && [2, 4, 6].includes(dow)) items.push({ done: false, t: zh ? ["", "", "物理：读一节 + 练习", "", "物理：挑战或单元测验", "", "物理：可选小测验"][dow] : ["", "", "Physics: read + Practice", "", "Physics: Challenge or Unit test", "", "Physics: optional quick quiz"][dow], ic: "magnet", app: "physics/" });
+  if (apps.some(x => x.app_url === "physics/") && !PHYDAY.on(k.id, d) && [2, 4, 6].includes(dow)) items.push({ done: false, t: zh ? ["", "", "物理：读一节 + 练习", "", "物理：挑战或单元测验", "", "物理：可选小测验"][dow] : ["", "", "Physics: read + Practice", "", "Physics: Challenge or Unit test", "", "Physics: optional quick quiz"][dow], ic: "magnet", app: "physics/" });
   if (!items.length) return "";
   const todo = items.filter(x => !x.ev), done = todo.filter(x => x.done).length, eb = { voxel: ["Today", "今天"], pixel: ["Daily quests", "每日任务"] }[kiTheme()];
   return `<div class="kw-h">${eb ? `<span class="kw-eyebrow">${zh ? eb[1] : eb[0]}</span>` : ""}<span class="kw-ht">${KI("target", 28)} ${zh ? "今天的计划" : "Today's plan"}</span>${todo.length ? `<span class="tagc">${done}/${todo.length}</span>` : ""}</div>
@@ -3930,7 +3962,7 @@ function kidRender() {
         <div class="kw-streak ${g.streak ? "" : "rest"}"><span class="fire">${KI("fire", 44)}</span><div>${g.streak ? t.streak(g.streak) : t.streakRest}<div class="kw-sub" style="opacity:.7">${g.best ? KI("trophy", 16) + " " + g.best : ""}</div></div></div>
       </div>
       <div class="kw-layout"><div class="kw-main"><section id="ks-home" class="kw-sec">
-      ${storyKidHtml(k)}${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${fcKidHtml(k)}${little ? "" : sprintCardHtml(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
+      ${storyKidHtml(k)}${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${fcKidHtml(k)}${little ? "" : sprintCardHtml(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${little ? "" : physCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
       <section id="ks-money" class="kw-sec">${kidChallengeHtml(k)}</section>
       ${morningKidHtml(k) ? `<section id="ks-ml" class="kw-sec">${morningKidHtml(k)}</section>` : ""}
       ${DW_KIDS.includes(k.id) ? `<section id="ks-dw" class="kw-sec">${doneWellKidHtml(k)}</section>` : ""}

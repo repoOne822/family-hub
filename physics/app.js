@@ -11,7 +11,8 @@ const load = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } 
 let P = load();
 P.lessons = P.lessons || {}; P.tests = P.tests || {}; P.quizzes = P.quizzes || []; P.events = P.events || []; P.sessions = P.sessions || [];
 P.classNow = P.classNow || "kinematics";
-const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
+// Another tab, an old open page or another device may have saved since: take what it has first, so no answer gets lost (shared/physday.js: merge)
+const save = () => { try { if (window.PHYDAY) { const o = load(); if (o && o.events) PHYDAY.merge(P, o); } localStorage.setItem(LS, JSON.stringify(P)); } catch (e) {} };
 const today = fhDay();
 // 🎯 Adaptive ♾️ Endless mode (2026-11-21): unit level 1–5 (shared/adapt.js), generated problems (gen.js) + the unit's own questions.
 const AD = window.ADAPT ? ADAPT.create(`${KID}_physics_adapt`, { start: id => { try { const t = JSON.parse(localStorage.getItem(`fh_tune_${KID}_physics`) || "{}")[id]; return t && t.d ? [2, 3, 4][Math.min(3, Math.max(1, t.d)) - 1] : 2; } catch (e) { return 2; } } }) : null;
@@ -60,8 +61,9 @@ const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 // ---- weekly rhythm: light while AMC 8 is on (2 short sessions + an optional quiz) ----
 const START = "2026-11-23";
 const dow = d => new Date(d + "T12:00:00").getDay();
+const hourOn = () => !!(window.PHYDAY && PHYDAY.on(KID, fhDay()));
 function dayPlan(d) {
-  if (d < START) return [];
+  if (d < START || hourOn()) return []; // 🧲 from Dec 30, 2026 Eric's physics hour (hour.js) replaces the two short sessions
   const L = LES[idxNow()], wd = dow(d);
   if (wd === 2) return [{ k: "learn", l: L, t: `📖 ${L.emoji} ${L.title} (what you're doing in class): read it + ⭐ Practice (aim 5/6)` }];
   if (wd === 4) return [{ k: "deep", l: L, t: (P.lessons[L.id] || {}).best >= 4 ? `⬆️ Challenge or 📝 Unit test: ${L.title}` : `⭐ Finish Practice: ${L.title} (aim 5/6)` }];
@@ -80,8 +82,8 @@ function home() {
   window.scrollTo(0, 0);
   const T = dayPlan(today), L = LES[idxNow()];
   app.innerHTML = `<div class="top"><h1>🧲 Physics 6</h1><span class="pill">⭐ ${total()} / ${LES.length * 5}</span></div>
-    <p class="sub">Dr. Covert's units, explained simply. In class you're on <b>${L.emoji} ${esc(L.title)}</b>. Two short sessions a week (Tue + Thu, ~15 min) is the plan while AMC 8 is on. Calculator is OK, just like in class.</p>
-    ${T.length ? `<div class="card plan"><div class="q">📆 Today</div>${T.map((x, i) => { const ok = taskDone(x, today); return `<div class="task ${ok ? "ok" : ""}"><span class="tk">${ok ? "✅" : "⬜"}</span><div class="tt"><b>${esc(x.t)}</b>${x.opt ? "<small>Optional</small>" : ""}</div>${ok ? "" : `<button class="btn sm go" data-task="${i}">Go →</button>`}</div>`; }).join("")}</div>`
+    <p class="sub">Dr. Covert's units, explained simply. In class you're on <b>${L.emoji} ${esc(L.title)}</b>. ${hourOn() ? "One hour a day is the plan. The units below are extra: read them any time, but only your physics hour counts toward the hour." : "Two short sessions a week (Tue + Thu, ~15 min) is the plan while AMC 8 is on."} Calculator is OK, just like in class.</p>
+    ${hourOn() ? HOUR.card() : T.length ? `<div class="card plan"><div class="q">📆 Today</div>${T.map((x, i) => { const ok = taskDone(x, today); return `<div class="task ${ok ? "ok" : ""}"><span class="tk">${ok ? "✅" : "⬜"}</span><div class="tt"><b>${esc(x.t)}</b>${x.opt ? "<small>Optional</small>" : ""}</div>${ok ? "" : `<button class="btn sm go" data-task="${i}">Go →</button>`}</div>`; }).join("")}</div>`
       : today < START ? `<div class="card plan"><div class="q">📆 Your physics rhythm starts Tuesday, Nov 24</div><p class="sub">Tuesday: read + practice. Thursday: challenge or unit test. Saturday: optional quick quiz.</p></div>` : `<div class="card plan"><div class="q">📆 No physics today 🎈</div><p class="sub">Tuesday: read + practice · Thursday: challenge or unit test · Saturday: optional quick quiz.</p></div>`}
     <div class="row"><button class="btn pink" id="quizBtn">⚡ Quick quiz (5 mixed)</button>${P.quizzes.length ? `<span class="sub">Last quiz: ${P.quizzes[P.quizzes.length - 1].score}/${P.quizzes[P.quizzes.length - 1].of} on ${P.quizzes[P.quizzes.length - 1].date}</span>` : `<span class="sub">Mixes every unit up to where your class is.</span>`}</div>
     <div class="grid">${LES.map((l, i) => { const r = P.lessons[l.id] || {}, t = P.tests[l.id]; return `<button class="tile ${COLORS[i % 6]}" data-l="${i}">${l.id === P.classNow ? `<span class="wk">In class now</span>` : i > idxNow() ? `<span class="wk" style="background:#bbb">Coming up</span>` : ""}<div class="em">${l.emoji}</div><div class="n">Unit ${l.unit}${i === 4 ? " · after PreComp" : ""}</div><div class="t">${esc(l.title)}</div><div class="z">${esc(l.zh)}</div><div class="st">${starStr(starsOf(l.id))}</div><div class="pg">${r.chBest != null ? `⬆️ ${r.chBest}/3 · ` : ""}${t ? `📝 best ${t.best}/${t.of}` : "📝 no unit test yet"}</div></button>`; }).join("")}</div>
@@ -91,7 +93,7 @@ function home() {
     if (x.k === "learn") lesson(LES.indexOf(x.l), readOf(x.l.id) >= 2 ? 4 : 0);
     else if (x.k === "deep") lesson(LES.indexOf(x.l), 4, (P.lessons[x.l.id] || {}).best >= 4 ? "challenge" : "practice");
     else quiz(); });
-  $("#quizBtn").onclick = quiz;
+  $("#quizBtn").onclick = quiz; if (hourOn()) HOUR.wire();
   const sel = $("#classNow"); if (sel) sel.onchange = () => { P.classNow = sel.value; save(); home(); };
 }
 
@@ -101,8 +103,9 @@ function parentHtml() {
   const miss = {}; P.events.filter(e => e.ok === false && e.q).forEach(e => { miss[e.q] = (miss[e.q] || 0) + 1; });
   const top = Object.entries(miss).sort((a, b) => b[1] - a[1]).slice(0, 5);
   return `<div class="card parent"><div class="q">👨‍👩‍👦 Parent corner <span class="sub">(${NAME} doesn't see this)</span></div>
-    <p class="sub">Set which unit Dr. Covert's class is on. It drives "In class now", the Tue/Thu plan and what the quick quiz mixes in.</p>
+    <p class="sub">Set which unit Dr. Covert's class is on. It drives "In class now" and what the quick quiz mixes in.</p>
     <label>Class is on: <select id="classNow">${LES.map(l => `<option value="${l.id}"${l.id === P.classNow ? " selected" : ""}>Unit ${l.unit} · ${esc(l.title)}</option>`).join("")}</select></label>
+    ${hourOn() ? HOUR.parentCard() : ""}
     <p style="margin-top:12px"><b>Active time, last 7 days:</b> ${mins} min</p>
     <table style="width:100%;border-collapse:collapse;font-size:15px;margin-top:6px"><tr style="text-align:left"><th>Unit</th><th>Read</th><th>⭐ Practice</th><th>⬆️ Challenge</th><th>📝 Unit test</th></tr>
     ${LES.map(l => { const r = P.lessons[l.id] || {}, t = P.tests[l.id]; return `<tr style="border-top:1px dashed #0003"><td>${l.emoji} ${esc(l.title)}</td><td>${Math.max(0, readOf(l.id) + 1)}/4</td><td>${r.pBest != null ? `${r.pBest}/6` : "–"}</td><td>${r.chBest != null ? `${r.chBest}/3` : "–"}</td><td>${t ? `best ${t.best}/${t.of} · last ${t.last}/${t.of} (${t.date})` : "–"}</td></tr>`; }).join("")}</table>
@@ -430,6 +433,7 @@ function quiz() {
   testRun({ title: "⚡ Quick quiz", mode: "quiz", qs: shuffle(pool).slice(0, 5).map(mix), secs: 8 * 60, box: $("#play"), done: res => { P.quizzes.push({ date: today, score: res.score, of: res.of, secs: res.secs }); P.quizzes = P.quizzes.slice(-100); save(); } });
 }
 
+const HOUR = window.PHYHOUR ? PHYHOUR.create({ P, KID, PARENT, save, track, esc, phWait, waitHtml, openAfter, home: () => home(), app, confetti }) : { card: () => "", wire: () => {}, parentCard: () => "" };
 home();
-try { window.__phy = { lesson, AD, LES }; } catch (e) {} // test/debug handle
+try { window.__phy = { lesson, AD, LES, HOUR, P }; } catch (e) {} // test/debug handle
 })();

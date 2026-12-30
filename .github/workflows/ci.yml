@@ -58,6 +58,8 @@ jobs:
         run: node tests/tryfirst.mjs
       - name: Eric's 10 seconds in Physics (every part with choices)
         run: node tests/physwait.mjs
+      - name: Eric's physics hour (problems, what counts, whole days on the page, the hub)
+        run: node tests/hour.mjs
       - name: Jonah's story star and streak
         run: node tests/story.mjs
       - name: Honest grading (reading answers fit the question, journal thinking is real)

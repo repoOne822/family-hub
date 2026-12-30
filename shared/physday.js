@@ -1,0 +1,45 @@
+// 🧲 Eric's physics hour (Bobby 2026-12-29: "Eric really needs work on his physics, set 1 hour plan each day plus AMC"). Every day from FROM on, with no end date.
+// The hour is a set plan inside the Physics app (physics/hour.js), on top of the AMC day: warm-up, lesson, problems that climb in small steps, fixing his mistakes,
+// explaining the idea in his own words, and a last stretch of mixed problems up to 60 minutes. The Physics app and the hub both ask here, so they agree.
+// The hour is Bobby's number. The rest is ours:
+//   counted  = time with the page in front, up to 3 minutes for each answer or page he reads (the hub's own clock uses the same 3 minutes, so app_time is never lower for the same work)
+//   quick    = a wrong answer in under 20 s. It counts nothing, so guessing can't fill the hour. Right or wrong, careful work counts, so he can't get stuck.
+//   done     = every part finished AND 60 counted minutes. A day he doesn't finish stays as it is; nothing is carried to the next day except the ideas he still misses.
+// Everything is worked out from the answer log (events with m "hour"), so two devices can't disagree. No points read or pay any of this.
+// To change a number, change it in the next lines.
+(function (g) {
+  const FROM = "2026-12-30", KIDS = ["eric"], MIN = 60, NEED = MIN * 60, CAP = 180, SLOW = 20, OPEN = 10, WARM = 5, CLIMB_TO = 40 * 60, FIXMAX = 5; // seconds, except MIN (minutes), WARM and FIXMAX (problems)
+  const PARTS = ["warm", "learn", "climb", "fix", "say", "last"];
+  const on = (kid, d) => KIDS.includes(kid) && d >= FROM;
+  const log = (P, d) => ((P && P.events) || []).filter(e => e && e.m === "hour" && e.d === d);
+  const secs = e => Math.max(0, +(e.vs != null ? e.vs : e.secs) || 0); // vs = seconds with the page in front, saved when he left it for part of the time
+  const answer = e => "ok" in e || e.try === 2;
+  const own = e => e.a != null ? +e.a || 0 : secs(e); // on this problem alone; vs also holds up to 45 s of reading the feedback of the one before
+  const quick = e => answer(e) && e.ok !== true && e.got !== 1 && own(e) < SLOW;
+  function counted(list) { // seconds; two devices at once count once
+    let sum = 0, end = 0;
+    for (const e of list.slice().sort((a, b) => a.ts - b.ts)) { const from = e.ts - (+e.secs || 0) * 1000, free = Math.max(0, (e.ts - Math.max(end, from)) / 1000); if (!quick(e)) sum += Math.min(CAP, secs(e), free); end = Math.max(end, e.ts); }
+    return Math.round(sum); }
+  const day = (P, d) => (((P && P.hour) || {}).days || {})[d] || null;
+  function tally(P, d) {
+    const l = log(P, d), a = l.filter(e => "ok" in e), D = day(P, d) || {};
+    const s = !l.length && D.sum ? D.sum : null; // the answer log keeps his last 1500 answers; older days keep their totals
+    return { secs: s ? s.secs : counted(l), n: s ? s.n : a.length, first: s ? s.first : a.filter(e => e.ok === true).length, quick: s ? s.quick || 0 : a.filter(quick).length, slowWrong: a.filter(e => e.ok !== true && own(e) >= SLOW && own(e) <= SLOW + 4).length,
+      done: !!D.doneAt, doneAt: D.doneAt || 0, part: D.part || "", idea: D.idea || "", title: D.title || "", step: D.step || 0, fixed: D.fixed || 0, open: D.open || 0, started: l.length > 0 || !!D.at }; }
+  // ---- two copies of the save (two tabs, two devices, an old open page): a is kept as the same object, because its page may be using it ----
+  const keyOf = e => `${e.ts || 0}|${e.m || ""}|${e.t || ""}|${e.q || ""}|${e.part || ""}|${e.try || ""}|${e.s == null ? "" : e.s}`;
+  function merge(a, b) {
+    if (!a || typeof a !== "object") return b; if (!b || typeof b !== "object" || a === b) return a;
+    if (Array.isArray(b.events)) { const seen = new Set((a.events || []).map(keyOf)), add = b.events.filter(e => e && !seen.has(keyOf(e)) && seen.add(keyOf(e))); if (add.length) { a.events = (a.events || []).concat(add).sort((x, y) => (x.ts || 0) - (y.ts || 0)).slice(-1500); } }
+    if (Array.isArray(b.sessions)) { a.sessions = a.sessions || []; for (const x of b.sessions) { if (!x || x.id == null) continue; const o = a.sessions.find(y => y.id === x.id); if (!o) a.sessions.push(x); else if ((x.active || 0) > (o.active || 0)) o.active = x.active; } a.sessions.sort((x, y) => x.id - y.id); if (a.sessions.length > 300) a.sessions.splice(0, a.sessions.length - 300); }
+    const far = { cp: x => (x.passed ? 1e6 : 0) + (x.tries || []).length, tests: x => (x.log || []).length, lessons: x => (x.read == null ? -1 : x.read) * 100 + (x.best || 0) * 10 + (x.pBest || 0) };
+    for (const f of Object.keys(far)) { if (!b[f]) continue; a[f] = a[f] || {}; for (const k of Object.keys(b[f])) if (!a[f][k]) a[f][k] = b[f][k]; else if (far[f](b[f][k]) > far[f](a[f][k])) Object.assign(a[f][k], b[f][k]); }
+    if (Array.isArray(b.cpAsked)) { const s = new Set(a.cpAsked || []); const add = b.cpAsked.filter(q => !s.has(q)); if (add.length) a.cpAsked = (a.cpAsked || []).concat(add); }
+    if (Array.isArray(b.quizzes) && b.quizzes.length > (a.quizzes || []).length) a.quizzes = b.quizzes;
+    if (b.hour) { const H = a.hour = a.hour || {}, B = b.hour; H.days = H.days || {}; H.base = H.base || {}; H.due = H.due || {}; H.seen = H.seen || {};
+      for (const d of Object.keys(B.days || {})) { const x = H.days[d], y = B.days[d]; if (!x) H.days[d] = y; else if (x !== y && ((y.doneAt && !x.doneAt) || (!!y.doneAt === !!x.doneAt && (y.rev || 0) > (x.rev || 0)))) { for (const k of Object.keys(x)) delete x[k]; Object.assign(x, y); } }
+      for (const f of ["base", "due"]) for (const k of Object.keys(B[f] || {})) if (!H[f][k] || (B[f][k].at || 0) > (H[f][k].at || 0)) H[f][k] = B[f][k];
+      for (const k of Object.keys(B.seen || {})) H.seen[k] = 1; }
+    return a; }
+  g.PHYDAY = { FROM, KIDS, MIN, NEED, CAP, SLOW, OPEN, WARM, CLIMB_TO, FIXMAX, PARTS, on, log, secs, quick, counted, day, tally, merge };
+})(typeof window !== "undefined" ? window : globalThis);
