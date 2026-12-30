@@ -179,7 +179,7 @@ button{font:inherit;cursor:pointer}
 <script src="gym3.js?v=20261224r2a"></script>
 <script src="gym4.js?v=20261227hd1"></script>
 <script src="gym5.js?v=20261228ba2"></script>
-<script src="../shared/adapt.js?v=20261224d5"></script>
+<script src="../shared/adapt.js?v=20261229sl1"></script>
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
 <script src="../mock/data.js?v=20261228st1"></script>
@@ -301,7 +301,7 @@ const coachBadge = id => { if (typeof baStepBadge === "function") { const b = ba
 // 🎯 Adaptive practice (2026-11-21): each chapter has a level 1–5 that moves while he practices (shared/adapt.js).
 // Up after 3 first-try correct in a row, down after 2 misses in the last 4; no recent repeats; missed problems come back.
 const AKID = new URLSearchParams(location.search).get("k") || "amc";
-const AD = window.ADAPT ? ADAPT.create(`${AKID}_amc_adapt`, { start: id => { const t = TUNE[id]; return t && t.d ? [2, 3, 4][Math.min(3, Math.max(1, t.d)) - 1] : 2; } }) : null;
+const AD = window.ADAPT ? ADAPT.create(`${AKID}_amc_adapt`, { slow: AKID === "ellis", start: id => { const t = TUNE[id]; return t && t.d ? [2, 3, 4][Math.min(3, Math.max(1, t.d)) - 1] : 2; } }) : null;
 const LVNAME = ["", "Warm-up", "Building", "Solid", "Strong", "Challenge"];
 const adRecord = (p, correct, firstTry, secs) => { if (!AD || !p) return null; const id = p.topic || (p.from && p.from.id); if (!id) return null;
   return AD.record(id, correct, { firstTry, slow: secs > 240, key: p.q, mkey: p.tid || null, item: p.tid ? { tid: p.tid } : null }); };
@@ -1452,7 +1452,7 @@ function contestParentHtml() {
 //   2. The daily set, the topic of the day, its review, the gym, the mixed review and the daily exam use amc/gym5.js: 12 topics, 5 small steps each, from the
 //      plain idea to problems like 1-8 of a real AMC 8. Each new step is taught first (idea, method, a worked example that is never asked).
 //   3. Three right in a row opens the next step; two misses in a row teach the step again with a new example, and two more go one step down.
-//      Ellis in Factors (BA_SLOW, Dec 29): 4 right in his last 5 to go up, 3 misses in his last 5 to go down, in the gym too.
+//      Ellis (baSlow, Dec 29): 4 right in his last 5 to go up, 3 misses in his last 5 to go down, in the gym too.
 //      Homework can climb these 5 steps, nothing more. Contest-level problems in a topic stay closed until a watched check shows he has it (4 of 5):
 //      then the hub adds the topic to BA.open. (Round 2 checkpoints and the Jan 4/11/18 tests are as they were; so are all points.)
 //   4. Every miss still goes to fix-your-mistakes, then the same idea with new numbers (ctTwin). Never the answer, never the same problem twice (qSeen).
@@ -1513,11 +1513,12 @@ function baTeach(s, head) { // 📖 one step: the idea, the method, and an examp
   app.innerHTML = `${head}${st.msg ? `<div class="fb ${st.msg.startsWith("⬆") ? "ok" : "hint"}">${esc(st.msg)}</div>` : ""}<div class="card"><div class="sub">${l.emoji} ${esc(l.title)} · step ${st.lv} of 5</div><div class="q">${esc(k.name)}</div><p style="font-size:20px">💡 ${esc(k.idea)}</p><ol>${k.how.map(h => `<li>${esc(h)}</li>`).join("")}</ol></div>
     <div class="card">${st.ex.q ? `<div class="sub">Watch one get solved</div><p class="q" style="white-space:pre-line">${esc(st.ex.q)}</p><div class="sol">${st.ex.steps.map((x, n) => `<div class="step s${n}"><span class="lb">${LABELS[n]}</span><div>${esc(x)}</div></div>`).join("")}<div class="trap">⚠️ <b>Trap:</b> ${esc(st.ex.trap)}</div></div>` : ""}
       <div class="row"><button class="btn go" id="baGo" disabled>My turn →</button> <span class="sub" id="baW"></span></div></div>`;
-  const t0 = Date.now(), need = Math.ceil(20 * plScale()), tick = () => { const b = $("#baGo"); if (!b) return clearInterval(iv); const left = need - Math.floor((Date.now() - t0) / 1000); b.disabled = left > 0; $("#baW").textContent = left > 0 ? `Read it for ${left} more seconds.` : baSlow(id) ? "Then 4 right out of 5 opens the next step." : "Then 3 right in a row opens the next step."; if (left <= 0) clearInterval(iv); }, iv = setInterval(tick, 500); tick();
+  const t0 = Date.now(), need = Math.ceil(20 * plScale()), tick = () => { const b = $("#baGo"); if (!b) return clearInterval(iv); const left = need - Math.floor((Date.now() - t0) / 1000); b.disabled = left > 0; $("#baW").textContent = left > 0 ? `Read it for ${left} more seconds.` : baSlow() ? "Then 4 right out of 5 opens the next step." : "Then 3 right in a row opens the next step."; if (left <= 0) clearInterval(iv); }, iv = setInterval(tick, 500); tick();
   $("#baGo").onclick = () => { if (dayOver() && !st.items.length) return home(); st.taught = st.lv; st.msg = ""; st.ex = null; save(); planScreen(); }; }
-// 🐢 Bobby 2026-12-29 ("All three"): Ellis climbs Factors more slowly. On Dec 28 three in a row took him to "Prime or not", where he got 1 of 10. In these topics
+// 🐢 Bobby 2026-12-29 ("All three"): Ellis climbs more slowly. On Dec 28 three in a row took him to "Prime or not", where he got 1 of 10. For him
 // a step opens after 4 right in his last 5, and 3 misses in his last 5 go one step back, in the topic of the day and in the gym. Points are as they were.
-const BA_SLOW = { ellis: ["factors"] }[KID] || [], baSlow = id => BA_SLOW.includes(id), last5 = (a, ok) => { const w = (a || []).concat(ok ? 1 : 0).slice(-5), y = w.filter(Boolean).length; return { w, up: w.length === 5 && y >= 4, down: w.length - y >= 3 }; };
+// "Slow all his topics" (Bobby, the same evening): every topic, and the contest levels of a topic a watched check has opened too (shared/adapt.js: slow).
+const baSlow = () => KID === "ellis", last5 = (a, ok) => { const w = (a || []).concat(ok ? 1 : 0).slice(-5), y = w.filter(Boolean).length; return { w, up: w.length === 5 && y >= 4, down: w.length - y >= 3 }; };
 function baClimbSlow(s, p, ok) {
   const st = s.lad, id = s.topics[0], k = B5.BY[p.tid] || {}; st.streak = ok ? (st.streak || 0) + 1 : 0; st.miss = ok ? 0 : (st.miss || 0) + 1;
   st.msg = ok ? "✓ Right." : `✗ Not this time. It goes on your fix list. Remember: ${k.idea || ""}`; if (p.topic !== id) return; // a stand-in from another topic doesn't move him
@@ -1526,7 +1527,7 @@ function baClimbSlow(s, p, ok) {
   else if (r.down) { fresh(); st.over = 0; st.taught = 0; if (st.lv > 1) { st.lv--; if (!st.down && st.lv < baStep(id)) { st.down = 1; baSet(id, baStep(id) - 1); } /* at most one saved step back a day */ st.msg = "Let's go back one step and make it solid."; } else st.msg = "Let's look at this step once more, with a new example."; }
   else if (st.miss >= 2) { st.miss = 0; st.taught = 0; st.msg = "Let's look at this step once more, with a new example."; } }
 function baClimb(s, p, ok) { // after each problem of the day's topic
-  if (baSlow(s.topics[0])) return baClimbSlow(s, p, ok);
+  if (baSlow()) return baClimbSlow(s, p, ok);
   const st = s.lad, id = s.topics[0], k = B5.BY[p.tid] || {};
   if (ok) { st.streak++; st.miss = 0; st.msg = "✓ Right.";
     if (st.streak >= 3) { st.streak = 0; st.again = 0; if (st.lv < 5) { st.lv++; st.top = Math.max(st.top, st.lv); if (st.lv > baStep(id)) baSet(id, st.lv); st.msg = `⬆️ 3 in a row! On to step ${st.lv}.`; } else { st.over = 1; baSet(id, 5, true); st.msg = "⬆️ That's all 5 steps of this topic. Now they come mixed."; } } }
@@ -1539,7 +1540,7 @@ function baGym(l) { // ♾️ the gym: the steps he has reached in this chapter.
   return { p: null, paused }; }
 function baGymMark(p, first) { // 4 first-try rights in a row on his newest step open the next one
   const id = p.topic, o = P.base[id] || {}; if (p.lv !== baStep(id)) return null;
-  if (baSlow(id)) { const r = last5(o.last, first), up = r.up && p.lv < 5, down = r.down && p.lv > 1; P.base[id] = { ...o, st: baStep(id), run: 0, last: up || down ? [] : r.w, at: o.at || 1 }; if (!up && !down) return null; baSet(id, p.lv + (up ? 1 : -1)); return { [up ? "up" : "down"]: B5.at(id, p.lv + (up ? 1 : -1)) }; }
+  if (baSlow()) { const r = last5(o.last, first), up = r.up && p.lv < 5, down = r.down && p.lv > 1; P.base[id] = { ...o, st: baStep(id), run: 0, last: up || down ? [] : r.w, at: o.at || 1 }; if (!up && !down) return null; baSet(id, p.lv + (up ? 1 : -1)); return { [up ? "up" : "down"]: B5.at(id, p.lv + (up ? 1 : -1)) }; }
   const run = first ? (o.run || 0) + 1 : 0; P.base[id] = { ...o, st: baStep(id), run, at: o.at || 1 }; // "at" is when the step last CHANGED: the merge of two devices goes by it
   if (run < 4 || p.lv >= 5) return null; P.base[id].run = 0; baSet(id, p.lv + 1); return { up: B5.at(id, p.lv + 1) }; }
 function baExam(id, level, used) { const st = baStep(id), p = baNew(id, level === "easy" ? Math.max(1, st - 1) : st); if (!p) return null; used.add(p.q); return { ...p, from: LES[lessonOf(id)], topic: id, level }; }
@@ -1610,7 +1611,7 @@ function planScreen() {
   const head = `<div class="top"><h1>🎯 Today's contest training${rName()}</h1><span class="pill">${Math.max(0, Math.ceil((new Date("2027-01-23T12:00:00") - new Date(today + "T12:00:00")) / 864e5))} days to the AMC 8</span></div>`;
   if (!s.ladDone && !s.read) {
     const ideas = s.topics.map(id => { const l = LES[lessonOf(id)]; return `<div class="card"><div class="q">${l.emoji} ${esc(l.title)}</div><ol>${(l.moves || []).map(m => `<li><b>${esc(m.m)}</b><br><span class="sub">${esc(m.why)}</span></li>`).join("")}</ol></div>`; }).join("");
-    app.innerHTML = `${head}<p class="sub">Topic of the day: ${s.topics.map(t => esc(topicName(t))).join(" + ")}. Read the key ideas, then ${PL_N} problems that get harder. Get 3 right in a row to move up a level. Level 5 is real AMC level.</p>${ideas}
+    app.innerHTML = `${head}<p class="sub">Topic of the day: ${s.topics.map(t => esc(topicName(t))).join(" + ")}. Read the key ideas, then ${PL_N} problems that get harder. ${baSlow() && baOn() ? "Get 4 right out of 5" : "Get 3 right in a row"} to move up a level. Level 5 is real AMC level.</p>${ideas}
       <div class="card"><button class="btn go" id="plRead" disabled>I've read them: start the ${PL_N} problems</button> <span class="sub" id="plReadW">Read for 30 seconds first.</span></div>`;
     const t0 = Date.now(), iv = setInterval(() => { const b = $("#plRead"); if (!b) return clearInterval(iv); const left = Math.ceil(30 * plScale()) - Math.floor((Date.now() - t0) / 1000); if (left <= 0) { b.disabled = false; $("#plReadW").textContent = ""; clearInterval(iv); } else $("#plReadW").textContent = `Read for ${left} more seconds.`; }, 500);
     $("#plRead").onclick = () => { if (dayOver()) return home(); s.read = Date.now(); s.lad = { items: [], lv: 3, streak: 0, top: 3 }; save(); planScreen(); };
@@ -1656,6 +1657,8 @@ function plRun(s, part, head) {
       if (p.view < wait || p.you != null) return; p.you = +b.dataset.j; p.at = Date.now(); const ok = p.you === p.a;
       track({ ts: Date.now(), d: today, m: "plan", ...rTag(), t: p.topic, lv: p.lv, s: Math.round(p.view / 1000), total: Math.round(p.view / 1000), ok, tr: 1, h: 0, q: qKey(p.q), ...(s.base ? { k: p.tid, t0: p.t0 } : {}) });
       if (part === "lad" && s.base) baClimb(s, p, ok);
+      else if (part === "lad" && baSlow() && baOn()) { const r = last5(st.last, ok), up = r.up && st.lv < 5, down = r.down && st.lv > 3; st.streak = ok ? st.streak + 1 : 0; st.last = r.w; st.msg = ok ? "✓ Right." : "✗ Not this time. It goes on your fix list for later."; // contest levels 3 to 5
+        if (up || down) { st.lv += up ? 1 : -1; st.top = Math.max(st.top, st.lv); st.last = []; st.streak = 0; st.msg = up ? (ok ? `⬆️ 4 right out of 5! Up to level ${st.lv}.` : `✗ Not that one: it goes on your fix list. But 4 of your last 5 were right, so up to level ${st.lv}.`) : `✗ Not this time. It goes on your fix list. Let's make level ${st.lv} solid first.`; } }
       else if (part === "lad") { if (ok) { st.streak++; if (st.streak >= 3 && st.lv < 5) { st.lv++; st.streak = 0; st.top = Math.max(st.top, st.lv); st.msg = `⬆️ 3 in a row! Up to level ${st.lv}.`; } else st.msg = "✓ Right."; } else { st.streak = 0; st.msg = "✗ Not this time. It goes on your fix list for later."; } }
       else st.msg = ok ? "✓ Right." : "✗ Not this time. It goes on your fix list for later.";
       clearInterval(plTimer); save(); plRun(s, part, head);

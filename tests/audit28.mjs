@@ -1,7 +1,7 @@
 // The Dec 28, 2026 audit fixes for Ellis (Bobby, Dec 29: "All three"). Run: node tests/audit28.mjs (needs the jsdom dev dependency)
 // 1. His mistake closes only when he gets a new problem of the same kind right. After a miss he reads a worked example of ANOTHER problem. After 3 missed new
 //    problems (or one each, once 6 were missed in a list) it stays open, he can go on, and the idea comes back. No answer is ever shown.
-// 2. Factors: a step opens after 4 right in his last 5; 3 misses in his last 5 go one step back. In the gym too. 3. A short lesson on prime numbers.
+// 2. Every topic ("Slow all his topics"): a step opens after 4 right in his last 5; 3 misses in his last 5 go one step back. In the gym too. 3. A short lesson on prime numbers.
 // Eric's page is as before.
 import http from "node:http";
 import fs from "node:fs";
@@ -13,12 +13,12 @@ const server = http.createServer((req, res) => { const p = path.join(ROOT, decod
 await new Promise(r => server.listen(0, r));
 const base = `http://127.0.0.1:${server.address().port}`, sleep = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0; const ok = (c, m) => { if (c) console.log(`✓ ${m}`); else { bad++; console.log(`✗ ${m}`); } };
-async function open(kid, P, day, extra = "", wait = 0) {
+async function open(kid, P, day, extra = "", wait = 0, opened = null) {
   const errors = [], vc = new VirtualConsole(); vc.on("jsdomError", e => { if (!/Could not load|not implemented|Failed to fetch|speechSynthesis|AudioContext/i.test(String(e.message))) errors.push(String(e.message)); });
   const dom = await JSDOM.fromURL(`${base}/amc/index.html?k=${kid}${extra}`, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) {
     w.__FIXWAIT = wait; w.__PLWAIT = 0; w.__PRWAIT = 0; w.__MWAIT = 0; w.__awardLog = []; w.scrollTo = () => {}; w.confirm = () => true; w.document.hasFocus = () => true;
     const RD = w.Date, d0 = RD.now(), t0 = RD.parse(day + "T20:00:00Z"), now = () => t0 + (RD.now() - d0); class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } } w.Date = FD;
-    w.localStorage.setItem(`${kid}_amc_progress`, JSON.stringify(P || {})); } });
+    w.localStorage.setItem(`${kid}_amc_progress`, JSON.stringify(P || {})); if (opened) w.localStorage.setItem(`fh_open_${kid}`, JSON.stringify(opened)); } });
   await new Promise(r => dom.window.document.readyState === "complete" ? r() : dom.window.addEventListener("load", r)); await sleep(300);
   const w = dom.window, box = () => w.document.getElementById("app");
   return { w, errors, S: () => JSON.parse(w.localStorage.getItem(`${kid}_amc_progress`)), txt: () => box().textContent, T: w.__amcT, q: s => w.document.querySelector(s), opt: j => [...w.document.querySelectorAll(".fixopt")].find(b => +b.dataset.j === j) };
@@ -115,13 +115,17 @@ const run = async (o, items, store, want, max = 400) => { const log = []; for (l
   ok(climb(T, [1, 1, 1], { lv: 2 }).lv === 2 && climb(T, [1, 1, 1, 1], { lv: 2 }).lv === 2 && T.baStep("factors") === 2, "3 or 4 right in a row no longer open a step"); let L = climb(T, [1, 0, 1, 1, 1], { lv: 2 }); ok(L.lv === 3 && T.baStep("factors") === 3 && /4 right out of 5/.test(L.msg) && !L.last.length, "4 right out of 5 do, and the count starts again");
   L = climb(T, [1, 1, 1, 1, 0], { lv: 2 }); ok(L.lv === 3 && /^✗ Not that one: it goes on your fix list/.test(L.msg) && /on to step 3/.test(L.msg), "also when the fifth is the miss, and he is told both"); T.baSet("factors", 3); L = climb(T, [0, 1, 0, 1, 0], { lv: 3 }); ok(L.lv === 2 && T.baStep("factors") === 2 && L.taught === 0, "3 misses out of 5: one step back, taught again"); L = climb(T, [0, 1, 0, 1, 0], { lv: 2, down: 1 }); ok(L.lv === 1 && T.baStep("factors") === 2, "at most one saved step back a day");
   L = climb(T, [0, 0], { lv: 3 }); ok(L.lv === 3 && L.taught === 0 && /once more/.test(L.msg), "2 misses in a row still teach the step again"); L = climb(T, [0, 0, 0], { lv: 1 }); ok(L.lv === 1 && L.taught === 0, "at step 1 he stays and is taught again"); L = climb(T, [1, 1, 1, 1, 1], { lv: 5, top: 5 }); ok(L.over === 1 && L.lv === 5, "after step 5 they come mixed");
-  ok(climb(T, [1, 1, 1], { lv: 1 }, "counting").lv === 2, "his other topics climb as before");
+  ok(T.BA.weak.concat(T.BA.known).every(id => climb(T, [1, 1, 1, 1], { lv: 1 }, id).lv === 1 && climb(T, [1, 1, 0, 1, 1], { lv: 1 }, id).lv === 2 && climb(T, [0, 1, 0, 0], { lv: 2 }, id).lv === 1), "all 12 topics climb the same way");
   T.baSet("factors", 2); const g = (r, lv = 2) => T.baGymMark({ topic: "factors", lv }, !!r); ok([1, 1, 1, 1].every(r => g(r) === null) && g(1).up.step === 3 && T.baStep("factors") === 3, "gym: 4 of his last 5, not 4 in a row"); g(0, 3); g(1, 3); g(0, 3); const down = g(0, 3); ok(down && down.down.step === 2 && T.baStep("factors") === 2, "gym: 3 misses out of 5 go one step back"); g(0); g(0); ok(T.baStep("factors") === 2, "and the count starts again there");
   T.baSet("factors", 2); g(1); g(1); g(1); g(1); T.baSet("factors", 3); ok(g(1, 3) === null && T.baStep("factors") === 3, "when the topic of the day opens a step, the gym starts counting again");
-  T.baSet("factors", 1); g(0, 1); g(0, 1); ok(g(0, 1) === null && T.baStep("factors") === 1, "never below step 1"); T.baSet("counting", 2); let up = null; for (let i = 0; i < 4; i++) up = T.baGymMark({ topic: "counting", lv: 2 }, true); ok(up && up.up.step === 3, "gym: his other topics as before");
+  T.baSet("factors", 1); g(0, 1); g(0, 1); ok(g(0, 1) === null && T.baStep("factors") === 1, "never below step 1"); T.baSet("counting", 2); const gc = (r, lv = 2) => T.baGymMark({ topic: "counting", lv }, !!r); ok([1, 1, 0, 1].every(r => gc(r) === null) && gc(1).up.step === 3, "gym: his other topics the same way");
+  { const A = o.w.ADAPT, up = (a, seq) => seq.reduce((m, x) => m + a.record("t", !!x, { firstTry: true }).moved, 0); ok(up(A.create("x1", { slow: true }), [1, 1, 1, 1]) === 0 && up(A.create("x2", { slow: true }), [1, 1, 0, 1, 1]) === 1 && up(A.create("x3", { slow: true }), [0, 0]) === 0 && up(A.create("x4", { slow: true }), [0, 1, 0, 0]) === -1, "contest-level gym, once a topic is open: the same rule"); ok(up(A.create("x5"), [1, 1, 1]) === 1 && up(A.create("x6"), [0, 0]) === -1, "and as before without it (Eric, Physics)"); }
   T.P.plan[D] = undefined; delete T.P.plan[D]; T.save(); o.w.close();
   const y = await open("ellis", { method: LESSONS.ellis, ...doneSet("2026-12-28") }, "2026-12-28"); await until(() => /4 right out of 5 opens/.test(y.txt())); ok(/4 right out of 5 opens the next step/.test(y.txt()), "his page says what opens the next step"); ok(!y.errors.length && !o.errors.length, "no errors"); y.w.close();
-  const e = await open("eric", { method: LESSONS.eric, ...doneSet(D), ...donePlan(D) }, D); e.T.baSet("factors", 2); ok(climb(e.T, [1, 1, 1], { lv: 2 }).lv === 3, "Eric climbs Factors as before"); e.w.close(); }
+  // a topic a watched check has opened: its contest levels, on the page itself
+  { const d = "2026-12-30", x = await open("ellis", { method: LESSONS.ellis, ...doneSet(d) }, d, "", 0, ["counting"]); ok(/Get 4 right out of 5 to move up/.test(x.txt()), "an opened topic says the same"); await until(() => !x.q("#plRead").disabled); x.q("#plRead").click(); await sleep(30);
+    const L = () => x.S().plan[d].lad, a = async r => { const p = L().items[L().items.length - 1]; await until(() => !x.q("[data-j]").disabled); [...x.w.document.querySelectorAll("[data-j]")].find(b => (+b.dataset.j === p.a) === !!r).click(); await sleep(20); }; for (const r of [1, 1, 1, 1]) await a(r); ok(L().lv === 3, "4 in a row stay at level 3"); await a(1); ok(L().lv === 4 && /4 right out of 5! Up to level 4/.test(x.txt()), "4 of 5: level 4"); for (const r of [0, 0, 0]) await a(r); ok(L().lv === 3 && /level 3 solid/.test(x.txt()), "3 misses: back to level 3"); ok(!x.errors.length, "no errors: " + x.errors.join(" | ")); x.w.close(); }
+  const e = await open("eric", { method: LESSONS.eric, ...doneSet(D), ...donePlan(D) }, D); e.T.baSet("factors", 2); ok(climb(e.T, [1, 1, 1], { lv: 2 }).lv === 3, "Eric climbs as before"); ok(e.T.baGymMark({ topic: "factors", lv: 3 }, true) === null && [1, 1].every(() => e.T.baGymMark({ topic: "factors", lv: 3 }, true) === null) && e.T.baGymMark({ topic: "factors", lv: 3 }, true).up.step === 4, "Eric's gym as before"); e.w.close(); }
 
 { // ---------- the prime number lesson ----------
   const b = await open("ellis", {}, D); ok(b.T.methodDue() === null, "Dec 29: not yet"); b.w.close();

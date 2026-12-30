@@ -1,5 +1,6 @@
 // 🎯 ADAPT: one adaptive-practice engine for every app (Bobby 2026-11-21).
 // - Every skill has a level 1..5.  Up: 3 first-try correct in a row (not rushed-slow).  Down: 2 misses in the last 4.
+//   opt.slow (Ellis in AMC, Bobby 2026-12-29 "Slow all his topics"): up after 4 first-try rights in the last 5, down after 3 misses in the last 5.
 // - No repeats: remembers the last ~80 problems (exact problem AND its "shape") and avoids them.
 // - Missed problems come back: a fresh version 3–6 problems later, then again the next day; cleared after a next-day success.
 // - State lives in localStorage under `<kid>_<app>_adapt`, which the hub already syncs to app_saves, so it follows him across devices.
@@ -26,8 +27,9 @@
     function record(id, correct, info = {}) {
       const s = sk(id); s.n++; if (correct) s.ok++; S.n++;
       s.h.push(correct ? (info.firstTry === false ? 0.5 : 1) : 0); s.h = s.h.slice(-8);
-      let moved = 0; const l3 = s.h.slice(-3), l4 = s.h.slice(-4);
-      if (l3.length === 3 && l3.every(x => x === 1) && s.lv < 5 && !info.slow) { s.lv++; s.h = []; moved = 1; }
+      let moved = 0; const l3 = s.h.slice(-3), l4 = s.h.slice(-4), l5 = s.h.slice(-5);
+      if (opt.slow) { if (l5.length === 5 && l5.filter(x => x === 1).length >= 4 && s.lv < 5 && !info.slow) { s.lv++; s.h = []; moved = 1; } else if (l5.filter(x => x === 0).length >= 3 && s.lv > 1) { s.lv--; s.h = []; moved = -1; } }
+      else if (l3.length === 3 && l3.every(x => x === 1) && s.lv < 5 && !info.slow) { s.lv++; s.h = []; moved = 1; }
       else if (l4.filter(x => x === 0).length >= 2 && s.lv > 1) { s.lv--; s.h = []; moved = -1; }
       s.best = Math.max(s.best || 0, s.lv); s.last = day();
       if (info.key != null) {
