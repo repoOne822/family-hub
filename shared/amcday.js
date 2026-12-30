@@ -28,9 +28,11 @@
       for (const s of b.stops[d] || []) { const o = mine.find(x => x.at === s.at); if (!o) mine.push(s); else if (far(s) > far(o)) Object.assign(o, s); } mine.sort((x, y) => x.at - y.at); } }
     if (b && b.prac) { a.prac = a.prac || {}; for (const d of Object.keys(b.prac)) { const x = a.prac[d], y = b.prac[d]; if (!x || (y.doneAt && (!x.doneAt || y.doneAt < x.doneAt))) a.prac[d] = y; } }
     return a; }
-  // typed answers: a plain number, a fraction or a decimal; $, commas, %, °, π and spaces don't matter
-  const value = t => { const s = String(t == null ? "" : t).replace(/pi\b/ig, "").replace(/[\s,$%°π]/g, "").replace(/[−–]/g, "-"), m = /^(-?\d+(?:\.\d+)?|-?\.\d+)(?:\/(\d+(?:\.\d+)?))?$/.exec(s); if (!m || +m[2] === 0) return null; return m[2] ? +m[1] / +m[2] : +m[1]; };
-  const same = (x, y) => { const a = value(x), b = value(y); return a != null && b != null && Math.abs(a - b) < 1e-9 * Math.max(1, Math.abs(b)); };
+  // typed answers: a plain number, a fraction, a mixed number or a decimal; $, commas, %, °, π and spaces don't matter
+  const value = t => { const mix = /^\s*(\d+)\s+(\d+)\s*\/\s*(\d+)\s*$/.exec(String(t == null ? "" : t)); if (mix) return +mix[3] ? +mix[1] + +mix[2] / +mix[3] : null;
+    const s = String(t == null ? "" : t).replace(/pi\b/ig, "").replace(/[\s,$%°π]/g, "").replace(/[−–]/g, "-"), m = /^(-?\d+(?:\.\d+)?|-?\.\d+)(?:\/(\d+(?:\.\d+)?))?$/.exec(s); if (!m || +m[2] === 0) return null; return m[2] ? +m[1] / +m[2] : +m[1]; };
+  const same = (x, y) => { let a = value(x); const b = value(y), near = (p, q) => Math.abs(p - q) < 1e-9 * Math.max(1, Math.abs(q)); if (a == null || b == null) return false; const pc = /%/.test(x) && !/%/.test(y); if (pc) a /= 100; // y is the key; 50% is right for 1/2
+    if (near(a, b)) return true; const dec = /\.(\d+)/.exec(String(x)), k = (dec ? dec[1].length : 0) + (pc ? 2 : 0); return /\//.test(String(y)) && !/\//.test(String(x)) && k >= 2 && near(a, +b.toFixed(k)); }; // 0.33 or 33% for 1/3
   const unit = c => { const m = /(π|°|%)\s*$/.exec(String(c)); return m ? m[1] : /^\s*\$/.test(String(c)) ? "$" : ""; };
   const typable = p => !!(p && p.q && p.c && p.c.length && p.c.every(x => value(x) != null) && new Set(p.c.map(unit)).size === 1 && !/^which\b|of the (five|choices)|answer choices/i.test(p.q)); // a problem that makes sense with no choices to look at
   g.AMCDAY = { FROM, TO, KIDS, NEED, CAP, SLOW, RUN, on, answers, secs, got, quickMiss, stops, openStop, run, tally, doneAt, merge, value, same, unit, typable };
