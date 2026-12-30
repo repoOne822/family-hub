@@ -18,3 +18,11 @@
   g.fhDouble = (kid, d) => (TWICE[kid] || []).includes(d || g.fhDay());
   g.fhHour = () => { const d = new Date(), p = n => String(n).padStart(2, "0"), cal = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; return d.getHours() + (cal > g.fhDay() ? 24 : 0); };
 })(typeof window !== "undefined" ? window : globalThis);
+// 👆 Inside the hub, each app page tells it about real taps, keys and scrolling with the wheel, so work time counts even when the hub can't listen in by itself (Dec 29, 2026).
+(function (w) {
+  try {
+    if (!w || w.parent === w || !w.addEventListener) return;
+    const tell = () => { try { if (typeof w.parent.fhTouch === "function") w.parent.fhTouch(); } catch (x) {} };
+    ["pointerdown", "mousedown", "click", "keydown", "wheel", "touchstart", "input"].forEach(k => w.addEventListener(k, tell, { passive: true, capture: true }));
+  } catch (x) {}
+})(typeof window !== "undefined" ? window : null);

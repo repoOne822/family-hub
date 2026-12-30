@@ -169,7 +169,7 @@ button{font:inherit;cursor:pointer}
 </head>
 <body>
 <div class="wrap" id="app"></div>
-<script src="../shared/day.js?v=20261227db1"></script>
+<script src="../shared/day.js?v=20261229ck1"></script>
 <script src="../shared/qkeys.js?v=20261224d5"></script>
 <script src="lessons.js?v=20261120b"></script>
 <script src="scratch.js?v=20261121b"></script>
@@ -261,7 +261,8 @@ const newSess = () => ({ id: Date.now(), date: fhDay(), start: new Date().toISOS
 let SESS = newSess();
 P.sessions.push(SESS); P.sessions = P.sessions.filter(x => x === SESS || x.active >= 15).slice(-300);
 const sessDay = () => { if (SESS.date !== fhDay()) { SESS.end = new Date().toISOString(); SESS = newSess(); P.sessions.push(SESS); } }; // 🌅 a page left open past 5 AM counts its minutes for the new day
-setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastInput < 60000) { sessDay(); SESS.active += 5; amcGoalTick(); } }, 5000);
+let hadFocus = false; const inFront = () => { try { const f = window.top.document.hasFocus(); if (f) hadFocus = true; return f || !hadFocus; } catch (e) { return true; } }; // Bobby, Dec 29 "Yes, fix the clock": this one stops behind another window too
+setInterval(() => { if (document.visibilityState === "visible" && inFront() && Date.now() - lastInput < 60000) { sessDay(); SESS.active += 5; amcGoalTick(); } }, 5000);
 // ⏱️ Daily AMC goal (active minutes). Reaching it unlocks: Eric → Realm of Forces, Ellis → Piste Duel (enforced by the hub / fencing app).
 const AMC_DAILY = { eric: { min: 90, prize: "🎮 Realm of Forces" }, ellis: { min: 60, prize: "🤺 Piste Duel" } };
 const amcGoal = () => { const g = AMC_DAILY[KID]; return g && fhDouble(KID) ? { ...g, min: g.min * 2 } : g; }; // ✌️ twice on a double day
@@ -270,7 +271,7 @@ function amcGoalHtml() {
   const g = amcGoal(); if (!g) return "";
   const m = Math.floor(amcTodaySec() / 60), done = m >= g.min, pct = Math.min(100, Math.round(m / g.min * 100));
   return `<div class="card goalcard" id="goalCard"><div class="row" style="align-items:center"><b>⏱️ Today's AMC: <span id="goalMin">${m}</span> / ${g.min} active minutes</b><span class="spacer"></span><span class="sub">${done ? `✅ Done! ${g.prize} is unlocked today.` : `${g.prize} unlocks at ${g.min} min`}</span></div>
-    <div class="goalbar"><i id="goalBar" style="width:${pct}%"></i></div><div class="sub" style="margin-top:4px">Only real working time counts: it pauses if you stop clicking, typing or scrolling for 1 minute.</div></div>`;
+    <div class="goalbar"><i id="goalBar" style="width:${pct}%"></i></div><div class="sub" style="margin-top:4px">Only real working time counts: it pauses if you leave this page or stop clicking, typing or scrolling for 1 minute.</div></div>`;
 }
 function amcGoalTick() {
   const g = amcGoal(); if (!g) return; const m = Math.floor(amcTodaySec() / 60);
@@ -1185,7 +1186,7 @@ function exam(kind) {
     if (res.score >= Math.ceil(res.of * 0.8)) confetti();
     examResults(res);
   };
-  exTimer = setInterval(() => { left--; const el = $("#clock"); if (el) { el.textContent = clock(); el.classList.toggle("warn", left <= 120); } if (left <= 0) finish(); }, 1000);
+  exTimer = setInterval(() => { window.fhTimed = Date.now() + 3000; left--; const el = $("#clock"); if (el) { el.textContent = clock(); el.classList.toggle("warn", left <= 120); } if (left <= 0) finish(); }, 1000);
   draw();
 }
 function examResults(r) {
@@ -1387,7 +1388,7 @@ function sprintScreen() {
   clearInterval(ctTimer);
   ctTimer = setInterval(() => {
     if (!document.getElementById("ctClock")) { clearInterval(ctTimer); return; }
-    const now = Date.now(), dt = Math.min(1000, now - last); last = now;
+    const now = Date.now(), dt = Math.min(1000, now - last); last = now; window.fhTimed = now + 3000; // no break cover over a timed set
     if (document.hidden) s.away = (s.away || 0) + dt; else s.view[cur] = (s.view[cur] || 0) + dt;
     if (cur !== ctSg.i || now - ctSg.at >= 5000) ctFlush(s, cur);
     const left = CT_MIN * 60000 - (now - s.start); if (left <= 0) return ctFinish(s, "time");
