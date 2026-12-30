@@ -8,7 +8,7 @@
 //   never stuck = 20 tries at a careful pace finish the day as well, however many were right; a stop opens again after two problems.
 // Everything is worked out from the answer log, so two devices can't disagree. Points don't read any of this.
 (function (g) {
-  const FROM = "2026-12-30", TO = "2027-01-22", KIDS = ["eric", "ellis"], NEED = 10, CAP = 20, SLOW = 20, RUN = 3, MODES = ["gym", "basic", "challenge", "mixed"];
+  const FROM = "2026-12-29", TO = "2027-01-22", KIDS = ["eric", "ellis"], NEED = 10, CAP = 20, SLOW = 20, RUN = 3, MODES = ["gym", "basic", "challenge", "mixed"];
   const on = (kid, d) => KIDS.includes(kid) && d >= FROM && d <= TO;
   const answers = (P, d) => ((P && P.events) || []).filter(e => e && e.d === d && MODES.includes(e.m) && "ok" in e && !e.rep);
   const secs = e => e.vs != null ? +e.vs : +e.s || 0; // vs = seconds on screen, saved when the page was hidden for part of the time
