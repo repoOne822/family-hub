@@ -1932,8 +1932,13 @@ setInterval(()=>{
   const left=pdLeft();
   if(before>300&&left<=300)toast('⏳ 5 minutes of Piste Duel left today');
   if(before>0&&left<=0){store.set('pdTime',pdTime);toast('⏰ Time\'s up for today. Finish this bout!');$('pdHoot').innerHTML='⏰ <b>Last bout today!</b> Finish this one. Piste Duel opens again tomorrow.'}
-  if(left<=0&&pdOverBy()>=180){store.set('pdTime',pdTime);toast('⏰ Piste Duel is resting until tomorrow');pdMenu()}
+  if(left<=0&&before<=0&&pdOverBy()>=120&&pdOverBy()-5<120){const n=PD.L.win-PD.score[0];toast(`⏰ About 1 minute left to finish: ${n} more touch${n===1?'':'es'} to win!`)}
+  if($('pdFinT'))$('pdFinT').textContent=pdFinTxt();
+  if(left<=0&&pdOverBy()>=180){store.set('pdTime',pdTime);toast('⏰ Piste Duel is resting until tomorrow');PD.timeUp=1;pdMenu()}
 },5000);
+// (12/29) the finish window ended his Shadow Ninja bout while he was 3–1 up; the only warning was a toast and a Hoot line that the idea picker covers.
+// Show the finish time left (active minutes, same count as the limit) next to the score, and say "time ran out" (not "you left") when it ends a bout.
+function pdFinTxt(){if(PD_PARENT||!PD||pdLeft()>0)return '';const r=Math.max(0,180-pdOverBy()),n=PD.L.win-PD.score[0];return `⏰ ~${Math.floor(r/60)}:${String(r%60).padStart(2,'0')} to finish · ${n} more to win`}
 function pdLimitBanner(){
   if(PD_PARENT)return `<div class="tip" style="margin:8px 0">👀 Parent view: no daily limit here. Ellis gets ${PD_DAY_MIN} minutes of Piste Duel a day.</div>`;
   const left=pdLeft(),used=Math.round(pdT().s/60),pct=Math.min(100,Math.round(pdT().s/(PD_DAY_MIN*60)*100));
@@ -2178,7 +2183,7 @@ function placeFencers(){
 }
 function pdRender(){
   const d=D();placeFencers();
-  $('pdScore').innerHTML=`<span class="lampL" id="lampE"></span> Ellis <b>${PD.score[0]}</b> : <b>${PD.score[1]}</b> ${PD.L.n} <span class="lampR" id="lampO"></span>${PD.combo>=2?` <span class="tagd combo">🔥 x${PD.combo}</span>`:''} <span class="small">(to ${PD.L.win})</span>`;
+  $('pdScore').innerHTML=`<span class="lampL" id="lampE"></span> Ellis <b>${PD.score[0]}</b> : <b>${PD.score[1]}</b> ${PD.L.n} <span class="lampR" id="lampO"></span>${PD.combo>=2?` <span class="tagd combo">🔥 x${PD.combo}</span>`:''} <span class="small">(to ${PD.L.win})</span>${pdFinTxt()?` <span class="tagd hot" id="pdFinT">${pdFinTxt()}</span>`:''}`;
   const st=(who,v,name)=>`<div class="sl">${who}</div><div class="sv ${v?'bad':'ok'}">${v?'😵 Off-balance':'💪 Ready'}</div><div class="small">${v?(name==='me'?'can\'t parry this tempo':'he can\'t defend: ATTACK!'):(name==='me'?'can parry & attack':'can parry & attack')}</div>`;
   $('stE').innerHTML=st('🤺 Ellis',PD.vulE&&!hasPerk('iron'),'me');const ins=pdAdapt()>0?pdInsights(1)[0]:null;
   $('pdBrain').innerHTML=ins?`🧠 <b>${PD.L.n} has noticed:</b> ${ins.txt}. Mix it up!`:(pdAdapt()>0?`🧠 ${PD.L.n} is studying your habits…`:'');
@@ -2594,7 +2599,7 @@ function pdWinCard(frz){if(!PD)return '';const o=PD.L,I=PD.ideas||[],kept=I.filt
     out.push(`🎯 <b>One thing to sharpen:</b> ${top[1]} of ${esc(o.n)}'s touches came from his ${ta.i} <b>${ta.n}${k==='lunge'?' (lunge)':''}</b>.${habit||(k==='lunge'||k==='fleche'||k==='counter'?' '+pdPatAdvice(k,false):'')}`)}
   if(!out.length)return '';
   return `<div class="hoot pdwin" style="text-align:left;margin:8px 0"><div class="owl">🦉</div><div class="say"><b>You finished the bout. Great choices!</b>${out.map(x=>`<div style="margin-top:4px">${x}</div>`).join('')}</div></div>`}
-function pdMenu(){const quitNote=PD&&!PD.over&&PD.raw&&PD.raw.length>=3?(PD.score[1]>PD.score[0]||pdLevelRepeat()?pdQuitNote():PD.score[0]>PD.score[1]&&PD.score[0]>=2?pdAheadNote():''):'';if($('pdQuitNote'))$('pdQuitNote').innerHTML=quitNote;
+function pdMenu(){const quitNote=PD&&!PD.over&&PD.raw&&PD.raw.length>=3?(PD.timeUp?pdTimeUpNote():PD.score[1]>PD.score[0]||pdLevelRepeat()?pdQuitNote():PD.score[0]>PD.score[1]&&PD.score[0]>=2?pdAheadNote():''):'';if($('pdQuitNote'))$('pdQuitNote').innerHTML=quitNote;
   if(PD&&!PD.over&&PD.raw&&PD.raw.length>=3)perfDuel(false);document.body.classList.remove('duelfocus');clearInterval(pdTimerI);clearTimeout(pdLaterT);if(PD)PD.over=true;$('pdGame').style.display='none';$('pdPick').style.display='block';pdLevels()}
 // 🚪 Leaving a bout while behind (nightly polish 11/25): he often quits tough bouts before the loss screen, so he missed its Brave Mind reset
 // (11/26) leave card now shows the concrete counter-plan for lunge/counter, since he left at 0–2 before the pattern tip appeared
@@ -2614,6 +2619,12 @@ function pdAheadNote(){const o=PD.L,left=o.win-PD.score[0];
     ${o.rival?`<div style="margin-top:4px">🥷 Shadow only counts <b>finished</b> bouts. Finish the next one so Shadow trains harder for you.</div>`:''}
     <div style="margin-top:4px">👀 Tip: the score shows "(to ${o.win})". That's the number that wins.</div>
     <div style="margin-top:6px"><a href="#" onclick="event.preventDefault();this.closest('#pdQuitNote').innerHTML='';pdScout('${o.id}')">⚔️ Try ${esc(o.n)} again</a></div></div></div>`}
+// (12/29) when the finish window ends a bout he didn't leave: say time ran out, praise fencing to the end, and how to use the ⏳ 5-minute warning next time
+function pdTimeUpNote(){const o=PD.L,[me,op]=PD.score,left=o.win-me;
+  return `<div class="hoot timeupnote" style="text-align:left;margin:0 0 10px"><div class="owl">🦉</div><div class="say"><b>⏰ Time ran out at ${me}–${op}.</b> You didn't quit: today's Piste Duel time ended.
+    ${me>op?`You were ahead and ${left} touch${left===1?'':'es'} from the win. Great choices! It's saved as unfinished, not a win.`:me===op?`It was level. You kept fencing right to the end. That's brave!`:`You kept fencing right to the end, even when behind. That's brave!`}
+    ${o.rival?`<div style="margin-top:4px">🥷 Shadow only learns from <b>finished</b> bouts.</div>`:''}
+    <div style="margin-top:4px">💡 Next time: when you see "⏳ 5 minutes of Piste Duel left", that's your moment. Pick your idea and go for your touches. After time's up, the ⏰ next to the score shows how long you have left to finish.</div></div></div>`}
 // (12/13) he left both bouts today right after going down 1–3, so the leave card links straight to the 📉 "way behind" Worry Buster
 function pdOpenBehind(){const k=[...document.querySelectorAll('#bvWorries [data-wq]')].findIndex(b=>/way behind/i.test(b.textContent));window.bvOpenWorry?window.bvOpenWorry(k<0?0:k):goTo('brave')}
 function duelPause(){document.body.classList.remove('duelfocus');clearTimeout(pdLaterT);clearInterval(pdTimerI);if(PD&&!PD.over)pdMenu()}
