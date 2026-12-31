@@ -15,10 +15,19 @@
 //   two sign days in a row (the first one that can count is Dec 29) add the lost minutes of the second one to the day after it, 30 at most. Nothing carries further.
 //   making it up = after the 10 careful problems, the time on the page of every problem he takes at a careful pace, right or wrong: up to 3 minutes a problem,
 //            and up to 1 minute before it for reading the last solution. Quick answers add nothing, and two devices at once count once. The day ends at 5 AM either way.
-// To change a number, change it in the next lines: SIGN_FROM, WRONG, LOST, LEAST, ADD, BREAK, EACH, READ.
+//
+// ⏱️ Eric: 90 qualified minutes a day on top of the list (Bobby 2026-12-30: "90 minutes qualified minutes only"), from Dec 31. Ellis's day has no minutes.
+//   qualified = time with the page in front on a problem he works through himself, right or wrong: up to 3 minutes a problem, reading the last solution included (1 minute of it at most).
+//   Every AMC problem counts: the set, the topic and review, new problems after a mistake, practice, exams, checkpoints and paper problems. Lessons to read, repeats and blanks don't.
+//   A problem gives nothing when he left the page in the middle of it (2 s or more), copied from it, had a side panel open, or answered in under 20 s. Only that problem: minutes he has stay.
+//   Lost time from the day before is added to the 90. On a practice test day (Jan 4, 11, 18) the 40-minute test and its fixes count as 45 of them: the hub opens nothing before that test.
+//   The page can't see a phone, a second computer or paper, so minutes that count aren't proof of who did the work.
+// To change a number, change it in the next lines: MINS, MINS_FROM, TESTS, SIGN_FROM, WRONG, LOST, LEAST, ADD, BREAK, EACH, READ.
 (function (g) {
   const FROM = "2026-12-30", TO = "2027-01-22", KIDS = ["eric", "ellis"], NEED = 10, CAP = 20, SLOW = 20, RUN = 3, MODES = ["gym", "basic", "challenge", "mixed"];
   const SIGN_FROM = "2026-12-29", WRONG = 0.5, LOST = 10, LEAST = 10, ADD = 30, BREAK = 600, EACH = 180, READ = 60; // a share, minutes, problems, minutes, then seconds
+  const MINS = { eric: 90 }, MINS_FROM = "2026-12-31", TESTS = { "2027-01-04": 45, "2027-01-11": 45, "2027-01-18": 45 }; // minutes; TESTS = what a practice test counts for
+  const mins = (kid, d) => MINS[kid] && d >= MINS_FROM && d <= TO ? MINS[kid] : 0; // his qualified minutes for that day, 0 = no minutes goal
   const on = (kid, d) => KIDS.includes(kid) && d >= FROM && d <= TO;
   const answers = (P, d) => ((P && P.events) || []).filter(e => e && e.d === d && MODES.includes(e.m) && "ok" in e && !e.rep);
   const secs = e => e.vs != null ? +e.vs : +e.s || 0; // vs = seconds on the page, saved when he left it for part of the time
@@ -27,11 +36,12 @@
   const stops = (P, d) => (((P && P.stops) || {})[d]) || [];
   const openStop = (P, d) => stops(P, d).find(s => !s.doneAt) || null;
   const run = (P, d) => { const since = Math.max(0, ...stops(P, d).map(s => s.doneAt || 0)), l = answers(P, d).filter(e => (e.ts || 0) > since); let n = 0; for (let i = l.length - 1; i >= 0 && quickMiss(l[i]); i--) n++; return n; }; // quick misses in a row, right now
-  function tally(P, d) {
+  function tally(P, d, kid) { // kid: needed for the minutes goal, which only Eric has
     const l = answers(P, d), slow = l.filter(e => secs(e) >= SLOW), st = stops(P, d).filter(s => s.doneAt && !s.skip);
     const right = slow.filter(got).length + st.filter(s => s.ok).length, tries = slow.length + st.length;
-    const over = ((P && P.prac) || {})[d], fin = !!(over && over.doneAt), base = right >= NEED || tries >= CAP, add = fin ? +over.add || 0 : extra(P, d), made = fin ? add * 60 : add && base ? Math.min(add * 60, madeUp(P, d)) : 0; // add = minutes added to this day, made = seconds of them done. A finished day keeps what it finished with
-    return { n: l.length, first: l.filter(e => e.ok === true).length, right, tries, quick: l.filter(e => secs(e) < SLOW).length, stops: st.length, base, add, made, full: base && made >= add * 60 }; }
+    const over = ((P && P.prac) || {})[d], fin = !!(over && over.doneAt), base = right >= NEED || tries >= CAP, add = fin ? +over.add || 0 : extra(P, d), goal = mins(kid, d), q = goal ? qual(P, d) : null, qs = q ? q.secs + (TESTS[d] || 0) * 60 : 0,
+      made = fin ? add * 60 : goal ? Math.max(0, Math.min(add * 60, qs - goal * 60)) : add && base ? Math.min(add * 60, madeUp(P, d)) : 0; // add = minutes added to this day, made = seconds of them done. A finished day keeps what it finished with
+    return { n: l.length, first: l.filter(e => e.ok === true).length, right, tries, quick: l.filter(e => secs(e) < SLOW).length, stops: st.length, base, add, made, full: base && made >= add * 60 && qs >= goal * 60, ...(goal ? { mins: goal + add, qs, q, test: TESTS[d] || 0 } : {}) }; } // mins = what he needs today, qs = the qualified seconds he has
   const back = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - n); return x.toISOString().slice(0, 10); };
   const offOf = sg => { const o = (+(sg || {}).h || 0) + (+(sg || {}).w || 0); if (!o) return [0, 0]; const b = "b" in sg ? Math.min(o, +sg.b || 0) : o >= BREAK ? o : 0; return [o - b, b]; }; // [lost, break] in seconds. b = the part of h and w that was trips of 10 min or more; answers saved before Dec 30 don't have it
   function dayOf(P, d) { // one AMC day, every kind of problem: how much he missed on the first try, and how long he was off the page in the middle of a problem
@@ -46,6 +56,19 @@
       .concat(stops(P, d).filter(s => s.doneAt && !s.skip).map(s => ({ ts: s.doneAt, slow: true, ok: !!s.ok, s: (s.items || []).reduce((n, x) => n + Math.min(EACH, (x.tries || []).reduce((m, t) => m + (+t.s || 0), 0)), 0), stop: 1 }))).sort((a, b) => a.ts - b.ts);
     for (const x of list) { if (x.slow) { if (right >= NEED || tries >= CAP) sum += x.stop ? x.s : Math.min(x.s, Math.max(0, (x.ts - Math.max(end, x.from)) / 1000)); tries++; if (x.ok) right++; } if (!x.stop) end = Math.max(end, x.ts); }
     return Math.round(sum); }
+  const why = (sg, slow) => { sg = sg || {}; return (+sg.h || 0) + (+sg.w || 0) > 0 ? "left" : sg.c ? "copy" : sg.p ? "panel" : slow ? "" : "quick"; }; // why a problem gives no qualified time; "" = it does
+  const BATCH = ["sprint", "daily", "weekly"]; // saved together when he hands in, so their times don't say when each problem was done
+  function qual(P, d) { // his qualified time on day d: { secs, n = problems that count, out = problems that don't, left, copy, panel, quick = why not, last = the newest answer }
+    const o = { secs: 0, n: 0, out: 0, left: 0, copy: 0, panel: 0, quick: 0, last: null }, l = [], day = (x, k) => x.doneAt && g.fhDay ? g.fhDay(x.doneAt) : k;
+    ((P && P.events) || []).forEach(e => { if (!e || e.d !== d || !("ok" in e) || e.rep || e.blank || e.m === "read" || e.m === "scratch") return; const s = (+e.total || +e.s || 0) + Math.min(READ, +e.g || 0);
+      l.push({ ts: +e.ts || 0, from: (+e.ts || 0) - s * 1000, s, no: e.left ? "left" : why(e.sg, secs(e) >= SLOW), free: BATCH.includes(e.m), e }); });
+    const fix = t => { if (!t || !(t.void || t.you != null)) return; const s = +t.s || 0; l.push({ ts: (+t.at || 0) + s * 1000, from: +t.at || 0, s, no: t.void === "copy" ? "copy" : t.void ? "left" : why(t.sg, s >= SLOW), free: !t.at }); }; // a new problem after a mistake
+    const fixes = (st, k) => Object.values(st || {}).forEach(x => { if (x && day(x, k) === d) [].concat(x.miss || [], x.twin || []).forEach(fix); });
+    [(P && P.sprint) || {}, (P && P.plan) || {}].forEach(m => Object.keys(m).forEach(k => fixes(m[k] && m[k].fix, k.slice(0, 10)))); ((P && P.fixLog) || []).forEach(f => f && fixes(f.store, f.d)); if (P && P.fixq && !P.fixq.done) fixes(P.fixq.store, P.fixq.d);
+    stops(P, d).forEach(s => { if (!s.skip) (s.items || []).forEach(x => { const t = x.tries || []; if (!t.length) return; const sum = t.reduce((n, y) => n + (+y.s || 0), 0), sg = t.reduce((m, y) => { Object.keys(y.sg || {}).forEach(k => { m[k] = (m[k] || 0) + y.sg[k]; }); return m; }, {}); l.push({ ts: (+x.t0 || 0) + sum * 1000, from: +x.t0 || 0, s: sum, no: why(sg, true), free: true }); }); });
+    let end = 0; l.sort((a, b) => a.ts - b.ts); // two devices at once count once
+    for (const x of l) { if (x.no) { o.out++; o[x.no]++; } else { x.got = Math.min(EACH, x.s, x.free ? EACH : Math.max(0, (x.ts - Math.max(end, x.from)) / 1000)); o.secs += x.got; o.n++; } if (!x.free) end = Math.max(end, x.ts); if (x.e) o.last = { no: x.no, got: Math.round(x.got || 0), e: x.e }; }
+    o.secs = Math.round(o.secs); return o; }
   const doneAt = (P, d) => (((P && P.prac) || {})[d] || {}).doneAt || 0;
   // two copies of the save (two tabs or two devices): keep every stop, the further copy of each, and the first finish. a is kept as the same object, because its page may be using it.
   function merge(a, b) {
@@ -60,5 +83,5 @@
     if (near(a, b)) return true; const dec = /\.(\d+)/.exec(String(x)), k = (dec ? dec[1].length : 0) + (pc ? 2 : 0); return /\//.test(String(y)) && !/\//.test(String(x)) && k >= 2 && near(a, +b.toFixed(k)); }; // 0.33 or 33% for 1/3
   const unit = c => { const m = /(π|°|%)\s*$/.exec(String(c)); return m ? m[1] : /^\s*\$/.test(String(c)) ? "$" : ""; };
   const typable = p => !!(p && p.q && p.c && p.c.length && p.c.every(x => value(x) != null) && new Set(p.c.map(unit)).size === 1 && !/^which\b|of the (five|choices)|answer choices/i.test(p.q)); // a problem that makes sense with no choices to look at
-  g.AMCDAY = { FROM, TO, KIDS, NEED, CAP, SLOW, RUN, MODES, LOST, ADD, on, back, dayOf, extra, answers, secs, got, quickMiss, stops, openStop, run, tally, doneAt, merge, value, same, unit, typable };
+  g.AMCDAY = { FROM, TO, KIDS, NEED, CAP, SLOW, RUN, MODES, LOST, ADD, MINS_FROM, on, mins, qual, back, dayOf, extra, answers, secs, got, quickMiss, stops, openStop, run, tally, doneAt, merge, value, same, unit, typable };
 })(typeof window !== "undefined" ? window : globalThis);

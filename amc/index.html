@@ -170,7 +170,7 @@ button{font:inherit;cursor:pointer}
 <body>
 <div class="wrap" id="app"></div>
 <script src="../shared/day.js?v=20261229ck1"></script>
-<script src="../shared/amcday.js?v=20261230lt2"></script>
+<script src="../shared/amcday.js?v=20261231q1"></script>
 <script src="../shared/qkeys.js?v=20261224d5"></script>
 <script src="lessons.js?v=20261120b"></script>
 <script src="scratch.js?v=20261121b"></script>
@@ -283,7 +283,7 @@ function amcGoalTick() {
   let chip = document.getElementById("goalChip");
   if (!chip) { chip = document.createElement("div"); chip.id = "goalChip"; chip.className = "goalchip"; document.body.appendChild(chip); }
   const was = chip.dataset.m ? +chip.dataset.m : m;
-  chip.dataset.m = m; if (AMCDAY.on(KID, today)) { const t = workTally(); chip.textContent = PARENT ? `${m} min today` : workDone() ? `✅ AMC done · ${m} min` : amcDayDone() ? `${t.base && t.add ? `⏱️ ${madeMin(t)} / ${t.add} added min` : `🐢 ${Math.min(t.right, AMCDAY.NEED)} / ${AMCDAY.NEED} careful`} · ${m} min` : `${m} min today`; return; }
+  chip.dataset.m = m; if (AMCDAY.on(KID, today)) { const t = workTally(); chip.textContent = PARENT ? `${m} min today` : workDone() ? `✅ AMC done · ${t.mins ? `${qMin(t)} qualified` : m} min` : t.mins ? `⏱️ ${Math.min(qMin(t), t.mins)} / ${t.mins} min${amcDayDone() ? ` · 🐢 ${Math.min(t.right, AMCDAY.NEED)} / ${AMCDAY.NEED}` : ""}` : amcDayDone() ? `${t.base && t.add ? `⏱️ ${madeMin(t)} / ${t.add} added min` : `🐢 ${Math.min(t.right, AMCDAY.NEED)} / ${AMCDAY.NEED} careful`} · ${m} min` : `${m} min today`; return; }
   chip.textContent = m >= g.min ? `✅ ${m} min today` : `⏱️ ${m} / ${g.min} min`;
   const gm = document.getElementById("goalMin"), gb = document.getElementById("goalBar"); if (gm) gm.textContent = m; if (gb) gb.style.width = Math.min(100, Math.round(m / g.min * 100)) + "%";
   if (was < g.min && m >= g.min) { save(); try { confetti(); } catch (e) {} const t = document.createElement("div"); t.className = "goaltoast"; t.textContent = `🎉 ${g.min} active minutes done! ${g.prize} is unlocked for today.`; document.body.appendChild(t); setTimeout(() => t.remove(), 6000); }
@@ -428,7 +428,7 @@ function dayPlan(d) {
     if (wd === 0) { REAL_DAYS.includes(d) ? T.push({ k: "real", t: "📝 Real past AMC 8 with Mom or Dad: exactly 40 min" }) : T.push({ k: "rest", t: "😌 Rest day (or redo 2 problems from your error log)" }); return T; }
     if (wd === 6) { T.push({ k: "weekly", t: "🏁 Weekly exam: 25 problems in 40 min" }, { k: "fix", t: "✏️ Write every miss in your error log" }); return T; }
     if (!ch.length) { // review weeks
-      if (wd === 5) T.push({ k: "mixed", t: "🔀 Mixed review (10 problems)" }); else T.push({ k: "gymweak", t: `♾️ Gym on your weakest topic: ${weakestTopic().emoji} ${weakestTopic().title} (${AMCDAY.on(KID, d) ? "your 10 careful problems" : "15 problems"})`, l: weakestTopic() });
+      if (wd === 5) T.push({ k: "mixed", t: "🔀 Mixed review (10 problems)" }); else T.push({ k: "gymweak", t: `♾️ Gym on your weakest topic: ${weakestTopic().emoji} ${weakestTopic().title} (${AMCDAY.on(KID, d) ? `your 10 careful problems${AMCDAY.mins(KID, d) ? " and the rest of your minutes" : ""}` : "15 problems"})`, l: weakestTopic() });
     } else if (ch.length === 2) {
       const [a, b] = ch;
       if (wd === 1) T.push({ k: "learn", l: a, t: `📖 Lesson ${a.n}: read all 4 sections + ⭐ Starter (aim 4/5)` });
@@ -1022,7 +1022,7 @@ function practice(list, i, mode) {
       }
     });
     const goOn = () => { if (dayOver() || (mode === "gym" && newVersion())) { finish(); return home(); } /* score saved first; home() takes the new day or version */ if (mode === "gym") { const g = gymNext(LES[i]); if (g) list.push({ ...g, from: LES[i] }); else allPaused = true; } if (k < list.length - 1) { k++; draw(); window.scrollTo(0, 0); } else finish(); };
-    const onward = () => { if (mode === "gym" && workOn() && workDone()) { answeredAll = true; return finish(); } goOn(); }; // 🐢 10 careful ones done: the gym ends here. A set of 5, 3 or 10 may be finished
+    const onward = () => { if (mode === "gym" && workOn() && workDone()) { answeredAll = true; return finish(); } if (mode === "gym" && k >= 19 && workOn()) { const t = workTally(); if (t.mins && t.base) { answeredAll = true; return finish(); } } /* ⏱️ 20 of one chapter are enough in a row while he fills his minutes: he picks what's next */ goOn(); }; // 🐢 10 careful ones done: the gym ends here. A set of 5, 3 or 10 may be finished
     $("#nx").onclick = () => { if (workOn() && !workDone() && stopDue()) return paperStop(box, p.topic || p.from.id, () => { answeredAll = true; setCtx({ screen: "practice:" + mode, lesson: LES[i] && LES[i].id, lessonTitle: LES[i] && LES[i].title }); onward(); answeredAll = false; }); onward(); };
   };
   const finish = () => {
@@ -1043,6 +1043,7 @@ function practice(list, i, mode) {
       ${i < 0 ? `<p class="sub">Time: ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} · Contest pace is about 2 minutes per problem.</p>` : `<p class="sub">Best on this lesson: ${starStr(starsOf(LES[i].id))} · 📖 Tell Mom or Dad when you finish this chapter in the book!</p>`}
       <div class="row" style="justify-content:center"><button class="btn" id="again">${i < 0 ? "🔀 Another mixed review" : mode === "gym" ? "♾️ More gym" : mode === "basic" ? "🔁 Try again (practice only)" : "🔁 Try again"}</button>${i >= 0 && mode === "basic" ? `<button class="btn pink" id="toCh">⬆️ Try the challenge</button><button class="btn pink" id="toGym2">♾️ New problems (gym)</button>` : ""}${i >= 0 && mode === "challenge" ? `<button class="btn pink" id="toGym">♾️ Practice gym</button>` : ""}<button class="btn go" id="home">← All lessons</button></div></div>`;
     if (workOn() && workDone()) { const row = box.querySelector(".done .row"); row.innerHTML = `<button class="btn go" id="home">← All lessons</button>`; row.insertAdjacentHTML("beforebegin", `<div class="fb ok" id="workOver">${workOverHtml()}</div>`); $("#home").onclick = home; return; } // 🐢 no "more practice" buttons today
+    if (mode === "gym" && workOn() && workTally().mins && workTally().base) { $("#again").insertAdjacentHTML("beforebegin", `<button class="btn go" id="goMix2">🔀 Mixed review: all chapters</button>`); $("#goMix2").onclick = mixed; }
     $("#again").onclick = () => i < 0 ? mixed() : lesson(i, 4, mode);
     if ($("#toCh")) $("#toCh").onclick = () => lesson(i, 4, "challenge");
     if ($("#toGym")) $("#toGym").onclick = () => lesson(i, 4, "gym");
@@ -1255,6 +1256,7 @@ function mixed() { if (dayOver()) return home();
   app.innerHTML = `<div class="top"><button class="btn" id="back">← Lessons</button><h1 style="font-size:24px">🔀 Mixed review</h1></div><p class="sub">Problems from different chapters, all mixed up, just like the real test. Figure out WHICH power move each one needs.</p><div id="pr"></div>`;
   $("#back").onclick = home;
   const fin = []; pick.slice(0, 10).forEach(p => { if (!qSeen(p.q)) { qMark(p.q); fin.push(p); } }); save(); // marked one by one, so two near copies can't both get in
+  if (!fin.length) { $("#pr").innerHTML = `<div class="card">No new problems could be made right now. Try the ♾️ Practice gym in any chapter.</div>`; return; }
   practice(fin, -1);
 }
 
@@ -1728,7 +1730,12 @@ function planParentHtml() {
 // Saved in P.stops[day] (kept out of the answer log like the method lessons, so they can't cost points) and P.prac[day].doneAt.
 P.stops = P.stops || {}; P.prac = P.prac || {};
 function workOn() { return !PARENT && AMCDAY.on(KID, today); }
-function workTally() { return AMCDAY.tally(P, today); }
+function workTally() { return AMCDAY.tally(P, today, KID); }
+const qMin = t => Math.floor(t.qs / 60), needMin = t => Math.max(1, Math.ceil((t.mins * 60 - t.qs) / 60)); // ⏱️ Eric's 90 qualified minutes (Bobby 2026-12-30; shared/amcday.js). t.mins is there only for him
+const MIN_RULE = `Minutes count while this page is in front and you work the problem out yourself, right or wrong, up to 3 minutes a problem. A problem gives no minutes if you leave the page, copy from it, have a side panel open, or answer in under ${AMCDAY.SLOW} seconds. Minutes you have stay yours.`;
+const MIN_WHY = { left: "the page wasn't in front the whole time", copy: "something was copied from the page", panel: "a side panel was open next to it", quick: `the answer came in under ${AMCDAY.SLOW} seconds` };
+function minLine(t) { const x = t.q && t.q.last; if (!x) return ""; const m = Math.floor(x.got / 60), sec = x.got % 60, at = `You have ${Math.min(qMin(t), t.mins)} of ${t.mins} minutes.`; // did this problem's time count, and if not, why
+  return x.no ? `<div class="fb hint" style="margin-top:6px" data-min>⏱️ <b>No minutes for this one:</b> ${MIN_WHY[x.no]}. ${at}</div>` : `<div class="fb ok" style="margin-top:6px" data-min>⏱️ <b>+${m ? `${m} min ` : ""}${sec} s.</b> ${at}</div>`; }
 function workDone() { return !!AMCDAY.doneAt(P, today); }
 const madeMin = t => Math.floor(t.made / 60), ADD_LINE = t => `${t.add} minutes added for time off the page yesterday`; // ⏱️ lost time, only after two such days in a row (shared/amcday.js)
 function stopDue() { return !!AMCDAY.openStop(P, today) || AMCDAY.run(P, today) >= AMCDAY.RUN; }
@@ -1737,25 +1744,26 @@ function firstLeft() { // 📐📖 what still comes before practice, from the hu
 function workBlocked() { return workDone() || !!firstLeft().length || stopDue(); }
 function workStamp() { // the moment the 10th careful one (or the 20th careful try) is in
   if (!workOn() || workDone() || !amcDayDone()) return; const t = workTally(); if (!t.full) return;
-  P.prac[today] = { doneAt: Date.now(), right: t.right, tries: t.tries, n: t.n, ...(t.add ? { add: t.add } : {}) }; save(); amcGoalTick();
+  P.prac[today] = { doneAt: Date.now(), right: t.right, tries: t.tries, n: t.n, ...(t.add ? { add: t.add } : {}), ...(t.mins ? { min: qMin(t), of: t.mins } : {}) }; save(); amcGoalTick();
   try { confetti(); } catch (e) {} const g = amcGoal(), el = document.createElement("div"); el.className = "goaltoast"; el.textContent = `🎉 AMC is done for today!${g ? ` ${g.prize} is open.` : ""}`; document.body.appendChild(el); setTimeout(() => el.remove(), 6000); }
 const FIRST_APPS = { grammar: ["📐 Grammar Gym", "Open Grammar Gym"], reading: ["📖 Daily Reading", "Open Daily Reading"] };
 const CARE_LINE = `Careful means at least ${AMCDAY.SLOW} seconds on the problem before you answer, and right by your second try.`;
-const workOverHtml = () => { const t = workTally(), g = amcGoal(); return `🎉 <b>AMC practice is done for today.</b> ${t.right >= AMCDAY.NEED ? `You did ${AMCDAY.NEED} careful problems.` : `You took your time on ${t.tries} problems, ${t.right} of them right. That's a full day's work.`}${t.add ? ` The ${t.add} added minutes are done too.` : ""} ${g ? `${g.prize} is open.` : ""} ${today === AMCDAY.TO ? "The contest is tomorrow, so rest well tonight." : "New problems come tomorrow."}`; };
-const workNextLine = () => { if (workDone()) return "Everything is done for today. 🎉"; const t = workTally(), f = firstLeft().map(k => FIRST_APPS[k][0]); return `Next: ${f.length ? f.join(" and ") + ", then " : ""}${AMCDAY.NEED} careful practice problems${t.add ? ` and ${t.add} more minutes` : ""}. Then AMC is over for today.`; };
+const workOverHtml = () => { const t = workTally(), g = amcGoal(); return `🎉 <b>AMC practice is done for today.</b> ${t.right >= AMCDAY.NEED ? `You did ${AMCDAY.NEED} careful problems.` : `You took your time on ${t.tries} problems, ${t.right} of them right. That's a full day's work.`}${t.mins ? ` Your ${t.mins} minutes are in too.` : t.add ? ` The ${t.add} added minutes are done too.` : ""} ${g ? `${g.prize} is open.` : ""} ${today === AMCDAY.TO ? "The contest is tomorrow, so rest well tonight." : "New problems come tomorrow."}`; };
+const workNextLine = () => { if (workDone()) return "Everything is done for today. 🎉"; const t = workTally(), f = firstLeft().map(k => FIRST_APPS[k][0]); return `Next: ${f.length ? f.join(" and ") + ", then " : ""}${AMCDAY.NEED} careful practice problems${t.mins ? ` and ${t.mins} qualified minutes in all (${Math.min(qMin(t), t.mins)} so far)` : t.add ? ` and ${t.add} more minutes` : ""}. Then AMC is over for today.`; };
 function workLine() { // under each practice answer: did it count, and how far he is
   if (!workOn() || (workDone() && Date.now() - AMCDAY.doneAt(P, today) > 5000)) return ""; /* the day finished earlier in this set: nothing counts or stops any more */ const t = workTally(), l = AMCDAY.answers(P, today), e = l[l.length - 1]; if (!e) return "";
-  const slow = AMCDAY.secs(e) >= AMCDAY.SLOW, got = AMCDAY.got(e), n = AMCDAY.run(P, today);
-  if (t.base && t.add && slow) return `<div class="fb ${got ? "ok" : "hint"}" style="margin-top:6px" data-work>⏱️ <b>${madeMin(t)} of ${t.add} added minutes done.</b> ${t.full ? "" : `Every problem you take your time on counts now, right or wrong, up to 3 minutes each.`}</div>`;
-  if (slow && got) return `<div class="fb ok" style="margin-top:6px" data-work>🐢 <b>Careful one: ${Math.min(t.right, AMCDAY.NEED)} of ${AMCDAY.NEED}.</b></div>`;
-  if (slow) return `<div class="fb hint" style="margin-top:6px" data-work>🐢 <b>Good, you took your time.</b> Read the steps below. You have ${Math.min(t.right, AMCDAY.NEED)} of ${AMCDAY.NEED} so far, and ${AMCDAY.CAP} careful tries finish the day too (${Math.min(t.tries, AMCDAY.CAP)} now).</div>`;
-  if (e.ok === true) return `<div class="fb hint" style="margin-top:6px" data-work>⚡ Right, but in under ${AMCDAY.SLOW} seconds, so it ${t.base ? "doesn't count" : `isn't one of your ${AMCDAY.NEED}`}. Use the extra time to check your answer.</div>`;
-  return `<div class="fb hint" style="margin-top:6px" data-work>⚡ <b>That was quick${got ? "" : " and not right"}.</b> ${n >= AMCDAY.RUN ? `That's ${AMCDAY.RUN} quick misses in a row, so the next one is on paper.` : `Take at least ${AMCDAY.SLOW} seconds. After ${AMCDAY.RUN} quick misses in a row, the next one is on paper.`}</div>`; }
+  const slow = AMCDAY.secs(e) >= AMCDAY.SLOW, got = AMCDAY.got(e), n = AMCDAY.run(P, today), M = t.mins ? minLine(t) : "";
+  if (t.mins && t.base && (slow || e.ok === true)) return M.replace("data-min", "data-work data-min"); // the 10 are in: only the minutes are left
+  if (!t.mins && t.base && t.add && slow) return `<div class="fb ${got ? "ok" : "hint"}" style="margin-top:6px" data-work>⏱️ <b>${madeMin(t)} of ${t.add} added minutes done.</b> ${t.full ? "" : `Every problem you take your time on counts now, right or wrong, up to 3 minutes each.`}</div>`;
+  if (slow && got) return `<div class="fb ok" style="margin-top:6px" data-work>🐢 <b>Careful one: ${Math.min(t.right, AMCDAY.NEED)} of ${AMCDAY.NEED}.</b></div>${M}`;
+  if (slow) return `<div class="fb hint" style="margin-top:6px" data-work>🐢 <b>Good, you took your time.</b> Read the steps below. You have ${Math.min(t.right, AMCDAY.NEED)} of ${AMCDAY.NEED} so far, and ${AMCDAY.CAP} careful tries ${t.mins ? "fill this part" : "finish the day"} too (${Math.min(t.tries, AMCDAY.CAP)} now).</div>${M}`;
+  if (e.ok === true) return `<div class="fb hint" style="margin-top:6px" data-work>⚡ Right, but in under ${AMCDAY.SLOW} seconds, so it ${t.base ? "doesn't count" : `isn't one of your ${AMCDAY.NEED}`}. Use the extra time to check your answer.</div>${M}`;
+  return `<div class="fb hint" style="margin-top:6px" data-work>⚡ <b>That was quick${got ? "" : " and not right"}.</b> ${n >= AMCDAY.RUN ? `That's ${AMCDAY.RUN} quick misses in a row, so the next one is on paper.` : `Take at least ${AMCDAY.SLOW} seconds. After ${AMCDAY.RUN} quick misses in a row, the next one is on paper.`}</div>${M}`; }
 const goApp = k => { try { if (window.parent !== window && window.parent.fhOpenApp) window.parent.fhOpenApp(k + "/", KID); } catch (e) {} };
 const firstHtml = left => `<div class="card" id="workFirst"><b>One thing at a time.</b> ${left.map(k => FIRST_APPS[k][0]).join(" and ")} ${left.length > 1 ? "come" : "comes"} before more AMC today.<div class="row">${left.map(k => `<button class="btn go" data-first="${k}">${FIRST_APPS[k][1]} →</button>`).join("")}</div></div>`;
 function wireWork(box = app) { box.querySelectorAll("[data-first]").forEach(b => b.onclick = () => goApp(b.dataset.first)); const w = box.querySelector("#workGo"); if (w) w.onclick = workStart; }
 const gymHas = id => !baHas(id) || Array.from({ length: 12 }).some(() => { const p = baNew(id, null, null, true); return p && !pausedKind(p.q); }); // is anything in this gym not paused? (looking marks nothing as met)
-function workStart() { const d = plDay(), i = d && d.topics.length ? lessonOf(d.topics[0]) : -1; return i >= 0 && gymHas(LES[i].id) && unlocked(i) && readOf(LES[i].id) >= 3 && !(CFG.scratch && SCR[LES[i].id] && !P.scratch[LES[i].id]) ? lesson(i, 4, "gym") : mixed(); }
+function workStart() { const t = workTally(); if (t.mins && t.base) return mixed(); /* ⏱️ the 10 are in: the rest of Eric's minutes come from all chapters, not 90 minutes of one */ const d = plDay(), i = d && d.topics.length ? lessonOf(d.topics[0]) : -1; return i >= 0 && gymHas(LES[i].id) && unlocked(i) && readOf(LES[i].id) >= 3 && !(CFG.scratch && SCR[LES[i].id] && !P.scratch[LES[i].id]) ? lesson(i, 4, "gym") : mixed(); }
 function workGate(box, topic, back) { // true = something else is shown in place of practice
   if (!workOn()) return false; const left = firstLeft();
   if (workDone()) { box.innerHTML = `<div class="card" id="workOver">${workOverHtml()}</div>`; return true; }
@@ -1770,9 +1778,9 @@ function workHtml(g) { // the card at the top of his AMC page: the day as a list
   const row = (ok, name, right = "") => `<div class="task ${ok ? "ok" : ""}"><span class="tk">${ok ? "✅" : "⬜"}</span><div class="tt"><b>${name}</b></div>${ok ? "" : right}</div>`;
   return `<div class="card goalcard" id="goalCard"><div class="row" style="align-items:center"><b>🐢 Today's AMC: finish the list, take your time</b><span class="spacer"></span><span class="sub">${over ? `✅ Done! ${g.prize} is open today.` : `${g.prize} opens when the list is done`}</span></div>
     ${row(amcDayDone(), plDay() ? "Contest set, topic, review and fixes" : "Contest set and fixes")}${known ? ["grammar", "reading"].map(k => row(!left.includes(k), FIRST_APPS[k][0], `<button class="btn sm go" data-first="${k}">Go →</button>`)).join("") : ""}
-    ${row(over || (t.base && t.add), t.base && t.right < AMCDAY.NEED ? `Careful practice: ${Math.min(t.tries, AMCDAY.CAP)} problems at a careful pace` : `${AMCDAY.NEED} careful practice problems: ${Math.min(t.right, AMCDAY.NEED)} so far`, left.length ? "" : `<button class="btn sm go" id="workGo">Go →</button>`)}
-    ${t.add ? row(over, `<span data-added>${ADD_LINE(t)}</span>${t.base && !over ? ` (${madeMin(t)} done)` : ""}`, t.base && !left.length ? `<button class="btn sm go" id="workGo">Go →</button>` : "") : ""}
-    <div class="sub" style="margin-top:6px">${over ? "Lessons, checkpoints and exams stay open if you want them." : t.add ? `${CARE_LINE} Added minutes count while you work on problems at that pace, right or wrong, up to 3 minutes each.` : CARE_LINE} About ${m} active minutes so far.</div></div>`; }
+    ${row(over || (t.base && (t.add || t.mins)), t.base && t.right < AMCDAY.NEED ? `Careful practice: ${Math.min(t.tries, AMCDAY.CAP)} problems at a careful pace` : `${AMCDAY.NEED} careful practice problems: ${Math.min(t.right, AMCDAY.NEED)} so far`, left.length ? "" : `<button class="btn sm go" id="workGo">Go →</button>`)}
+    ${t.mins ? `${row(over || t.qs >= t.mins * 60, `<span data-mins>${t.mins} qualified minutes: ${Math.min(qMin(t), t.mins)} so far</span>`, t.base && !left.length && amcDayDone() ? `<button class="btn sm go" id="workGo">Go →</button>` : "")}<div class="goalbar"><i style="width:${Math.min(100, Math.round(t.qs / t.mins / 0.6))}%"></i></div>${t.add || t.test ? `<div class="sub">${[t.add ? `${ADD_LINE(t)}.` : "", t.test ? `Today's practice test counts as ${t.test} of them.` : ""].filter(Boolean).join(" ")}</div>` : ""}` : t.add ? row(over, `<span data-added>${ADD_LINE(t)}</span>${t.base && !over ? ` (${madeMin(t)} done)` : ""}`, t.base && !left.length ? `<button class="btn sm go" id="workGo">Go →</button>` : "") : ""}
+    <div class="sub" style="margin-top:6px">${over ? "Lessons, checkpoints and exams stay open if you want them." : t.mins ? `${CARE_LINE} ${MIN_RULE}` : t.add ? `${CARE_LINE} Added minutes count while you work on problems at that pace, right or wrong, up to 3 minutes each.` : CARE_LINE}${t.mins ? "" : ` About ${m} active minutes so far.`}</div></div>`; }
 const HID = { ms: 0, at: document.hidden ? Date.now() : 0 }, hiddenMs = () => HID.ms + (HID.at ? Date.now() - HID.at : 0); // how long this page has been out of sight
 addEventListener("visibilitychange", () => { if (document.hidden) { if (!HID.at) HID.at = Date.now(); } else if (HID.at) { HID.ms += Date.now() - HID.at; HID.at = 0; } });
 const paperScale = () => window.__PWAIT != null ? window.__PWAIT : 1; // tests set 0
@@ -1806,13 +1814,13 @@ function paperStop(box, topic, back) {
     const w = $("#paWait"), inp = $("#paIn"), b = $("#paGo"), at = Date.now();
     timed(w, n ? 15000 : 45000, x => `✏️ Work on paper. The answer box opens in ${x} s`, () => { w.remove(); inp.disabled = b.disabled = false; inp.focus(); });
     const go = () => { if (b.disabled) return; if (AMCDAY.value(inp.value) == null) { $("#paMsg").textContent = "Type a number, like 12, 3.5 or 3/4."; inp.focus(); return; }
-      const ok = AMCDAY.same(inp.value, p.a); p.tries.push({ v: inp.value.trim().slice(0, 20), ok, s: Math.max(0, Math.round((Date.now() - at) / 1000) - SIGNS.off(at, Date.now())) }); /* s = seconds on the page */ if (ok) p.ok = true; save(); draw(); };
+      const ok = AMCDAY.same(inp.value, p.a), g = SIGNS.take(at, Date.now()); p.tries.push({ v: inp.value.trim().slice(0, 20), ok, s: Math.max(0, Math.round((Date.now() - at) / 1000) - ((g || {}).h || 0) - ((g || {}).w || 0)), ...(g ? { sg: g } : {}) }); /* s = seconds on the page */ if (ok) p.ok = true; save(); draw(); };
     b.onclick = go; inp.onkeydown = e => { if (e.key === "Enter") go(); }; };
   draw(); }
 function workParentHtml() { // 👨‍👩‍👦 practice day by day, and every paper stop
-  if (!AMCDAY.KIDS.includes(KID)) return ""; const days = [...new Set(P.events.filter(e => e.d >= AMCDAY.FROM && AMCDAY.MODES.includes(e.m)).map(e => e.d).concat(Object.keys(P.stops)))].filter(d => AMCDAY.on(KID, d)).sort().slice(-14).reverse();
-  return `<div class="q" style="font-size:18px">🐢 Careful practice</div><p class="sub">Since Dec 30: ${AMCDAY.NEED} careful problems a day after the set, the topic, grammar and reading. Careful is at least ${AMCDAY.SLOW} s before the first answer and right by the second try. ${AMCDAY.CAP} careful tries finish the day too. ${AMCDAY.RUN} quick misses in a row bring a paper problem; the hub can't see the paper, only the typed answer.</p>
-    ${days.length ? `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Careful</th><th align="left">Careful tries</th><th align="left">Right first try</th><th align="left">Quick answers</th><th align="left">Paper stops</th><th align="left">Finished</th></tr>${days.map(d => { const t = AMCDAY.tally(P, d), st = AMCDAY.stops(P, d); return `<tr><td>${d}</td><td>${t.right} of ${AMCDAY.NEED}</td><td>${t.tries}</td><td>${t.first} of ${t.n}</td><td>${t.quick}</td><td>${st.length ? `${st.filter(s => s.ok).length} of ${st.length} right` : "none"}</td><td>${AMCDAY.doneAt(P, d) ? new Date(AMCDAY.doneAt(P, d)).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "no"}</td></tr>`; }).join("")}</table>` : `<p class="sub">No practice under the new rule yet.</p>`}
+  if (!AMCDAY.KIDS.includes(KID)) return ""; const MN = d => AMCDAY.mins(KID, d), days = [...new Set(P.events.filter(e => e.d >= AMCDAY.FROM && AMCDAY.MODES.includes(e.m)).map(e => e.d).concat(Object.keys(P.stops)))].filter(d => AMCDAY.on(KID, d)).sort().slice(-14).reverse();
+  return `<div class="q" style="font-size:18px">🐢 Careful practice</div><p class="sub">Since Dec 30: ${AMCDAY.NEED} careful problems a day after the set, the topic, grammar and reading. Careful is at least ${AMCDAY.SLOW} s before the first answer and right by the second try. ${AMCDAY.CAP} careful tries finish the day too. ${AMCDAY.RUN} quick misses in a row bring a paper problem; the hub can't see the paper, only the typed answer.${AMCDAY.mins(KID, AMCDAY.TO) ? ` From ${AMCDAY.MINS_FROM} the day also needs ${AMCDAY.mins(KID, AMCDAY.TO)} qualified minutes: the page in front, his own work, up to 3 minutes a problem. Nothing for a problem where he left the page, copied, had a side panel open or answered in under ${AMCDAY.SLOW} s.` : ""}</p>
+    ${days.length ? `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Careful</th><th align="left">Careful tries</th><th align="left">Right first try</th><th align="left">Quick answers</th><th align="left">Paper stops</th>${days.some(MN) ? `<th align="left">Qualified minutes</th>` : ""}<th align="left">Finished</th></tr>${days.map(d => { const t = AMCDAY.tally(P, d, KID), st = AMCDAY.stops(P, d); return `<tr><td>${d}</td><td>${t.right} of ${AMCDAY.NEED}</td><td>${t.tries}</td><td>${t.first} of ${t.n}</td><td>${t.quick}</td><td>${st.length ? `${st.filter(s => s.ok).length} of ${st.length} right` : "none"}</td>${days.some(MN) ? `<td>${t.mins ? `${qMin(t)} of ${t.mins}` : "–"}</td>` : ""}<td>${AMCDAY.doneAt(P, d) ? new Date(AMCDAY.doneAt(P, d)).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "no"}</td></tr>`; }).join("")}</table>` : `<p class="sub">No practice under the new rule yet.</p>`}
     ${days.length && AMCDAY.stops(P, days[0]).length ? `<details><summary class="sub">${days[0]}: his paper problems</summary>${AMCDAY.stops(P, days[0]).flatMap(s => s.items || []).map(p => `<div class="sub" style="border-top:1px dashed #ccc;padding:6px 0">${esc(p.q)}<br>He typed: ${p.tries.map(x => `${esc(x.v)} ${x.ok ? "✓" : "✗"} (${x.s} s)`).join(", ") || "nothing yet"} · key: ${esc(p.a)}</div>`).join("")}</details>` : ""}`; }
 
 // ===================== ➕➖ Method lessons (Bobby 2026-12-25 "All 7", item 6: teach Eric sum-and-difference problems) =====================
