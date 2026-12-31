@@ -57,17 +57,20 @@
     for (const x of list) { if (x.slow) { if (right >= NEED || tries >= CAP) sum += x.stop ? x.s : Math.min(x.s, Math.max(0, (x.ts - Math.max(end, x.from)) / 1000)); tries++; if (x.ok) right++; } if (!x.stop) end = Math.max(end, x.ts); }
     return Math.round(sum); }
   const why = (sg, slow) => { sg = sg || {}; return (+sg.h || 0) + (+sg.w || 0) > 0 ? "left" : sg.c ? "copy" : sg.p ? "panel" : slow ? "" : "quick"; }; // why a problem gives no qualified time; "" = it does
+  const span = (u, a, b) => { for (let i = u.length - 1; i >= 0; i--) if (u[i][0] <= b && u[i][1] >= a) { a = Math.min(a, u[i][0]); b = Math.max(b, u[i][1]); u.splice(i, 1); } u.push([a, b]); }; // u stays a list of stretches that don't touch
   const BATCH = ["sprint", "daily", "weekly"]; // saved together when he hands in, so their times don't say when each problem was done
   function qual(P, d) { // his qualified time on day d: { secs, n = problems that count, out = problems that don't, left, copy, panel, quick = why not, last = the newest answer }
     const o = { secs: 0, n: 0, out: 0, left: 0, copy: 0, panel: 0, quick: 0, last: null }, l = [], day = (x, k) => x.doneAt && g.fhDay ? g.fhDay(x.doneAt) : k;
-    ((P && P.events) || []).forEach(e => { if (!e || e.d !== d || !("ok" in e) || e.rep || e.blank || e.m === "read" || e.m === "scratch") return; const s = (+e.total || +e.s || 0) + Math.min(READ, +e.g || 0);
-      l.push({ ts: +e.ts || 0, from: (+e.ts || 0) - s * 1000, s, no: e.left ? "left" : why(e.sg, secs(e) >= SLOW), free: BATCH.includes(e.m), e }); });
-    const fix = t => { if (!t || !(t.void || t.you != null)) return; const s = +t.s || 0; l.push({ ts: (+t.at || 0) + s * 1000, from: +t.at || 0, s, no: t.void === "copy" ? "copy" : t.void ? "left" : why(t.sg, s >= SLOW), free: !t.at }); }; // a new problem after a mistake
+    const sent = new Set(); // one answer of a set is one answer, also when two devices handed the set in
+    ((P && P.events) || []).forEach(e => { if (!e || e.d !== d || !("ok" in e) || e.blank || e.m === "read" || e.m === "scratch") return; const s = (+e.total || +e.s || 0) + Math.min(READ, +e.g || 0), b = BATCH.includes(e.m); if (b && e.q) { const k = [e.m, e.r || 1, e.q].join("|"); if (sent.has(k)) return; sent.add(k); }
+      l.push({ ts: +e.ts || 0, from: (+e.ts || 0) - s * 1000, s, no: e.rep ? "rep" : e.left ? "left" : why(e.sg, secs(e) >= SLOW), batch: b && e.m, e }); });
+    const fix = t => { if (!t || !(t.void || t.you != null)) return; const s = +t.s || 0; l.push({ ts: (+t.at || 0) + s * 1000, from: +t.at || 0, s, no: t.void === "copy" ? "copy" : t.void ? "left" : why(t.sg, s >= SLOW), at: !t.at }); }; // a new problem after a mistake
     const fixes = (st, k) => Object.values(st || {}).forEach(x => { if (x && day(x, k) === d) [].concat(x.miss || [], x.twin || []).forEach(fix); });
     [(P && P.sprint) || {}, (P && P.plan) || {}].forEach(m => Object.keys(m).forEach(k => fixes(m[k] && m[k].fix, k.slice(0, 10)))); ((P && P.fixLog) || []).forEach(f => f && fixes(f.store, f.d)); if (P && P.fixq && !P.fixq.done) fixes(P.fixq.store, P.fixq.d);
-    stops(P, d).forEach(s => { if (!s.skip) (s.items || []).forEach(x => { const t = x.tries || []; if (!t.length) return; const sum = t.reduce((n, y) => n + (+y.s || 0), 0), sg = t.reduce((m, y) => { Object.keys(y.sg || {}).forEach(k => { m[k] = (m[k] || 0) + y.sg[k]; }); return m; }, {}); l.push({ ts: (+x.t0 || 0) + sum * 1000, from: +x.t0 || 0, s: sum, no: why(sg, true), free: true }); }); });
-    let end = 0; l.sort((a, b) => a.ts - b.ts); // two devices at once count once
-    for (const x of l) { if (x.no) { o.out++; o[x.no]++; } else { x.got = Math.min(EACH, x.s, x.free ? EACH : Math.max(0, (x.ts - Math.max(end, x.from)) / 1000)); o.secs += x.got; o.n++; } if (!x.free) end = Math.max(end, x.ts); if (x.e) o.last = { no: x.no, got: Math.round(x.got || 0), e: x.e }; }
+    stops(P, d).forEach(s => { if (!s.skip) (s.items || []).forEach(x => { const t = x.tries || []; if (!t.length) return; const sum = t.reduce((n, y) => n + (+y.s || 0), 0), sg = t.reduce((m, y) => { Object.keys(y.sg || {}).forEach(k => { m[k] = (m[k] || 0) + y.sg[k]; }); return m; }, {}); l.push({ ts: (+x.t0 || 0) + sum * 1000, from: +x.t0 || 0, s: sum, no: why(sg, true), at: !x.t0 }); }); });
+    l.sort((a, b) => a.ts - b.ts); for (let i = l.length - 1, to = 0; i >= 0; i--) { const x = l[i]; if (!x.batch) { to = 0; continue; } if (!to || l[i + 1].batch !== x.batch || l[i + 1].hand - x.ts > 5000) to = x.ts; x.hand = x.ts; x.to = to; x.from = to - x.s * 1000; to = x.from; } // a set handed in at once: its problems lie one after the other before that moment
+    const used = []; // the stretches of the clock that already count: two devices at the same moment count once
+    for (const x of l) { const to = x.to || x.ts; if (x.no === "rep") ; else if (x.no) { o.out++; o[x.no]++; } else { let free = to - x.from; if (x.at) free = x.s * 1000; else { for (const [a, b] of used) free -= Math.max(0, Math.min(b, to) - Math.max(a, x.from)); span(used, x.from, to); } x.got = Math.max(0, Math.min(EACH, x.s, free / 1000)); o.secs += x.got; o.n++; } if (x.e) o.last = { no: x.no, got: Math.round(x.got || 0), e: x.e }; }
     o.secs = Math.round(o.secs); return o; }
   const doneAt = (P, d) => (((P && P.prac) || {})[d] || {}).doneAt || 0;
   // two copies of the save (two tabs or two devices): keep every stop, the further copy of each, and the first finish. a is kept as the same object, because its page may be using it.
@@ -83,5 +86,5 @@
     if (near(a, b)) return true; const dec = /\.(\d+)/.exec(String(x)), k = (dec ? dec[1].length : 0) + (pc ? 2 : 0); return /\//.test(String(y)) && !/\//.test(String(x)) && k >= 2 && near(a, +b.toFixed(k)); }; // 0.33 or 33% for 1/3
   const unit = c => { const m = /(π|°|%)\s*$/.exec(String(c)); return m ? m[1] : /^\s*\$/.test(String(c)) ? "$" : ""; };
   const typable = p => !!(p && p.q && p.c && p.c.length && p.c.every(x => value(x) != null) && new Set(p.c.map(unit)).size === 1 && !/^which\b|of the (five|choices)|answer choices/i.test(p.q)); // a problem that makes sense with no choices to look at
-  g.AMCDAY = { FROM, TO, KIDS, NEED, CAP, SLOW, RUN, MODES, LOST, ADD, MINS_FROM, on, mins, qual, back, dayOf, extra, answers, secs, got, quickMiss, stops, openStop, run, tally, doneAt, merge, value, same, unit, typable };
+  g.AMCDAY = { FROM, TO, KIDS, NEED, CAP, SLOW, RUN, MODES, LOST, ADD, MINS_FROM, MINS_FOR: kid => MINS[kid] || 0, on, mins, qual, back, dayOf, extra, answers, secs, got, quickMiss, stops, openStop, run, tally, doneAt, merge, value, same, unit, typable };
 })(typeof window !== "undefined" ? window : globalThis);
