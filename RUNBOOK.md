@@ -139,10 +139,22 @@ Bobby, Dec 29: "Eric really needs work on his physics, set 1 hour plan each day 
 - **Our numbers, not Bobby's (he gave the hour):** page in front only, 3 minutes at most for one answer; a wrong answer in under 20 s adds nothing, and from the fourth first-try miss in a row in under 40 s neither does that; 3 right in a row on the first try pass a step,
   2 misses in a row bring the step again with a new example, 2 more go one step back; an idea keeps the first place for 3 days at most. All in `shared/physday.js` and `hour.js`.
 - **22 ideas** of 4 steps, motion first, then forces, measuring and experiments, energy, waves. Every problem is made fresh; `P.hour.seen` keeps what he has had (worked examples too), so nothing comes twice. After a miss: a hint, then how to work that kind, never the answer.
-- **Fixing a mistake** closes it only with a right new problem of that kind while he stays on the page (under 3 s away, nothing copied, no reload). Otherwise it stays in `P.hour.due` and opens the next warm-up.
+- **Fixing a mistake** closes it only with a right new problem of that same kind, on the first try, on the page, nothing copied. Otherwise it stays in `P.hour.due` and opens the next warm-up. By kind since Dec 31, see below.
 - **Two copies:** `PHYDAY.merge` joins tabs, devices and old pages. The hour is also saved under its own key (`eric_physics_hour`), because a page opened before Dec 30 rewrites `eric_physics_progress` without it. The stopwatch is in `fh_physclock_eric` (not synced).
 - **Realm of Forces** waits for the hour after AMC and grammar (`PHYS_GATE` in `app.js`; take "quest" out to undo). No points, no balances, no database change. The answers are events with `m: "hour"`; second tries have `try: 2` and `got`, reading pages `rd: 1`.
 - Parents: At a glance has a 7-day table and today's line; the Physics app opened by a parent shows every idea and his explanations. A parent's preview plays on a copy that is thrown away.
+
+## Rules added after the Dec 30, 2026 audit (Bobby: "All four"; first day Dec 31; `tests/dec30.mjs`)
+
+- **Eric's physics, mistakes by kind.** A step can hold several kinds of problems. `P.hour.due` was kept by step, so a right answer of one kind closed a miss of another. Now the key is `idea.step.kind` ("disp.3.0", step from 0). A kind closes only when he gets that kind right
+  on the first try, on the page, with nothing copied. A step passes, but a kind he last got wrong there stays open. `reopen()` ran once over the Dec 30 answers and opened the 3 kinds that had closed too early. No answer, step or minute was changed.
+- **Eric's physics, qualified minutes** (`qual` in `shared/physday.js`, from `QUAL_FROM`). As in AMC: no minutes for a problem with 2 s or more off the page, a copy, a side panel, or a right or wrong answer in under 20 s; 3 minutes at most for a problem, both tries together.
+  Reading the idea and writing his explanation count on the same terms. He sees under every problem what it added, or why nothing. Dec 30 keeps its old count. In the events: `v: 2`, `kd` (kind), `sg` (h hidden, w other window, p panel, c copies).
+- **Ellis stays on Factors** (`HOLD_*` in `amc/index.html`) until 4 of his last 5 Factors problems are right on the first try with the page in front. A problem with a leave, a copy or a panel is passed over, neither right nor wrong. The five may run over two days. The next topic starts on his next training day,
+  and every held day moves the later topics back a day; what no longer fits before Jan 18 falls off the end. The hold also ends when no new Factors problems are left, or when a watched check shows Factors is there. Nothing on the page locks because of it.
+- **No pasting where a boy writes in his own words** (`shared/nopaste.js`): reading answers, physics explanations and notes, every "what will you do differently" note, the hub's journal questions, plans and wins. Typing, spelling fixes and Chinese input work; words he cut or copied from his own box may go back in.
+  Nothing he wrote is lost. Typed copying from another screen can't be seen.
+- **Not changed:** points, balances, held points, locks, tests, watched checks, the database.
 
 ## Double days (`tests/double.mjs`)
 - `TWICE` in `shared/day.js` lists the dates on which a boy has two rounds of work (Bobby, Dec 27 2026: "Double Ellis's work for today"). Only Ellis, only Dec 27, 2026. To add a day, add its date there and a second topic in `PL_ROUND2` (`amc/index.html`).
