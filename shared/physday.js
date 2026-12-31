@@ -33,12 +33,13 @@
   // why an entry of the log adds no time: "left" | "copy" | "panel" | "" (it does). The page notes what happened as sg, like AMC: h, w = seconds away (trips of 2 s or more), c = copies, p = seconds beside a side panel
   const why = e => { const g = e.sg || {}; return (+g.h || 0) + (+g.w || 0) > 0 || (!e.v && (+e.secs || 0) - secs(e) >= OLD_AWAY) ? "left" : e.cp || g.c ? "copy" : g.p ? "panel" : ""; };
   function qual(list) { // { secs, n = problems that count, left, copy, panel, quick = problems that don't, last = the newest answer: { no, got } }
-    const o = { secs: 0, n: 0, left: 0, copy: 0, panel: 0, quick: 0, last: null }; let end = 0, run = 0, cur = null; // cur = the problem he is on: q, why it adds nothing, seconds it gave so far
+    const o = { secs: 0, n: 0, left: 0, copy: 0, panel: 0, quick: 0, last: null }; let run = 0, cur = null; const used = []; // used = the stretches of the clock that already count: two devices at the same moment count once, and a second device can never take minutes away. cur = the problem he is on: q, why it adds nothing, seconds it gave so far
     for (const e of list.slice().sort((a, b) => a.ts - b.ts)) {
-      const from = e.ts - (+e.secs || 0) * 1000, free = Math.max(0, (e.ts - Math.max(end, from)) / 1000), first = "ok" in e; let no = why(e), got = 0; end = Math.max(end, e.ts);
+      const from = e.ts - (+e.secs || 0) * 1000, first = "ok" in e; let no = why(e), got = 0;
       if (first) { const slowRun = rushed(e, run); run = e.ok !== true && own(e) < ROW_S ? run + 1 : 0; if (!no && own(e) < SLOW) no = "quick"; if (no) o[no]++; else if (slowRun) no = "row"; else o.n++; cur = { q: e.q, no, got: 0 }; }
       else if (e.try === 2) { const same = cur && cur.q === e.q; if (same && cur.no) no = cur.no; else if (no) { if (same) { cur.no = no; o.n--; o[no]++; } } else if (quick(e)) no = "fast"; }
-      if (!no) { got = Math.min(CAP - (cur && cur.q === e.q && answer(e) ? cur.got : 0), secs(e), free); got = Math.max(0, got); o.secs += got; if (cur && answer(e)) cur.got += got; }
+      if (!no) { const free = (e.ts - from - used.reduce((n, [a, b]) => n + Math.max(0, Math.min(b, e.ts) - Math.max(a, from)), 0)) / 1000; let a = from, b = e.ts; for (let i = used.length - 1; i >= 0; i--) if (used[i][0] <= b && used[i][1] >= a) { a = Math.min(a, used[i][0]); b = Math.max(b, used[i][1]); used.splice(i, 1); } used.push([a, b]);
+        got = Math.min(CAP - (cur && cur.q === e.q && answer(e) ? cur.got : 0), secs(e), free); got = Math.max(0, got); o.secs += got; if (cur && answer(e)) cur.got += got; }
       if (answer(e)) o.last = { no, got: Math.round(got) }; }
     o.secs = Math.round(o.secs); return o; }
   const day = (P, d) => (((P && P.hour) || {}).days || {})[d] || null;
