@@ -179,12 +179,13 @@ button{font:inherit;cursor:pointer}
 <script src="gym2.js?v=20261225a7"></script>
 <script src="gym3.js?v=20261224r2a"></script>
 <script src="gym4.js?v=20261227hd1"></script>
-<script src="gym5.js?v=20261228ba2"></script>
+<script src="gym5.js?v=20261231af1"></script>
 <script src="../shared/adapt.js?v=20261229sl1"></script>
 <script src="visuals.js?v=20261120b"></script>
 <script src="realtests.js?v=20261120b"></script>
 <script src="../mock/data.js?v=20261228st1"></script>
 <script src="../shared/fixit.js?v=20261230st1"></script>
+<script src="../shared/nopaste.js?v=20261231af1"></script>
 <script>
 (() => {
 const KID = ((new URLSearchParams(location.search).get("k")) || "eric").toLowerCase().replace(/[^a-z]/g, "") || "eric";
@@ -297,6 +298,7 @@ addEventListener("visibilitychange", () => { if (document.visibilityState === "h
 const levelOf = (p, mode) => p.level || (p.lvl === "challenge" ? "hard" : mode === "gym" || p.gen ? "medium" : "easy");
 const VIS = window.AMC_VIS || { main: {}, moves: {} }, GYM = window.AMC_GYM, REAL = window.AMC_REAL || {};
 const PARENT = new URLSearchParams(location.search).get("p") === "1";
+if (window.NOPASTE) NOPASTE.on(".fixnote,#cpWhy", { kid: KID, parent: PARENT }); // ✍️ what he writes in his own words is typed (Bobby 2026-12-30, "All four")
 // 🎯 Coach tuning (2026-11-21): the hub's nightly learning model sets each chapter's difficulty (1 easy · 2 medium · 3 hard)
 // and status. The hub hands it over in localStorage (fh_tune_<kid>_amc); it isn't synced back. Missing = old behaviour.
 const TUNE = (() => { try { return JSON.parse(localStorage.getItem(`fh_tune_${new URLSearchParams(location.search).get("k") || ""}_amc`) || "{}") || {}; } catch (e) { return {}; } })();
@@ -1509,6 +1511,29 @@ const BA_DAYS = {
     "2027-01-05": ["ratios"], "2027-01-06": ["equations"], "2027-01-07": ["triangles"], "2027-01-08": ["triangles"], "2027-01-09": ["parity"], "2027-01-10": ["parity"],
     "2027-01-12": ["volumes"], "2027-01-13": ["volumes"], "2027-01-14": ["sequences"], "2027-01-15": ["stats"], "2027-01-16": ["probability"], "2027-01-17": ["polygons"], "2027-01-19": ["@w0"], "2027-01-20": ["@w1"], "2027-01-21": ["@mix"] } };
 P.base = P.base || {};
+// 🧱 Ellis stays on Factors until 4 of 5 are right with the page in front (Bobby 2026-12-30, "All four"; that day 5 of 5 with the page hidden during 4 of them, then 1 of 4 with it in front).
+// From HOLD_FROM on, "topic of the day" is Factors every day until, in his Factors problems of the topic of the day, 4 of 5 in a row are right. Only problems done on the page count for it:
+// one he left (2 s or more), copied or closed is passed over, right or wrong. Counting starts on the next training day, and every later topic moves back by the days Factors took;
+// what no longer fits before Jan 18 falls off the end (first the topics he is stronger in). Jan 19 to 22 stay as they were. It also ends when a watched check shows Factors (BA.open),
+// and when a Factors day had to borrow problems from another topic, because no new Factors problem was left: so he can never be stuck.
+// Worked out from the saved days (P.plan), so two devices agree. To switch it off: HOLD_FROM = "".
+const HOLD_FROM = KID === "ellis" ? "2026-12-31" : "", HOLD_ID = "factors", HOLD_OF = 5, HOLD_NEED = 4;
+const holdOn = p => !((p.sg || {}).h || (p.sg || {}).w || (p.sg || {}).c) && !(p.t0 && p.at && p.at - p.t0 - (p.view || 0) >= 3000); // done with the page in front: nothing noticed, and no gap between the clock and his time on it (the page was closed)
+function holdDay(d, win) { // goes through one saved day; win = the last on-page answers so far (1 right, 0 not). True = Factors is done with that day
+  const s = P.plan[d], l = s && s.lad && s.base && (s.topics || [])[0] === HOLD_ID ? s.lad.items || [] : []; let end = false;
+  for (const p of l) { if (p.topic !== HOLD_ID) { end = true; continue; } if (p.you == null || !holdOn(p)) continue; win.push(p.you === p.a ? 1 : 0); if (win.length > HOLD_OF) win.shift(); if (win.length === HOLD_OF && win.filter(Boolean).length >= HOLD_NEED) end = true; }
+  return end; }
+function holdDays(days) { // the schedule with the hold in it, from what he has done. Days still to come are shown as if he gets there on the next training day
+  if (!HOLD_FROM || today < HOLD_FROM || !P.plan) return days; const slots = Object.keys(days).filter(d => d >= HOLD_FROM && days[d][0][0] !== "@").sort(), next = slots.slice(1).map(d => days[d]), out = { ...days }, win = []; let held = true, n = 0;
+  for (const d of slots) { const s = P.plan[d], did = s && s.lad && (s.lad.items || []).length ? (s.topics || [])[0] : "";
+    if (held && ((did && did !== HOLD_ID) || (d === today && !did && BA.open.includes(HOLD_ID)))) held = false; // he has already gone on
+    if (!held) { out[d] = next[n++] || days[d]; continue; }
+    out[d] = [HOLD_ID]; if (holdDay(d, win) || d >= today) held = false; }
+  return out; }
+function holdNow() { // for his page: null when he isn't held today, else { win, done }
+  if (!HOLD_FROM || today < HOLD_FROM || (P.plan[today] ? (P.plan[today].topics || [])[0] : (plDay() || { topics: [] }).topics[0]) !== HOLD_ID || BA.open.includes(HOLD_ID) || today > "2027-01-17") return null;
+  const win = []; let done = false; Object.keys(P.plan).filter(d => d >= HOLD_FROM && d <= today && !d.includes("#")).sort().forEach(d => { if (holdDay(d, win)) done = true; }); return { win, done }; }
+const holdHtml = () => { const h = holdNow(); if (!h) return ""; const r = h.win.filter(Boolean).length; return `<p class="sub" data-hold>🧱 ${h.done ? "Factors is solid: 4 of 5 right with this page in front. A new topic comes on your next training day." : `Factors stays your topic until ${HOLD_NEED} of ${HOLD_OF} in a row are right with this page in front.${h.win.length ? ` Your last ${h.win.length === 1 ? "one" : h.win.length}: ${h.win.map(x => x ? "✓" : "✗").join(" ")} (${r} right).` : ""} A problem you leave, close or copy is passed over.`}</p>`; };
 // 🧱 Ellis starts Factors again from step 1 on Dec 30 (the page had taken him down to 1 on Dec 29, but at most one saved step a day goes back, so 2 was saved). Once:
 // "at" is that morning at 5 AM, so whatever he does after it, on either device, is newer and stays.
 const BA_AGAIN = ({ ellis: { factors: Date.parse("2026-12-30T13:00:00Z") } })[KID] || {};
@@ -1519,7 +1544,7 @@ function baTid(tid) { return !!(B5 && B5.BY[tid]); }
 function baHas(id) { return !!B5 && B5.TOPICS.includes(id) && !BA.open.includes(id); }
 function baStep(id) { return Math.max(1, Math.min(5, (P.base[id] || {}).st || BA.start[id] || 1)); }
 function baSet(id, st, top) { const o = P.base[id] || {}; P.base[id] = { ...o, st: Math.max(1, Math.min(5, st)), ...(o.last ? { last: [] } : {}), at: Date.now(), ...(top ? { top: today } : {}) }; }
-function baPlanDays() { const old = PL_TOPICS_BY[KID] || {}, days = {}; Object.keys(old).filter(d => d < BA_FROM).forEach(d => { days[d] = old[d]; }); return Object.assign(days, BA_DAYS[KID] || {}); }
+function baPlanDays() { const old = PL_TOPICS_BY[KID] || {}, days = {}; Object.keys(old).filter(d => d < BA_FROM).forEach(d => { days[d] = old[d]; }); return holdDays(Object.assign(days, BA_DAYS[KID] || {})); }
 function baStepBadge(id) { return baOn() && baHas(id) ? `<span class="wk" style="background:#7c4dff;right:auto;left:10px">🧱 Step ${baStep(id)} of 5</span>` : ""; }
 const baQuiet = p => baOn() && !BA.open.includes(p.topic || (p.from && p.from.id)); // easy basics must not raise the old gym level (checkpoints use it)
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
@@ -1692,12 +1717,12 @@ function plRun(s, part, head) {
     app.innerHTML = `${head}${msg ? `<div class="fb ${msg.startsWith("✓") || msg.startsWith("⬆") ? "ok" : "hint"}">${esc(msg)}</div>` : ""}
       <div class="card"><div class="sub">${part === "lad" ? `Topic of the day · problem ${cur + 1} of ${n} · ${s.base ? `step ${p.lv} of 5` : `level ${p.lv}`}${st.streak ? ` · ${st.streak} in a row` : ""}` : `Review · problem ${cur + 1} of ${n} · ${esc(topicName(p.topic))}`}</div>
         <p class="q" style="margin-top:10px;white-space:pre-line">${esc(p.q)}</p>
-        ${open ? "" : `<div class="fb hint" id="plWait">✏️ Work it out on paper. The choices open in <b>${Math.ceil((wait - p.view) / 1000)}</b> s</div>`}
+        ${part === "lad" ? holdHtml() : ""}${open ? "" : `<div class="fb hint" id="plWait">✏️ Work it out on paper. The choices open in <b>${Math.ceil((wait - p.view) / 1000)}</b> s</div>`}
         <div class="ch">${p.c.map((c, j) => `<button data-j="${j}" ${open ? "" : "disabled"}><span class="L">${LET[j]}</span><span>${esc(c)}</span></button>`).join("")}</div></div>`;
     app.querySelectorAll("[data-j]").forEach(b => b.onclick = () => {
-      if (p.view < wait || p.you != null) return; p.you = +b.dataset.j; plAt = 0; p.at = Date.now(); const ok = p.you === p.a;
+      if (p.view < wait || p.you != null) return; p.you = +b.dataset.j; plAt = 0; p.at = Date.now(); const ok = p.you === p.a; if (s.base && !PARENT) { const g = SIGNS.take(p.t0, p.at); if (g) p.sg = g; }
       track({ ts: Date.now(), d: today, m: "plan", ...rTag(), t: p.topic, lv: p.lv, s: Math.round(p.view / 1000), total: Math.round(p.view / 1000), ok, tr: 1, h: 0, q: qKey(p.q), ...(s.base ? { k: p.tid, t0: p.t0 } : {}) });
-      if (part === "lad" && s.base) baClimb(s, p, ok);
+      if (part === "lad" && s.base) { baClimb(s, p, ok); if (HOLD_FROM && today >= HOLD_FROM && p.topic === HOLD_ID && !holdOn(p) && holdNow()) st.msg += " You left this page or copied something during that one, so it doesn't count toward moving on."; }
       else if (part === "lad" && baSlow() && baOn()) { const r = last5(st.last, ok), up = r.up && st.lv < 5, down = r.down && st.lv > 3; st.streak = ok ? st.streak + 1 : 0; st.last = r.w; st.msg = ok ? "✓ Right." : "✗ Not this time. It goes on your fix list for later."; // contest levels 3 to 5
         if (up || down) { st.lv += up ? 1 : -1; st.top = Math.max(st.top, st.lv); st.last = []; st.streak = 0; st.msg = up ? (ok ? `⬆️ 4 right out of 5! Up to level ${st.lv}.` : `✗ Not that one: it goes on your fix list. But 4 of your last 5 were right, so up to level ${st.lv}.`) : `✗ Not this time. It goes on your fix list. Let's make level ${st.lv} solid first.`; } }
       else if (part === "lad") { if (ok) { st.streak++; if (st.streak >= 3 && st.lv < 5) { st.lv++; st.streak = 0; st.top = Math.max(st.top, st.lv); st.msg = `⬆️ 3 in a row! Up to level ${st.lv}.`; } else st.msg = "✓ Right."; } else { st.streak = 0; st.msg = "✗ Not this time. It goes on your fix list for later."; } }
@@ -1727,7 +1752,7 @@ function planParentHtml() {
   const rows = days.map(d => { const s = P.plan[d], L = s.lad || { items: [] }, R = s.rev || { items: [] }, fx = plFixItems(s), fv = Object.values(s.fix || {});
     const avg = a => a.length ? Math.round(a.reduce((x, p) => x + (p.view || 0), 0) / a.length / 1000) + " s" : "—";
     return `<tr><td>${dLabel(d)}</td><td>${s.kind === "trip" ? "trip day" : s.kind === "mix" ? "mixed" : s.topics.map(t => esc(topicName(t))).join(" + ")}</td><td>${L.items.length ? `${L.items.filter(p => p.you === p.a).length}/${L.items.length} · top ${s.base ? "step " : "L"}${L.top} · ${avg(L.items)}` : "—"}</td><td>${R.items.length ? `${R.items.filter(p => p.you === p.a).length}/${R.items.length}` : "—"}</td><td>${fx.length ? `${fv.filter(f => f.done).length}/${fx.length} done, ${fv.filter(f => f.found).length} found${ctTwins(s).length ? `; same idea on a new problem ${ctTwins(s).filter(t => t.ok).length}/${ctTwins(s).length}` : ""}${ctVoidTxt(s)}${ctOpen(s) ? `; ${ctOpen(s)} left open that day` : ""}` : s.revDone ? "none needed" : ""}</td></tr>`; }).join("");
-  return `<p class="sub">Next: ${next || "contest day"}. Test days (Jan 4, 11, 18) have no plan; Jan 22 is the contest set only.</p>${rows ? `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Topic</th><th align="left">Climb (right · top level · avg time)</th><th align="left">Review</th><th align="left">Fixes</th></tr>${rows}</table>` : `<p class="sub">No plan days yet. The first is Dec 24.</p>`}`;
+  const H = holdNow(); return `${H ? `<p class="sub" data-hold>🧱 Factors ${H.done ? `is done: ${HOLD_NEED} of ${HOLD_OF} in a row right with the page in front. The next topic comes on his next training day.` : `stays his topic until ${HOLD_NEED} of ${HOLD_OF} in a row are right with the page in front.${H.win.length ? ` His last on the page: ${H.win.map(x => x ? "✓" : "✗").join(" ")}.` : ""}`}</p>` : ""}<p class="sub">Next: ${next || "contest day"}. Test days (Jan 4, 11, 18) have no plan; Jan 22 is the contest set only.</p>${rows ? `<table style="width:100%;font-size:15px;border-collapse:collapse"><tr><th align="left">Day</th><th align="left">Topic</th><th align="left">Climb (right · top level · avg time)</th><th align="left">Review</th><th align="left">Fixes</th></tr>${rows}</table>` : `<p class="sub">No plan days yet. The first is Dec 24.</p>`}`;
 }
 
 // ===================== 🐢 Careful work instead of minutes (Bobby 2026-12-29 "Build all three"; the rules and their numbers are in shared/amcday.js) =====================

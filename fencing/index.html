@@ -854,7 +854,9 @@ body.duelfocus main{padding-top:6px}
 
 <script src="../shared/day.js?v=20261229ck1"></script>
 <script src="../shared/amcday.js?v=20261231q2"></script>
+<script src="../shared/nopaste.js?v=20261231af1"></script>
 <script src="qmore.js?v=20261121ad4"></script>
+<script>if (window.NOPASTE) NOPASTE.on("#j1,#j2,#j3,#j4,#p1,#p2,#p3,#bvWord,#bvGood,#bvFix,#thMine,#thSaw,#thWorked", { parent: new URLSearchParams(location.search).get("p") === "1" });</script>
 <script>
 // ---------- storage ----------
 const store={get(k,d){try{const v=localStorage.getItem('ellis_'+k);return v?JSON.parse(v):d}catch(e){return d}},

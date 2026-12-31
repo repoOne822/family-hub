@@ -141,5 +141,6 @@ function render() {
   qScreen(); if (!ticker) go();
 }
 window.addEventListener("pagehide", save);
+if (window.NOPASTE) NOPASTE.on(".fixnote", { kid: KID, parent: PARENT, zh }); // ✍️ typed, not pasted (Bobby 2026-12-30)
 render();
 })();

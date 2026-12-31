@@ -62,6 +62,8 @@ jobs:
         run: node tests/hour.mjs
       - name: Dec 29 audit (a new problem counts only if he stays on the page, Ellis's Factors days)
         run: node tests/stay.mjs
+      - name: Dec 30 audit (mistakes by kind, qualified physics minutes, Ellis stays on Factors, no pasting)
+        run: node tests/dec30.mjs
       - name: Jonah's story star and streak
         run: node tests/story.mjs
       - name: Honest grading (reading answers fit the question, journal thinking is real)

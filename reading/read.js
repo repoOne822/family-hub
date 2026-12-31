@@ -221,6 +221,7 @@ function parent() {
       ${days.length ? days.map(([k, v]) => { const p = byId[v.id] || { title: v.id, questions: [] };
         return `<tr><td>${k.replace("#2", " · 2")}</td><td>${(tById[v.type] || {}).icon || ""} ${esc(p.title)}${v.stage === "done" ? "" : ` (${L("not finished", "没做完")})`}</td><td>${v.stage === "done" ? `${v.first}/${p.questions.length}` : "—"}</td><td>${Math.round((v.secs || 0) / 60)}</td>${LITTLE ? "" : `<td>${v.write ? `<div class="wrote">${esc(v.write)}</div>${v.wok === false ? `<small>🎯 ${L("didn't fully answer the question, no +5", "没有完整回答问题，没有 +5")}</small> ` : ""}${v.wmist ? `<small>${v.wmist} ${L("flagged", "处标记")}</small>` : v.strong ? "⭐" : ""}` : "—"}</td>`}</tr>`; }).join("") : `<tr><td colspan="5">${L("No reading yet.", "还没有阅读记录。")}</td></tr>`}</table></div>`;
 }
+if (window.NOPASTE) NOPASTE.on("#w", { kid: KID, parent: PARENT, zh }); // ✍️ his answer is typed (Bobby 2026-12-30, "All four"). The typing record counts the tries that were stopped
 window.__readAudit = { D: () => D(), finish: () => finish() }; // tests/audit.mjs
 home();
 })();

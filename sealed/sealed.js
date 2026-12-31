@@ -125,6 +125,7 @@ function render() {
   if (S.state === "fix") return fixScreen();
   doneKid();
 }
+if (window.NOPASTE) NOPASTE.on(".fixnote", { kid: KID, zh }); // ✍️ typed, not pasted (Bobby 2026-12-30)
 document.addEventListener("visibilitychange", () => { if (S && S.state === "run" && !S.parent) { awayCheck(); if (document.hidden) save(true); } });
 window.addEventListener("pagehide", () => { if (S && S.state === "run" && !S.parent) save(true); });
 app.innerHTML = `${head(title())}<div class="card"><p>${L("Loading…", "加载中…")}</p></div>`; load();

@@ -2730,7 +2730,7 @@ function physWeek(k, L) { // for parents: each day done or not, minutes, first t
   const rows = [...Array(7)].map((_, i) => daysAgo(i)).filter(x => PHYDAY.on(k.id, x)).map(x => { const t = PHYDAY.tally(P, x), hub = Math.round((S.app_time || []).filter(r => r.kid === k.id && r.date === x && r.app === "physics").reduce((a, r) => a + (+r.secs || 0), 0) / 60);
     return `<tr><td>${x === d ? L("Today", "今天") : glDate(x, { month: "short", day: "numeric" })}</td><td>${t.done ? L("Done", "完成") : t.started ? L("Not finished", "没做完") : x === d ? L("Not yet", "还没做") : L("Not started", "没开始")}</td><td>${Math.floor(t.secs / 60)}</td><td>${hub}</td><td>${t.n ? L(`${t.first} of ${t.n}`, `${t.first} / ${t.n}`) : "–"}</td><td>${esc(t.title || "–")}</td></tr>`; });
   return `<section data-phys><h4>${L("Physics hour", "物理一小时")}<span>${L(`goal ${PHYDAY.MIN} minutes a day`, `每天 ${PHYDAY.MIN} 分钟`)}</span></h4><div style="overflow-x:auto"><table class="gltab"><tr>${[L("Day", "日期"), L("Status", "状态"), L("Hour", "这一小时"), L("All physics", "全部物理"), L("Right first try", "一次答对"), L("Topic", "内容")].map(x => `<th>${x}</th>`).join("")}</tr>${rows.join("")}</table></div>
-    <p class="glnote">${L(`Hour is time that counts: the page in front, up to 3 minutes for each problem, nothing for a wrong answer in under ${PHYDAY.SLOW} seconds. Open his Physics app to see his own explanations and how far he is in each idea.`, `“这一小时”只算有效时间：页面在前面，每题最多 3 分钟；${PHYDAY.SLOW} 秒内答错不算。打开他的物理 App，可以看他自己的讲解和每个想法的进度。`)}</p></section>`; }
+    <p class="glnote">${L(`Hour is time that counts. From Dec 31 a problem counts, right or wrong, up to 3 minutes, only when he stays on the page all through it, copies nothing, has no side panel open and takes at least ${PHYDAY.SLOW} seconds before he answers, as in AMC. ${(o => o && o.left + o.copy + o.panel + o.quick ? `Today these problems added nothing: left the page ${o.left}, copied ${o.copy}, side panel ${o.panel}, under ${PHYDAY.SLOW} seconds ${o.quick}. ` : "")(PHYDAY.tally(P, d).out)}Open his Physics app to see his own explanations and how far he is in each idea.`, `“这一小时”只算有效时间。从 12 月 31 日起，和 AMC 一样：做一道题时一直留在页面上、没有复制、没有打开侧边栏、至少想了 ${PHYDAY.SLOW} 秒才算，对错都算，每题最多 3 分钟。${(o => o && o.left + o.copy + o.panel + o.quick ? `今天没算进去的题：离开页面 ${o.left}，复制 ${o.copy}，侧边栏 ${o.panel}，不到 ${PHYDAY.SLOW} 秒 ${o.quick}。` : "")(PHYDAY.tally(P, d).out)}打开他的物理 App，可以看他自己的讲解和每个想法的进度。`)}</p></section>`; }
 let appOpening = false, appKid = null; // 👥 the boy whose app is open
 async function openApp(url, kid) {
   const cfg = APPS[url]; if (!cfg) return;
@@ -2797,7 +2797,7 @@ async function openApp0(cfg, url, kid) {
   window.addEventListener("storage", onStore);
   window.fhSaveNow = async () => { clearTimeout(timer); await push(); }; // 🏁 a checkpoint is paid only from a saved pass, so save first
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261231q2${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${cfg.sealed && sealedPick ? "&t=" + encodeURIComponent(sealedPick) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261231af1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${cfg.sealed && sealedPick ? "&t=" + encodeURIComponent(sealedPick) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
@@ -3365,6 +3365,9 @@ document.addEventListener("click", e => { const a = e.target.closest("[data-app]
 
 /* ---- parent preview: see a boy's page exactly as he does; nothing saves ---- */
 let preview = null;
+// ✍️ No pasting where Eric and Ellis write in their own words (Bobby 2026-12-30, "All four"; shared/nopaste.js): the journal's questions and plan, wins, and "how will I know it's done well".
+// The journal itself has had its own rule since November (#jIn, noPaste).
+if (window.NOPASTE) NOPASTE.on("#jR0,#jR1,#jR2,[id^=gjP],#winIn,#dwNext,#dwTask,.dwc", { off: () => !isKid() || !!preview || !NOPASTE.KIDS.includes(((S.kids || [])[0] || {}).id), zh: () => lang === "zh" });
 function openPreview(kidId) {
   const full = preview ? preview.full : { kids: S.kids, entries: S.entries, goals: S.goals, metrics: S.metrics, readings: S.readings, docs: S.docs, journal: S.journal, subjects: S.subjects, checkins: S.checkins, moods: S.moods, point_ledger: S.point_ledger, rewards: S.rewards, redemptions: S.redemptions, weekly_exams: S.weekly_exams, allowance_payouts: S.allowance_payouts };
   const f = a => (a || []).filter(x => x.kid === kidId);

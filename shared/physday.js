@@ -4,12 +4,19 @@
 // The hour is Bobby's number. The rest is ours:
 //   counted  = time with the page in front, up to 3 minutes for each answer or page he reads (the hub's own clock uses the same 3 minutes, so app_time is never lower for the same work)
 //   quick    = a wrong answer in under 20 s. It counts nothing, so guessing can't fill the hour. Right or wrong, careful work counts, so he can't get stuck.
+//   a mistake is kept by KIND of problem (due["disp.3.0"] = idea, step, kind) and stays open until he gets that same kind right (Bobby 2026-12-30, "All four"). Until Dec 30 it was kept by step.
 //   done     = every part finished AND 60 counted minutes. A day he doesn't finish stays as it is; nothing is carried to the next day except the ideas he still misses.
+// ⏱️ From QUAL_FROM on only QUALIFIED minutes count, as in his AMC (Bobby 2026-12-30, "All four": "Count only qualified minutes, as in AMC"; shared/amcday.js has the AMC rule):
+//   a problem adds its time, right or wrong, up to 3 minutes for both tries together, when he had the page in front all through it, copied nothing, had no side panel open
+//   and took at least 20 s before his first answer. Otherwise that problem adds nothing; minutes he already has stay.
+//   Unlike AMC, the parts of the hour that are reading or writing (the idea, worked examples, what went wrong, his own explanation) count too, on the same terms, because they are
+//   part of Bobby's hour. Days before QUAL_FROM keep the minutes they had.
 // Everything is worked out from the answer log (events with m "hour"), so two devices can't disagree. No points read or pay any of this.
 // To change a number, change it in the next lines.
 (function (g) {
   const FROM = "2026-12-30", KIDS = ["eric"], MIN = 60, NEED = MIN * 60, CAP = 180, SLOW = 20, OPEN = 10, WARM = 5, CLIMB_TO = 40 * 60, FIXMAX = 5, ROW = 4, ROW_S = 40; // seconds, except MIN (minutes), WARM and FIXMAX (problems)
   const PARTS = ["warm", "learn", "climb", "fix", "say", "last"];
+  const QUAL_FROM = "2026-12-31", OLD_AWAY = 3; // OLD_AWAY: seconds off the page in an answer from a page opened before this rule (it has no v and no signs)
   const on = (kid, d) => KIDS.includes(kid) && d >= FROM;
   const log = (P, d) => ((P && P.events) || []).filter(e => e && e.m === "hour" && e.d === d);
   const secs = e => Math.max(0, +(e.vs != null ? e.vs : e.secs) || 0); // vs = seconds with the page in front, saved when he left it for part of the time
@@ -23,11 +30,23 @@
     let sum = 0, end = 0, run = 0;
     for (const e of list.slice().sort((a, b) => a.ts - b.ts)) { const from = e.ts - (+e.secs || 0) * 1000, free = Math.max(0, (e.ts - Math.max(end, from)) / 1000), no = quick(e) || rushed(e, run); if ("ok" in e) run = e.ok !== true && own(e) < ROW_S ? run + 1 : 0; if (!no) sum += Math.min(CAP, secs(e), free); end = Math.max(end, e.ts); }
     return Math.round(sum); }
+  // why an entry of the log adds no time: "left" | "copy" | "panel" | "" (it does). The page notes what happened as sg, like AMC: h, w = seconds away (trips of 2 s or more), c = copies, p = seconds beside a side panel
+  const why = e => { const g = e.sg || {}; return (+g.h || 0) + (+g.w || 0) > 0 || (!e.v && (+e.secs || 0) - secs(e) >= OLD_AWAY) ? "left" : e.cp || g.c ? "copy" : g.p ? "panel" : ""; };
+  function qual(list) { // { secs, n = problems that count, left, copy, panel, quick = problems that don't, last = the newest answer: { no, got } }
+    const o = { secs: 0, n: 0, left: 0, copy: 0, panel: 0, quick: 0, last: null }; let end = 0, run = 0, cur = null; // cur = the problem he is on: q, why it adds nothing, seconds it gave so far
+    for (const e of list.slice().sort((a, b) => a.ts - b.ts)) {
+      const from = e.ts - (+e.secs || 0) * 1000, free = Math.max(0, (e.ts - Math.max(end, from)) / 1000), first = "ok" in e; let no = why(e), got = 0; end = Math.max(end, e.ts);
+      if (first) { const slowRun = rushed(e, run); run = e.ok !== true && own(e) < ROW_S ? run + 1 : 0; if (!no && own(e) < SLOW) no = "quick"; if (no) o[no]++; else if (slowRun) no = "row"; else o.n++; cur = { q: e.q, no, got: 0 }; }
+      else if (e.try === 2) { const same = cur && cur.q === e.q; if (same && cur.no) no = cur.no; else if (no) { if (same) { cur.no = no; o.n--; o[no]++; } } else if (quick(e)) no = "fast"; }
+      if (!no) { got = Math.min(CAP - (cur && cur.q === e.q && answer(e) ? cur.got : 0), secs(e), free); got = Math.max(0, got); o.secs += got; if (cur && answer(e)) cur.got += got; }
+      if (answer(e)) o.last = { no, got: Math.round(got) }; }
+    o.secs = Math.round(o.secs); return o; }
   const day = (P, d) => (((P && P.hour) || {}).days || {})[d] || null;
   function tally(P, d) {
     const l = log(P, d), a = l.filter(e => "ok" in e), D = day(P, d) || {};
     const s = !l.length && D.sum ? D.sum : null; // the answer log keeps his last 1500 answers; older days keep their totals
-    return { secs: s ? s.secs : counted(l), n: s ? s.n : a.length, first: s ? s.first : a.filter(e => e.ok === true).length, quick: s ? s.quick || 0 : a.filter(quick).length, slowWrong: a.filter(e => e.ok !== true && own(e) >= SLOW && own(e) <= SLOW + 4).length,
+    const Q = d >= QUAL_FROM && !s ? qual(l) : null, out = s ? s.out : Q ? { left: Q.left, copy: Q.copy, panel: Q.panel, quick: Q.quick } : null; // out = problems that added nothing, and why
+    return { secs: s ? s.secs : Q ? Q.secs : counted(l), ...(out ? { out } : {}), n: s ? s.n : a.length, first: s ? s.first : a.filter(e => e.ok === true).length, quick: s ? s.quick || 0 : a.filter(quick).length, slowWrong: a.filter(e => e.ok !== true && own(e) >= SLOW && own(e) <= SLOW + 4).length,
       done: !!D.doneAt, doneAt: D.doneAt || 0, part: D.part || "", idea: D.idea || "", title: D.title || "", step: D.step || 0, fixed: D.fixed || 0, open: D.open || 0, started: l.length > 0 || !!D.at }; }
   // ---- two copies of the save (two tabs, two devices, an old open page): a is kept as the same object, because its page may be using it ----
   const keyOf = e => `${e.ts || 0}|${e.m || ""}|${e.t || ""}|${e.q || ""}|${e.part || ""}|${e.try || ""}|${e.s == null ? "" : e.s}`;
@@ -50,5 +69,5 @@
   const pack = P => { const ds = Object.keys((P.hour || {}).days || {}).sort().slice(-2); return { hour: P.hour, events: (P.events || []).filter(e => e && e.m === "hour" && ds.includes(e.d)) }; };
   const join = (P, X) => X && X.hour ? merge(P || { events: [] }, X) : P; // the save with the hour put back
   const both = (get, kid) => { const p = get(progKey(kid)), x = get(hourKey(kid)); return p || x ? join(p, x) : null; }; // get(key) → the parsed copy
-  g.PHYDAY = { hourKey, progKey, pack, join, both, rushing, ROW, ROW_S, FROM, KIDS, MIN, NEED, CAP, SLOW, OPEN, WARM, CLIMB_TO, FIXMAX, PARTS, on, log, secs, quick, counted, day, tally, merge };
+  g.PHYDAY = { QUAL_FROM, why, qual, hourKey, progKey, pack, join, both, rushing, ROW, ROW_S, FROM, KIDS, MIN, NEED, CAP, SLOW, OPEN, WARM, CLIMB_TO, FIXMAX, PARTS, on, log, secs, quick, counted, day, tally, merge };
 })(typeof window !== "undefined" ? window : globalThis);

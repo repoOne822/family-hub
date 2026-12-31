@@ -24,6 +24,7 @@ const track = ev => { const e = Object.assign({ ts: Date.now(), d: today }, ev);
  };
 // 🏁 Points come ONLY from passing a unit checkpoint (Bobby 11/23): 30 per unit, +5 for 10/10. Practice, tests and quizzes are for learning.
 
+if (window.NOPASTE) NOPASTE.on("#hNote,#hSay,#wsGiven", { kid: KID, parent: PARENT }); // ✍️ what he writes in his own words is typed (Bobby 2026-12-30, "All four")
 // active time on the app (only counts while he's actually interacting)
 let lastInput = Date.now();
 ["click", "keydown", "touchstart", "scroll", "pointermove"].forEach(e => addEventListener(e, () => { lastInput = Date.now(); }, { passive: true }));
