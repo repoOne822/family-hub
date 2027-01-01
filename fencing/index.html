@@ -2508,9 +2508,27 @@ function pdChoose(e,tgt){
   pdStepLog({n:PD.steps.length+1,d0:S.op-S.me,d,tell:PD.tellText||'',nE,nO,pt,grade,why:(call?call+' ':'')+why,coach:coach&&!(pt==='E'&&coach.good)?coach.html:''});
   PD.lastE=e;PD.lastO=o;PD.champNote='';
   pdRender();
-  if(pt){PD.lastE=PD.lastO=null;pdPoint(pt);return}
+  if(pt){PD.lastE=PD.lastO=null;PD.quiet=[];PD.stuckAt=0;pdPoint(pt);return}
+  pdStuck(e,o,S.op-S.me);
   if(grade>0)beep(780,.07);else beep(440,.05);
   pdLater(pdTempo,2300);
+}
+// 🔁 Stuck-rally nudge (nightly polish 12/31): 120 decisions for 1 touch vs Shadow Ninja: ~75 Reads in a row at 5–8
+// while he set counter-time, then flèches jammed at distance 1. After 10 no-touch moves with one move 7+ times, Hoot says how to make something happen.
+function pdStuck(e,o,d0){
+  PD.quiet=PD.quiet||[];PD.quiet.push({e,o,d:d0});const q=PD.quiet;
+  if(q.length<10||(PD.stuckAt&&q.length-PD.stuckAt<15))return;
+  const last=q.slice(-10),f={};last.forEach(x=>{if(x.e!=='freeze')f[x.e]=(f[x.e]||0)+1});
+  const top=Object.keys(f).sort((a,b)=>f[b]-f[a])[0];if(!top||f[top]<7||!PD_ACTS[top])return;
+  PD.stuckAt=q.length;const n=f[top],A=PD_ACTS[top],dd=D(),of={};last.forEach(x=>of[x.o]=(of[x.o]||0)+1);
+  const oTop=Object.keys(of).sort((a,b)=>of[b]-of[a])[0],close=last.filter(x=>x.d<=1).length;
+  let msg;
+  if(['fleche','lunge','compound'].includes(top)&&close>=7)msg=`📏 <b>Too close to attack!</b> At distance 1 a flèche, lunge or 1-2 gets jammed, so ${n} of your last 10 moves did nothing. Step BACK to 2 to make room, then attack. (If he attacks first: parry.)`;
+  else if(top==='read')msg=`🔁 <b>${q.length} moves, no touch.</b> You chose 👀 Read ${n} of the last 10. Reading is safe and shows you his real move, but it never scores. Now USE what you saw! `+
+    ((of.ctime||0)>=4?`He keeps setting ⏳ Counter-time: a trap for YOUR counter-attack. It can't stop a step in. Step forward to 2–3, then ${unlocked('compound')?'🎯 1-2 Compound (a lunge or flèche gets parried)':'attack when he stops waiting'}.`:dd>=5?'Step forward to 3–4, then pick an attack.':'Pick one idea and go for it.')+' Brave = choosing a move that can score.';
+  else msg=`🔁 <b>${q.length} moves, no touch.</b> You chose ${A.i} ${A.n} ${n} of the last 10 and nothing changed. Try something different to make a touch happen!`;
+  $('pdHoot').innerHTML=`<div class="pattip stucktip" style="background:#e0f2fe;border:2px solid var(--line);border-radius:12px;padding:6px 10px;text-align:left">${msg}</div>`;
+  toast(top==='read'?'🔁 Lots of reading: time to make something happen!':'🔁 Stuck? Try something different!');
 }
 function pdPoint(w){
   PD.score[w==='E'?0:1]++;lamps(w);pdTouchMark(w);
