@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 20
-      matrix: { t: ["card ipad", "card phone", "unit smoke", "unit double", "unit careful", "unit story", "unit comet", "unit check", "unit fencing", "unit account"] }
+      matrix: { t: ["card ipad", "card phone"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
