@@ -27,7 +27,7 @@ await new Promise(r => server.listen(0, r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
 // which boy each app is opened as (matches how the hub opens them)
-const KID = { space: "jonah", brain: "jonah", chinese: "jonah", fencing: "ellis", robot: "ellis" };
+const KID = { comet: "jonah", space: "jonah", brain: "jonah", chinese: "jonah", fencing: "ellis", robot: "ellis" };
 const pages = ["index.html"];
 for (const d of fs.readdirSync(ROOT)) {
   if (fs.existsSync(path.join(ROOT, d, "index.html")) && !d.startsWith(".") && d !== "node_modules" && d !== "tests")
