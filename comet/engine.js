@@ -20,24 +20,24 @@
   const WORLDS = [
     { id: 1, ic: "🦴", n: "Bone Moon", idea: "Order", teach: "Blocks run from top to bottom, one at a time.", say: "Snap blocks under the flag. Comet does them from top to bottom.", color: "#8b7cf6", gift: "cat", levels: [
       { say: "Help Comet get to his rocket! Tap the right block three times. Then press Go.", maps: [["S..H"]], pal: ["right"], max: 3, sol: { flag: p("right right right") } },
-      { say: "A rock is in the way! Which way can Comet go around it?", maps: [["..H", ".#.", "S#."]], pal: ["right", "up"], max: 4, sol: { flag: p("up up right right") } },
+      { say: "Rocks are in the way! Help Comet go around them.", maps: [["..H", ".#.", "S#."]], pal: ["right", "up"], max: 4, sol: { flag: p("up up right right") } },
       { say: "Get the bone first. Then go home.", maps: [["b..", ".#.", "S.H"]], pal: ARROWS, max: 6, sol: { flag: p("up up right right down down") } },
-      { say: "Two bones! Plan the whole path before you press Go.", maps: [["S.b.", "##..", "b..H"]], pal: ARROWS, max: 10, sol: { flag: p("right right down down left left right right right") } },
+      { say: "Two bones! Plan the whole path before you press Go.", maps: [["S.b.", "##..", "b..H"]], pal: ARROWS, max: 11, sol: { flag: p("right right down down left left right right right") } },
       { say: "This moon is a maze. Go slow and plan it.", maps: [["S#.b.", "..#..", "#...#", "..#.H"]], pal: ARROWS, max: 12, sol: { flag: p("down right down right right up up down down down right") } }
     ] },
     { id: 2, ic: "🐞", n: "Bug Bay", idea: "Fix the bug", teach: "Run it, find the step that goes wrong, change only that step.", say: "Oh no, these plans have bugs. Press Go, watch where it goes wrong, and fix it.", color: "#2fbf71", gift: "robot", levels: [
-      { say: "One block is wrong. Press Go and watch. Then fix it.", maps: [["S..", "##.", "H.."]], pal: ARROWS, max: 6, start: { flag: p("right right down right left left") }, sol: { flag: p("right right down down left left") }, bugs: [3] },
-      { say: "One block is missing. Where does it go?", maps: [["..b.", ".##.", "S#.H"]], pal: ARROWS, max: 7, start: { flag: p("up up right right down down") }, sol: { flag: p("up up right right right down down") }, bugs: [4] },
-      { say: "There is one block too many. Drag it away.", maps: [["H.#", "#..", "S.#"]], pal: ARROWS, max: 6, start: { flag: p("right up up up left") }, sol: { flag: p("right up up left") }, bugs: [3] },
-      { say: "Two blocks are mixed up. Swap them.", maps: [["S#..H", ".#.#.", "...#."]], pal: ARROWS, max: 8, start: { flag: p("down down right right up right up right") }, sol: { flag: p("down down right right up up right right") }, bugs: [5, 6] },
-      { say: "This one has two bugs. Find them one at a time.", maps: [["b.#H", ".#..", "..#.", "S..."]], pal: ARROWS, max: 12, start: { flag: p("up up up down right down right right down up up up") }, sol: { flag: p("up up up down down down right right right up up up") }, bugs: [4, 8] }
+      { say: "One block is wrong. Press Go and watch. Then drag it out and put a new one in.", maps: [["S..", "##.", "H.."]], pal: ARROWS, max: 6, start: { flag: p("right right down right left left") }, sol: { flag: p("right right down down left left") }, bugs: [3], tip: "What should the red block be?" },
+      { say: "One block is missing. Press Go and watch. Then drag one in.", maps: [["..b.", ".##.", "S#.H"]], pal: ARROWS, max: 7, start: { flag: p("up up right right down down") }, sol: { flag: p("up up right right right down down") }, bugs: [4], tip: "One block is missing, just before the red block." },
+      { say: "There is one block too many. Drag it away.", maps: [["H.#", "#..", "S.#"]], pal: ARROWS, max: 6, start: { flag: p("right up up up left") }, sol: { flag: p("right up up left") }, bugs: [3], tip: "Is the red block one too many?" },
+      { say: "Two blocks are mixed up. Swap them.", maps: [["S#..H", ".#.#.", "...#."]], pal: ARROWS, max: 8, start: { flag: p("down down right right up right up right") }, sol: { flag: p("down down right right up up right right") }, bugs: [5, 6], tip: "Swap the red block with the one under it." },
+      { say: "This one has two bugs. Find them one at a time.", maps: [["b.#H", ".#..", "..#.", "S..."]], pal: ARROWS, max: 12, start: { flag: p("up up up down right down right right down up up up") }, sol: { flag: p("up up up down down down right right right up up up") }, bugs: [4, 8], tip: "What should the red block be?" }
     ] },
-    { id: 3, ic: "🔁", n: "Loop Planet", idea: "Loops", teach: "A repeat block does the blocks inside it again and again.", say: "You only get a few blocks here. The again block does things over and over!", color: "#f59e0b", gift: "dino", levels: [
-      { say: "It's so far, and you only have two blocks! Put right inside the again block. Then tap the number.", maps: [["S.....H"]], pal: ["right", "repeat"], max: 2, sol: { flag: [r(6, ...p("right"))] } },
-      { say: "Up, up, up, then right, right, right. Two again blocks can do it.", maps: [["....H", ".####", ".####", ".####", "S####"]], pal: ["right", "up", "repeat"], max: 4, sol: { flag: [r(4, ...p("up")), r(4, ...p("right"))] } },
+    { id: 3, ic: "🔁", n: "Loop Planet", idea: "Loops", teach: "A repeat block does the blocks inside it again and again.", say: "The again block does things over and over!", color: "#f59e0b", gift: "dino", levels: [
+      { say: "It's far, but two blocks can do it! Put right inside the again block. Then tap the number.", maps: [["S.....H"]], pal: ["right", "repeat"], max: 2, sol: { flag: [r(6, ...p("right"))] } },
+      { say: "Go all the way up. Then go all the way right. Use two again blocks.", maps: [["....H", ".####", ".####", ".####", "S####"]], pal: ["right", "up", "repeat"], max: 4, sol: { flag: [r(4, ...p("up")), r(4, ...p("right"))] } },
       { say: "Stairs! What does Comet do on every step?", maps: [["####H", "###..", "##..#", "#..##", "S.###"]], pal: ["right", "up", "repeat"], max: 3, sol: { flag: [r(4, ...p("right up"))] } },
       { say: "Long stairs with bones. Find the part that happens again.", maps: [["######H", "####b..", "##b..##", "S..####"]], pal: ["right", "up", "repeat"], max: 4, sol: { flag: [r(3, ...p("right right up"))] } },
-      { say: "One block first, then an again block, then one more.", maps: [["S#####H", "......."]], pal: ARROWS.concat("repeat"), max: 4, sol: { flag: [...p("down"), r(6, ...p("right")), ...p("up")] } },
+      { say: "Down, a long way right, then up. To go on after the again block, tap its bottom.", maps: [["S#####H", "......."]], pal: ARROWS.concat("repeat"), max: 4, sol: { flag: [...p("down"), r(6, ...p("right")), ...p("up")] } },
       { say: "Up, over, down, over. Comet does it again and again!", maps: [["b.b.b..", "Sb.b.bH"]], pal: ARROWS.concat("repeat"), max: 5, sol: { flag: [r(3, ...p("up right down right"))] } }
     ] },
     { id: 4, ic: "🎨", n: "Star Painter", idea: "Patterns", teach: "A picture or pattern can be one small piece, repeated.", say: "Comet can paint the floor. Paint every star tile, and no others.", color: "#ec4899", gift: "unicorn", levels: [
@@ -45,11 +45,11 @@
       { say: "Look, every other tile. What happens again?", maps: [["y.y.y.y.."]], at: [0, 0], pal: ["gold", "right", "repeat"], max: 4, sol: { flag: [r(4, ...p("gold right right"))] } },
       { say: "Gold, blue, gold, blue. Make the pattern!", maps: [["yuyuyu."]], at: [0, 0], pal: ["gold", "blue", "right", "repeat"], max: 5, sol: { flag: [r(3, ...p("gold right blue right"))] } },
       { say: "Paint a slide of stars.", maps: [["y....", ".y...", "..y..", "...y.", "....."]], at: [0, 0], pal: ["gold", "blue", "right", "down", "repeat"], max: 4, sol: { flag: [r(4, ...p("gold right down"))] } },
-      { say: "Paint a castle wall. One small piece makes the whole wall.", maps: [["yy.yy..", "y..y..."]], at: [0, 1], pal: ["gold", "up", "right", "down", "repeat"], max: 9, sol: { flag: [r(2, ...p("gold up gold right gold down right right"))] } },
-      { say: "Draw a big square! Each side is one again block.", maps: [["yyyy", "y..y", "y..y", "yyyy"]], at: [0, 0], pal: ["gold"].concat(ARROWS, "repeat"), max: 12, sol: { flag: [r(3, ...p("gold right")), r(3, ...p("gold down")), r(3, ...p("gold left")), r(3, ...p("gold up"))] } }
+      { say: "Paint three towers. Make one tower, then do it again.", maps: [["y.y.y..", "y.y.y.."]], at: [0, 1], pal: ["gold", "up", "right", "down", "repeat"], max: 7, sol: { flag: [r(3, ...p("gold up gold down right right"))] } },
+      { say: "Draw a big square! Each side is one again block. Leave the corner for the next side.", maps: [["yyyy", "y..y", "y..y", "yyyy"]], at: [0, 0], pal: ["gold"].concat(ARROWS, "repeat"), max: 12, sol: { flag: [r(3, ...p("gold right")), r(3, ...p("gold down")), r(3, ...p("gold left")), r(3, ...p("gold up"))] } }
     ] },
-    { id: 5, ic: "📣", n: "Signal Station", idea: "Signals", teach: "One thing can start another: when Comet barks, Bolt runs his own blocks.", say: "Bolt the robot has his own blocks. He only starts when he hears Comet bark.", color: "#06b6d4", gift: "alien", levels: [
-      { say: "Bolt is in the way! Bolt already knows to go up when he hears a bark. Make Comet bark, then go home.", maps: [["##.##", "S.R.H"]], pal: ["right", "bark"], max: 5, start: { bark: p("up") }, lock: 1, sol: { flag: p("bark right right right right"), bark: p("up") } },
+    { id: 5, ic: "📣", n: "Signal Station", idea: "Signals", teach: "One thing can start another: when Comet barks, Bolt runs his own blocks.", say: "Bolt the robot has his own blocks.", color: "#06b6d4", gift: "alien", levels: [
+      { say: "Bolt is in the way! He goes up when he hears a bark. Make Comet bark, then go home.", maps: [["##.##", "S.R.H"]], pal: ["right", "bark"], max: 5, start: { bark: p("up") }, lock: 1, sol: { flag: p("bark right right right right"), bark: p("up") } },
       { say: "Now you tell Bolt what to do when he hears the bark.", maps: [["S..R..H", "###.###"]], pal: ["right", "down", "bark", "repeat"], max: 3, boltMax: 2, sol: { flag: [...p("bark"), r(6, ...p("right"))], bark: p("down") } },
       { say: "The gate is shut. Bolt can open it. Send him to the button!", maps: [["R..o", "####", "S.gH"]], pal: ["right", "down", "bark", "repeat"], max: 4, boltMax: 3, sol: { flag: p("bark right right right"), bark: [r(3, ...p("right"))] } },
       { say: "Bolt only gets one block this time. How can you make him move more?", maps: [["R.o##", "#####", "S.g.H"]], pal: ["right", "bark", "repeat"], max: 6, boltMax: 1, sol: { flag: p("bark bark right right right right"), bark: p("right") } },
@@ -81,14 +81,15 @@
     const key = q => q[0] + "," + q[1], isHome = () => M.home && pos[0] === M.home[0] && pos[1] === M.home[1];
     const out = q => q[0] < 0 || q[1] < 0 || q[0] >= M.w || q[1] >= M.h, shut = q => M.gate[key(q)] && !open;
     const stop = (why, b) => { end = why; bad = b || null; return false; };
+    const now = () => [pos, bolt, Object.keys(got).length, Object.keys(dug).length, Object.entries(paint), open].join("|");
     const ahead = () => { const q = [pos[0] + 1, pos[1]]; return !out(q) && !!M.rock[key(q)]; };
     function run(list, who, depth) {
       for (const b of list || []) {
         if (++ticks > 600) return stop("long", b);
         if (b.t === "repeat") { steps.push({ k: "look", b, who }); for (let i = 0; i < (b.n || 2); i++) { steps.push({ k: "turn", b, who, i: i + 1 }); if (!run(b.body, who, depth + 1)) return false; } continue; }
-        if (b.t === "until") { let i = 0; steps.push({ k: "look", b, who }); while (!isHome()) { if (++i > 40 || !count(b.body)) return stop("long", b); steps.push({ k: "turn", b, who, i }); const ok = run(b.body, who, depth + 1); if (!ok) { if (end === "home") { end = ""; break; } return false; } } continue; }
+        if (b.t === "until") { let i = 0; steps.push({ k: "look", b, who }); while (!isHome()) { if (!count(b.body)) return stop("hollow", b); if (++i > 40) return stop("long", b); const was = now(); steps.push({ k: "turn", b, who, i }); const ok = run(b.body, who, depth + 1); if (!ok) { if (end === "home") { end = ""; break; } return false; } if (now() === was) return stop("stuck", b); } continue; }
         if (b.t === "ifrock" || b.t === "ifbone") { const yes = b.t === "ifrock" ? ahead() : !!(M.dig[key(pos)] && !dug[key(pos)]); steps.push({ k: "if", b, who, yes }); if (yes && !run(b.body, who, depth + 1)) return false; continue; }
-        if (b.t === "bark") { steps.push({ k: "bark", b, who }); if (!bolt) continue; if (!run(prog.bark, "bolt", depth + 1)) return false; continue; }
+        if (b.t === "bark") { if (who === "bolt") continue; /* only Comet barks */ steps.push({ k: "bark", b, who }); if (!bolt) continue; if (!run(prog.bark, "bolt", depth + 1)) return false; continue; }
         if (b.t === "gold" || b.t === "blue") { paint[key(pos)] = b.t; steps.push({ k: "paint", b, who, at: pos.slice(), c: b.t }); continue; }
         if (b.t === "dig") { const k = key(pos), hit = !!M.dig[k] && !dug[k]; if (hit) dug[k] = 1; steps.push({ k: "dig", b, who, at: pos.slice(), hit }); if (!hit) return stop("hole", b); continue; }
         const me = who === "bolt" ? bolt : pos, d = b.t === "hop" ? [2, 0] : MOVE[b.t]; if (!d) continue;
@@ -108,13 +109,21 @@
     run(prog.flag, "comet", 0);
     if (!end) {
       const left = Object.keys(M.bone).length - Object.keys(got).length + Object.keys(M.dig).length - Object.keys(dug).length, want = Object.keys(M.want);
-      if (want.length) { const extra = Object.keys(paint).filter(k => !M.want[k]), miss = want.filter(k => !paint[k]), wrong = want.filter(k => paint[k] && paint[k] !== M.want[k]); end = wrong.length ? "color" : extra.length ? "extra" : miss.length ? "unpainted" : "win"; }
-      else end = !isHome() ? (count(prog.flag) ? "short" : "empty") : left ? "bones" : "win";
+      if (!count(prog.flag)) end = "empty";
+      else if (want.length) { const extra = Object.keys(paint).filter(k => !M.want[k]), miss = want.filter(k => !paint[k]), wrong = want.filter(k => paint[k] && paint[k] !== M.want[k]); end = wrong.length ? "color" : extra.length ? "extra" : miss.length ? "unpainted" : "win"; }
+      else end = !isHome() ? "short" : left ? "bones" : "win";
     }
     return { end, bad, steps, pos, bolt, got, dug, paint, open };
   }
   // Plays every map of a level in order and stops at the first one that doesn't work.
   function runLevel(L, prog) { const runs = []; for (const m of L.maps) { const x = play(m, prog, L.at); runs.push(x); if (x.end !== "win") break; } const last = runs[runs.length - 1]; return { runs, end: last.end, win: last.end === "win" && runs.length === L.maps.length }; }
 
-  g.COMET = { MOVE, HOLDS, BLOCKS, WORLDS, count, clone, parse, play, runLevel };
+  // Help that never takes his work away: compares his plan with one that works and says what the next step would be.
+  // add = the block that comes next, diff = a block where the plans part, num = how many times, extra = a block too many, null = the same plan
+  function next(sol, cur) { for (let i = 0; i < sol.length; i++) { const a = sol[i], b = cur[i]; if (!b) return { k: "add", list: cur, want: a }; if (a.t !== b.t) return { k: "diff", b, want: a }; if (a.body) { const r = next(a.body, b.body || []); if (r) return r; } if (a.n && a.n !== b.n) return { k: "num", b, want: a }; } return cur.length > sol.length ? { k: "extra", b: cur[sol.length] } : null; }
+  const help = (L, prog) => next(L.sol.flag, prog.flag || []) || (L.sol.bark && !L.lock ? next(L.sol.bark, prog.bark || []) : null);
+  // did he walk over home with every bone in hand, and go on?
+  function passed(rows, run, at) { const M = parse(rows, at), all = Object.keys(M.bone).length; let n = 0; return !!M.home && run.steps.some(s => { if (s.who !== "comet" || !s.at || !s.d) return false; if (s.got) n++; return n >= all && s.at[0] === M.home[0] && s.at[1] === M.home[1]; }); }
+
+  g.COMET = { help, passed, MOVE, HOLDS, BLOCKS, WORLDS, count, clone, parse, play, runLevel };
 })(typeof window !== "undefined" ? window : globalThis);

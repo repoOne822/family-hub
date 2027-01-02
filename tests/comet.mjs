@@ -30,8 +30,15 @@ const why = (rows, s, at) => C.play(rows, { flag: s.split(" ").filter(Boolean).m
 ok(why(["S.H"], "") === "empty" && why(["S.H"], "right") === "short" && why(["S.H"], "right right") === "win" && why(["S.H"], "right right right") === "edge" && why(["SH."], "right right") === "short", "home means stopping there");
 ok(why(["S#H"], "right") === "rock" && why(["S#H"], "hop") === "win" && why(["SbH"], "right right") === "win" && why(["b..", "S.H"], "right right") === "bones" && why(["SgH"], "right") === "gate", "rocks, hops, bones and gates");
 ok(why(["yy."], "gold right gold", [0, 0]) === "win" && why(["yy."], "gold right blue", [0, 0]) === "color" && why(["yy."], "gold right gold right gold", [0, 0]) === "extra" && why(["yy."], "gold", [0, 0]) === "unpainted" && why(["SdH"], "dig") === "hole", "paint and digging");
-ok(C.play(["S..H"], { flag: [{ t: "until", body: [] }] }).end === "long" && C.play(["S..H"], { flag: [{ t: "until", body: [{ t: "ifrock", body: [{ t: "hop" }] }] }] }).end === "long", "a loop that never ends stops by itself");
+ok(C.play(["S..H"], { flag: [{ t: "until", body: [] }] }).end === "hollow" && C.play(["S..H"], { flag: [{ t: "until", body: [{ t: "ifrock", body: [{ t: "hop" }] }] }] }).end === "stuck", "a loop that goes nowhere stops after one turn");
+{ const x = C.play(["S.R.H"], { flag: [{ t: "bark" }], bark: [{ t: "bark" }] }); ok(x.end === "short" && x.steps.length === 1, "Bolt can't set himself off"); }
+ok(C.passed(["S.H."], C.play(["S.H."], { flag: [1, 2, 3].map(() => ({ t: "right" })) })) && !C.passed(["S.Hb"], C.play(["S.Hb"], { flag: [1, 2, 3].map(() => ({ t: "right" })) })), "past home is only said when he had every bone");
 say("mistakes are named correctly");
+
+// the help button: from nothing, and from his own half-right plans, it leads to a working plan without giving the last block, and never removes one of his
+for (const [id, L] of ALL) { const P = C.clone(L.start || {}), prog = Array.isArray(P) ? { flag: [], bark: [] } : Object.assign({ flag: [], bark: [] }, P); if (L.bugs) { ok(!!L.tip, `${id}: a tip for the bug`); continue; } let n = 0, h; while ((h = C.help(L, prog)) && n++ < 40) { if (h.k === "add") h.list.push(Object.assign({ t: h.want.t }, h.want.body ? { body: [] } : {}, h.want.n ? { n: 2 } : {})); else if (h.k === "num") h.b.n = h.want.n; else { ok(false, `${id}: help went wrong (${h.k})`); break; } } ok(C.runLevel(L, prog).win, `${id}: following the help works`); }
+{ const L = C.WORLDS[0].levels[2], h = C.help(L, { flag: ["up", "right"].map(t => ({ t })) }); ok(h.k === "diff" && h.want.t === "up" && h.b.t === "right" && C.help(L, { flag: C.clone(L.sol.flag).concat({ t: "up" }) }).k === "extra", "help names the first block that differs"); }
+say("help is right and keeps his blocks");
 
 // the hub: his page and the parents' page know it, nothing about points or the database
 const app = read("app.js"), page = read("comet/index.html"), code = ["engine", "art", "blocks", "studio", "game"].map(f => read(`comet/${f}.js`)).join("\n");

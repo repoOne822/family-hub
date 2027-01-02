@@ -35,7 +35,7 @@
   const IC = {
     right: arrow(0), left: arrow(180), up: arrow(-90), down: arrow(90),
     hop: `<path d="M14 74 Q50 -12 84 58" ${W}/><path d="M66 52 L86 64 L92 40" ${W}/><path d="M34 88 Q36 68 50 68 Q64 68 66 88Z" fill="#fff"/>`,
-    dig: TILE.bone, ifbone: TILE.bone, ifrock: TILE.rock,
+    dig: `<ellipse cx="50" cy="66" rx="24" ry="20" fill="#fff"/><ellipse cx="20" cy="44" rx="9" ry="13" fill="#fff"/><ellipse cx="40" cy="26" rx="9" ry="13" fill="#fff"/><ellipse cx="62" cy="26" rx="9" ry="13" fill="#fff"/><ellipse cx="81" cy="44" rx="9" ry="13" fill="#fff"/>`, ifbone: TILE.bone, ifrock: TILE.rock,
     bark: `<path d="M12 38 H30 L58 16 V84 L30 62 H12Z" fill="#fff"/><path d="M68 34 Q78 50 68 66 M80 22 Q98 50 80 78" ${W}/>`,
     gold: blob("#ffc300"), blue: blob("#3a86ff"),
     repeat: `<path d="M24 62 A29 29 0 1 1 50 79" ${W}/><path d="M8 48 L24 66 L40 50" ${W}/>`, until: WHO.rocket, forever: `<path d="M50 50 C34 22 8 28 8 50 C8 72 34 78 50 50 C66 22 92 28 92 50 C92 72 66 78 50 50Z" ${W}/>`,
