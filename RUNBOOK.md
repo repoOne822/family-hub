@@ -156,6 +156,14 @@ Bobby, Dec 29: "Eric really needs work on his physics, set 1 hour plan each day 
   Nothing he wrote is lost. Typed copying from another screen can't be seen.
 - **Not changed:** points, balances, held points, locks, tests, watched checks, the database.
 
+## Comet the Code Pup, Jonah's coding game (Jan 1, 2027; `comet/`, `tests/comet.mjs`)
+- **What:** Scratch-style blocks (tap or drag) for a child who is just starting to read: pictures, short words, everything read aloud. Six worlds, 32 puzzles: order, fix the bug, loops, patterns, signals, if.
+  **My Studio** is free play: friends, places, and blocks that start with Go, a tap, a signal or a bump. Each world brings a new friend to the studio.
+- **Files:** `engine.js` (rules, levels, help; no screen, so the test plays every level), `art.js`, `blocks.js` (the editor), `studio.js`, `game.js`, `comet.css`. To add a level: a map, the blocks, `max`, one `sol`; then set `COMET_ALL` in `app.js`.
+- **No pressure, on purpose:** no timer he can see, no points, nothing to lose. A world opens after 4 solved puzzles in the one before. Help adds one block at most, never the last one, and never takes his away.
+- **In the hub:** a card on Jonah's page (`cometKidHtml`, not a row in `subjects`), a section on his At a glance card, save `jonah_comet` in `app_saves` (app `comet`). It counts toward his play time, breaks, game mix and bedtime lock like his other games.
+- A parent opening it (`?p=1`) sees what each world teaches, with everything open. Nothing a parent does there is saved.
+
 ## Double days (`tests/double.mjs`)
 - `TWICE` in `shared/day.js` lists the dates on which a boy has two rounds of work (Bobby, Dec 27 2026: "Double Ellis's work for today"). Only Ellis, only Dec 27, 2026. To add a day, add its date there and a second topic in `PL_ROUND2` (`amc/index.html`).
 - After round 1 (contest set, topic, review, fixes) round 2 opens with new problems; grammar and reading offer a second round when the first is done. The AMC goal and the Piste Duel lock are twice as long.

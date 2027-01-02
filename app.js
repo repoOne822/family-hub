@@ -527,7 +527,7 @@ function glanceKid(k) {
   return glPlain(`<div class="card glk" data-glk="${esc(k.id)}">
     <div class="glhead"><h3>${esc(kidName(k.id))}</h3><span class="glst ${st[0]}">${st[1]}</span></div>
     ${flags.length ? `<p class="glalert">${L(`${flags.length} point item${flags.length > 1 ? "s are" : " is"} on hold for you to check.`, `有 ${flags.length} 项积分等你核查。`)} <a href="#dashboard">${L("See why", "看原因")}</a></p>` : ""}
-    ${timeSec}${goal ? lostWeek(k, L) : ""}${physWeek(k, L)}${todoSec}${amcSec}${weekSec}
+    ${timeSec}${goal ? lostWeek(k, L) : ""}${physWeek(k, L)}${todoSec}${amcSec}${cometParentHtml(k)}${weekSec}
     <p class="gltip"><b>${L("Tonight", "今晚")}:</b> ${tip}</p>
     ${more(L("Log a behavior or chore", "记录行为或家务"), chore.length ? L(`${chore.length} chore${chore.length > 1 ? "s" : ""} passed today`, `今天 ${chore.length} 项家务通过`) : "", dealParentHtml(k, true) + choreParentHtml(k))}
     ${shParentHtml(k)}
@@ -2439,6 +2439,7 @@ const APPS = { "fencing/": { id: "fencing", prefix: "ellis_", skip: ["ellis_pin"
   "history/": { id: "history", prefix: kid => `${kid}_study_history`, skip: [], perKid: true, label: { en: "Practice History", zh: "练习历史" } },
   "review/": { id: "review", prefix: kid => `${kid}_review_`, skip: [], perKid: true, label: { en: "Start today's Look Back", zh: "开始今日回顾" } },
   "grammar/": { id: "grammar", prefix: kid => `${kid}_grammar`, skip: [], perKid: true, label: { en: "Do today's grammar", zh: "做今天的语法" } },
+  "comet/": { id: "comet", prefix: kid => `${kid}_comet`, skip: [], perKid: true, label: { en: "Play Comet the Code Pup", zh: "玩编程小狗彗星" } },
   "reading/": { id: "reading", prefix: kid => `${kid}_reading`, skip: [], perKid: true, label: { en: "Read today's story", zh: "读今天的故事" } },
   "quest/": { id: "quest", prefix: kid => `${kid}_quest_`, skip: [], perKid: true, label: { en: "Play Realm of Forces", zh: "进入力之境" } },
   "mock/": { id: "mock", prefix: kid => `${kid}_mock`, skip: [], perKid: true, test: true, label: { en: "Take the AMC 8 practice test", zh: "参加 AMC 8 模拟考试" } },
@@ -2608,6 +2609,19 @@ function readingCardHtml(k) {
   return `<div class="card" style="border:3px solid #4dabf7;background:#eff6ff"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:40px">📖</div>
     <div style="flex:1;min-width:200px"><b>${zh ? "每日阅读" : "Daily Reading"}${rOf(k.id, rn)}</b><div class="meta">${rd ? (zh ? "今天的文章读到一半了。" : "Today's piece is started.") : little ? (zh ? "选一个故事，和爸爸妈妈一起读。" : "Pick a story and read it with Mom or Dad.") : rn === 2 ? (zh ? "再选一篇：读一篇，答 5 题，写几句话。" : "Pick a second piece: 5 questions and a short written answer.") : (zh ? "自己选一类文章：读一篇，答 5 题，写几句话。+10 分；回答切题又没有错误再 +5。" : "Pick what you want to read: one piece, 5 questions and a short written answer. +10 points, +5 more when your answer fits the question and has no mistakes.")}</div></div>
     <button class="btn primary" data-app="reading/" data-appkid="${k.id}">${rd ? (zh ? "继续 →" : "Keep going →") : (zh ? "选一篇 →" : "Pick one →")}</button></div></div>`; }
+/* ---- 🐶 Comet the Code Pup (Bobby 2027-01-01: "can we build a Scratch programming game for Jonah"): snap-together blocks, 6 small worlds and My Studio.
+   Page: comet/. It counts toward Jonah's play time and sleeps with his other games. No points, no gate, no database change: the card is here, not in `subjects`. ---- */
+const COMET_KIDS = ["jonah"], COMET_ALL = 32; // COMET_ALL = puzzles in comet/engine.js (tests/comet.mjs compares)
+function cometSave(kid) { let a = null; try { if (isKid()) a = JSON.parse(localStorage.getItem(`${kid}_comet`) || "null"); } catch (e) {}
+  const row = (S.app_saves || []).find(x => x.kid === kid && x.app === "comet"), b = row && row.data ? row.data[`${kid}_comet`] : null, n = x => x ? Object.keys(x.done || {}).length + (x.made || 0) : -1, P = n(a) >= n(b) ? a : b;
+  return P ? { n: Object.keys(P.done || {}).length, games: (P.proj || []).length } : null; }
+function cometKidHtml(k) { // one big button like his other games
+  if (!COMET_KIDS.includes(k.id)) return ""; const zh = lang === "zh", s = cometSave(k.id);
+  return `<button class="kw-spacegame" id="cometCard" data-app="comet/" data-appkid="${esc(k.id)}" style="display:flex;align-items:center;gap:clamp(8px,2.4vw,16px);width:100%;margin:14px 0;padding:18px clamp(10px,3vw,20px);border:none;border-radius:26px;cursor:pointer;text-align:left;color:#3b2400;font:inherit;background:radial-gradient(circle at 85% 30%,#fff3c4 0,transparent 45%),linear-gradient(135deg,#ffd23f,#ff9e5e);box-shadow:0 8px 0 #0002,0 10px 30px #ff9e5e66"><span style="font-size:64px;line-height:1;animation:kwfloat 2.5s ease-in-out infinite">🐶</span><span style="flex:1"><b style="display:block;font-size:clamp(21px,5.4vw,28px);line-height:1.1">${zh ? "编程小狗彗星" : "Comet the Code Pup"}</b><span style="opacity:.9;font-size:17px">${s && s.n ? (zh ? `已经解开 ${s.n} 关！` : `${s.n} solved! What will you make next?`) : zh ? "拼积木，帮太空小狗回家，再做自己的游戏！" : "Snap blocks, get the space puppy home, make your own games!"}</span></span><span style="background:#fff;color:#2b2d42;font-weight:800;font-size:clamp(17px,4.4vw,22px);white-space:nowrap;padding:10px clamp(10px,3vw,20px);border-radius:16px;box-shadow:0 4px 0 #0002">▶ ${zh ? "开始" : "Play"}</span></button>`; }
+function cometParentHtml(k) { // At a glance, on his card
+  if (!COMET_KIDS.includes(k.id)) return ""; const L = (en, z) => lang === "zh" ? z : en, s = cometSave(k.id);
+  return `<section><h4>${L("Coding: Comet the Code Pup", "编程：编程小狗彗星")}</h4><div class="glrows"><div class="glrow"><span>${L("Puzzles solved", "解开的关卡")}</span><b>${s ? `${s.n} / ${COMET_ALL}` : L("not started", "还没开始")}</b></div>${s && s.games ? `<div class="glrow"><span>${L("Games he made himself", "他自己做的游戏")}</span><b>${s.games}</b></div>` : ""}</div>
+    <div class="glbtns"><button class="btn sm" data-app="comet/" data-appkid="${esc(k.id)}">${L("What each world teaches, and try it", "每关学什么，并试玩")}</button></div></section>`; }
 function storyKidHtml(k) { // 📖 one big button; big words and few of them (he is 5)
   if (!STORY[k.id] || !S.metrics.some(m => m.id === STORY[k.id])) return "";
   const zh = lang === "zh", s = storyRun(k.id), days = n => zh ? `连续 ${n} 天` : `${n} day${n === 1 ? "" : "s"} in a row`;
@@ -2797,7 +2811,7 @@ async function openApp0(cfg, url, kid) {
   window.addEventListener("storage", onStore);
   window.fhSaveNow = async () => { clearTimeout(timer); await push(); }; // 🏁 a checkpoint is paid only from a saved pass, so save first
   const fs = document.createElement("div"); fs.id = "appFs"; fs.className = "appfs";
-  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20261231fe1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${cfg.sealed && sealedPick ? "&t=" + encodeURIComponent(sealedPick) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
+  fs.innerHTML = `<div class="appbar"><button class="appclose">🏠 ${lang === "zh" ? "首页" : "Home"}</button><span class="appst">${preview ? "👀 " + t.previewNoSave : ""}</span></div><iframe src="${url}?v=20270101cm1${cfg.perKid ? "&k=" + encodeURIComponent(kid) : ""}${cfg.sealed && sealedPick ? "&t=" + encodeURIComponent(sealedPick) : ""}${!isKid() && !preview ? "&p=1" : ""}" title="app" allow="fullscreen"></iframe>`;
   document.body.appendChild(fs); document.body.style.overflow = "hidden";
   const stopCoach = (isKid() && !preview && !cfg.free && !cfg.test && (cfg.id !== "space" || kid === "jonah")) ? playCoach(kid, fs) : () => {};
   const stopMix = (bedRead || cfg.test) ? () => {} : gameMixTrack(kid, cfg, fs);
@@ -2938,7 +2952,7 @@ function appTimeTrack(kid, cfg, fs) {
   spanRetry(cfg.id);
   return () => { clearInterval(eye); clearInterval(tick); clearInterval(fl); window.fhFlushTime = null; if (window.fhTouch === touch) window.fhTouch = null; document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", bye); window.removeEventListener("focus", look); window.removeEventListener("blur", look); EV.forEach(e => { try { window.removeEventListener(e, touch, true); } catch (x) {} }); window.removeEventListener("scroll", poke, true); window.removeEventListener("fhprobe", probe); look(); if (front.now() === "f") clk.end(Date.now()); flush(true); if (ch) try { ch.close(); } catch (e) {} idleSetApp("hub"); };
 }
-const APP_NAMES = { grammar: ["📐 Grammar Gym", "📐 语法健身房"], reading: ["📖 Daily Reading", "📖 每日阅读"], amc: ["🏆 AMC 8", "🏆 AMC 8"], quest: ["⚔️ Realm of Forces", "⚔️ 力之境"], review: ["🔁 Look Back", "🔁 回顾"], space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"] };
+const APP_NAMES = { grammar: ["📐 Grammar Gym", "📐 语法健身房"], reading: ["📖 Daily Reading", "📖 每日阅读"], amc: ["🏆 AMC 8", "🏆 AMC 8"], quest: ["⚔️ Realm of Forces", "⚔️ 力之境"], review: ["🔁 Look Back", "🔁 回顾"], space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"], comet: ["🐶 Comet the Code Pup", "🐶 编程小狗彗星"] };
 function appSubjName(kid, id) {
   const sj = S.subjects.find(x => x.kid === kid && x.app_url && APPS[x.app_url] && APPS[x.app_url].id === id);
   if (sj) return `${sj.icon || ""} ${lang === "zh" && sj.name_zh ? sj.name_zh : sj.name}`;
@@ -3237,9 +3251,9 @@ function timePanel(kid) {
 /* ---- 🔀 Game mix (Bobby 2026-11-21): don't spend all the time on one game. Once he has played 15+ min today,
    no single game may take more than 65% of today's game time; it rests until he plays his other games a bit. Kids only, not previews. ---- */
 const GAMEMIX = { jonah: { share: 0.7, after: 25 } };
-const GM_NAME = { space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"] };
+const GM_NAME = { space: ["🚀 Space Quest", "🚀 太空探险"], brain: ["🧠 Brain Park", "🧠 大脑乐园"], chinese: ["🐼 Panda Chinese", "🐼 熊猫中文"], comet: ["🐶 Comet the Code Pup", "🐶 编程小狗彗星"] };
 const gmName = (kid, id) => { const n = GM_NAME[id]; if (n) return n[lang === "zh" ? 1 : 0]; const s = S.subjects.find(x => x.kid === kid && APPS[x.app_url] && APPS[x.app_url].id === id); return s ? `${s.icon || ""} ${lang === "zh" && s.name_zh ? s.name_zh : s.name}` : id; };
-function gmApps(kid) { return [...new Set(S.subjects.filter(x => x.kid === kid && x.active && x.app_url && APPS[x.app_url]).map(x => x.app_url))]; }
+function gmApps(kid) { return [...new Set(S.subjects.filter(x => x.kid === kid && x.active && x.app_url && APPS[x.app_url]).map(x => x.app_url).concat(COMET_KIDS.includes(kid) ? "comet/" : []))]; }
 function gmLoad(kid) { let s = {}; try { s = JSON.parse(localStorage.getItem(`fh_gmix_${kid}`) || "{}"); } catch (e) {} const d = fhDay(); if (s.day !== d) s = { day: d, sec: {} }; s.sec = s.sec || {}; return s; }
 function gmNeed(kid, id, s) { // seconds of OTHER games needed before `id` may open again (0 = free)
   const R = GAMEMIX[kid]; if (!R || gmApps(kid).length < 2) return 0;
@@ -3977,7 +3991,7 @@ function kidRender() {
         <div class="kw-streak ${g.streak ? "" : "rest"}"><span class="fire">${KI("fire", 44)}</span><div>${g.streak ? t.streak(g.streak) : t.streakRest}<div class="kw-sub" style="opacity:.7">${g.best ? KI("trophy", 16) + " " + g.best : ""}</div></div></div>
       </div>
       <div class="kw-layout"><div class="kw-main"><section id="ks-home" class="kw-sec">
-      ${storyKidHtml(k)}${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${fcKidHtml(k)}${little ? "" : sprintCardHtml(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${little ? "" : physCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
+      ${storyKidHtml(k)}${little ? "" : choreKidHtml(k)}${little ? "" : dealKidHtml(k)}${little ? "" : shKidNote(k)}${fcKidHtml(k)}${little ? "" : sprintCardHtml(k)}${little ? "" : grammarCardHtml(k)}${readingCardHtml(k)}${cometKidHtml(k)}${little ? "" : physCardHtml(k)}${little ? "" : brainCardHtml(k)}${little ? "" : kidPlanHtml(k)}
       <section id="ks-money" class="kw-sec">${kidChallengeHtml(k)}</section>
       ${morningKidHtml(k) ? `<section id="ks-ml" class="kw-sec">${morningKidHtml(k)}</section>` : ""}
       ${DW_KIDS.includes(k.id) ? `<section id="ks-dw" class="kw-sec">${doneWellKidHtml(k)}</section>` : ""}

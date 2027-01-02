@@ -66,6 +66,8 @@ jobs:
         run: node tests/dec30.mjs
       - name: Jonah's story star and streak
         run: node tests/story.mjs
+      - name: Comet the Code Pup (every puzzle can be solved and needs its idea, honest messages and help)
+        run: node tests/comet.mjs
       - name: Honest grading (reading answers fit the question, journal thinking is real)
         run: node tests/grading.mjs
       - name: Dec 27 audit (real words in Eric's fix notes, how reading answers are typed)
