@@ -9,13 +9,14 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 20
-      matrix: { t: ["unit fencing", "unit glance", "unit all7", "unit tryfirst", "unit physwait", "unit hour", "unit stay", "unit dec30", "unit story", "unit grading", "unit audit27", "unit audit28", "unit time", "unit account", "unit double", "unit sealed", "unit watched", "unit realm", "unit careful"] }
+      matrix: { t: ["card ipad", "card phone", "unit smoke", "unit double", "unit careful", "unit story", "unit comet", "unit check", "unit fencing", "unit account"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
-      - run: node tests/$(echo '${{ matrix.t }}' | cut -d' ' -f2).mjs
+      - run: npx playwright install --with-deps ${{ startsWith(matrix.t,'card') && 'webkit' || 'chromium' }}
+      - run: |
+          set -- ${{ matrix.t }}; if [ $1 = card ]; then node tests/look-card.mjs $2 webkit; else node tests/$2.mjs; fi
         env:
           SHEETS: "map~(0-map|9-map)~2~560;w1~-[1]-\\d-(a|b|c).png~3~430;w2~-[2]-\\d-(bug|b).png~4~400;w3~-[3]-\\d-(a|b).png~4~400;w4~-[4]-\\d-(a|b|c).png~3~430;w5~-[5]-\\d-(a|b|c).png~3~430;w6~-[6]-\\d-(a|b).png~4~400;err~err.png~3~400;solo~solo~3~500;studio~-s\\d~3~500;hub~hub~3~420;grown~grown~1~800"
